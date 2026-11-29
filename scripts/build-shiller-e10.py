@@ -7,7 +7,6 @@ multpl.com cannot be read (src/n8n/fetch-market-helpers.js, shillerCapeFromE10).
 
   python scripts/build-shiller-e10.py            print what would be written
   python scripts/build-shiller-e10.py --write    write docs/data/shiller-e10.json
-  python scripts/build-shiller-e10.py --file ie_data.xls [--write]   read a downloaded copy
 
 Any surprise in the page or the file (a moved link, a changed header, an implausible value) exits
 non-zero and leaves the published file as it was. Needs xlrd 2.0.1 (the Action pins it by hash).
@@ -34,7 +33,7 @@ def fetch(url):
 
 
 def file_url(page_html):
-    links = re.findall(r'href="([^"]*ie_data\.xls[^"]*)"', page_html)
+    links = [href for href in re.findall(r'href="([^"]*)"', page_html) if 'ie_data.xls' in href]
     if not links:
         raise SystemExit('no ie_data.xls link on ' + PAGE)
     link = links[0].replace('&amp;', '&')
@@ -85,14 +84,10 @@ def build(xls_bytes, source_file, today):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--file', help='read a downloaded ie_data.xls instead of the website')
     parser.add_argument('--write', action='store_true')
     args = parser.parse_args()
-    if args.file:
-        source_file, xls = 'ie_data.xls', pathlib.Path(args.file).read_bytes()
-    else:
-        source_file = file_url(fetch(PAGE).decode('utf-8', 'replace'))
-        xls = fetch(source_file)
+    source_file = file_url(fetch(PAGE).decode('utf-8', 'replace'))
+    xls = fetch(source_file)
     data = build(xls, source_file, datetime.date.today())
     text = json.dumps(data, indent=2) + '\n'
     if args.write:

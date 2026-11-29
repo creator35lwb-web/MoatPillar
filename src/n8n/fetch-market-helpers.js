@@ -83,7 +83,7 @@ function shillerCapeFromE10(doc, price, now) {
   }
   const e10 = Number(doc?.e10);
   const month = String(doc?.month ?? '');
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !Number.isFinite(e10) || e10 <= 0 || !(price > 0)) return null;
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !Number.isFinite(e10) || e10 <= 0 || !Number.isFinite(price) || price <= 0) return null;
   const age = (now.getUTCFullYear() * 12 + now.getUTCMonth()) - (Number(month.slice(0, 4)) * 12 + Number(month.slice(5)) - 1);
   if (age < 0 || age > SHILLER_E10_MAX_AGE_MONTHS) return null;
   const cape = price / e10;

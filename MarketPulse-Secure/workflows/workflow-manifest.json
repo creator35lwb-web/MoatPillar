@@ -3,11 +3,11 @@
   "contractVersion": 2,
   "exportDate": "2026-09-10",
   "nodeCount": 46,
-  "workflowSha256": "ded6f5e8d29c069b126c3a45955465f85aaa1c426017ca594423dc10e6a5fdfb",
+  "workflowSha256": "2be40f98190f9a1f28d705d9d795d624766cef9315d6475102ff64cfc98c4266",
   "sources": {
     "scripts/analysis-contract.txt": "e33ff2b7d09ac10dee12de79c3431daa6b9ae56c6c628748faa1bcfe9fc044ef",
     "fetch-http.js": "c7aa601377c4e9e0e2701b1a59bbded6805371bd662989784b4a56e0ea493a9c",
-    "fetch-market-helpers.js": "7dfadde1d0bb21de5f90f6128db590a6517db3978ba28f850fc596f0a6d0a987",
+    "fetch-market-helpers.js": "c9241552bf216ecf77cbabeb18627e4f241606c375b348623a19bdbafc4faad3",
     "fetch-all-market-data.js": "18d02eb5a6da2895367a658528057180d79b3dc9731668b85ce5a2ab67aa0aa1",
     "fetch-stock-helpers.js": "2976809959d00f8964941313bff1f896033fdc1f2c35f76624c6bc96580707ca",
     "fetch-stock-prices.js": "dc1587e00425323dccdcf5e12b8f49c9a0ff7259c18b291b6199293213877f79",
