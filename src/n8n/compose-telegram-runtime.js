@@ -13,7 +13,7 @@ const d = {
   headlinesList:[],headlinesLinks:[],
   ...(isUS ? {
     fearGreedClassification:'Unknown',fearGreedChange1d:'N/A',fearGreedChange1w:'N/A',
-    buffettStatus:'N/A',buffettEmoji:'',shillerStatus:'N/A',shillerEmoji:'',
+    buffettStatus:'N/A',buffettEmoji:'',shillerStatus:'N/A',shillerEmoji:'',shillerSource:'multpl.com',
     yieldCurveStatus:'N/A',yieldCurveEmoji:'',sp500VsMa200Status:'N/A',sp500VsMa200Emoji:'',
   } : {}),
 };
@@ -316,7 +316,7 @@ const trackRecord = '🎯 <b>TRACK RECORD</b> <code>' + d.trackRecordAccuracy + 
 // box-drawing characters wraps or stops short on narrow screens and reads as decoration.
 const footer = 'ℹ️ <b>ABOUT THIS BRIEF</b>' +
   (checkedLine ? '\n' + checkedLine : '') +
-  '\n📎 <i>' + (isUS ? 'CNN Fear &amp; Greed · FRED · MarketWatch · Yahoo Finance · multpl.com' : 'Yahoo Finance · CSI · ChinaBond · NIFC · NBS · World Bank · Google News') + '</i>' +
+  '\n📎 <i>' + (isUS ? 'CNN Fear &amp; Greed · FRED · MarketWatch · Yahoo Finance · ' + esc(d.shillerSource || 'multpl.com') : 'Yahoo Finance · CSI · ChinaBond · NIFC · NBS · World Bank · Google News') + '</i>' +
   '\n🔗 <a href="' + MP_LINKS.DASHBOARD + '">Dashboard</a> · <a href="' + MP_LINKS.REPOSITORY + '">Open source</a>' +
   '\n<i>Information only, not financial advice. AI commentary is checked for sources, not for correctness.</i>';
 

@@ -37,7 +37,7 @@ const results = {
   fearGreedValue: 'N/A', fearGreedClassification: 'Unknown',
   fearGreedChange1d: 'N/A', fearGreedChange1w: 'N/A',
   buffettIndicator: 'N/A', buffettStatus: 'N/A', buffettEmoji: '',
-  shillerPE: 'N/A', shillerStatus: 'N/A', shillerEmoji: '',
+  shillerPE: 'N/A', shillerStatus: 'N/A', shillerEmoji: '', shillerSource: 'multpl.com',
   yieldCurve: 'N/A', yieldCurveStatus: 'N/A', yieldCurveEmoji: '',
   sp500VsMa200: 'N/A', sp500VsMa200Status: 'N/A', sp500VsMa200Emoji: '', maSignal: 'N/A',
   sp500: 'N/A', sp500Change: 'N/A',
@@ -182,14 +182,24 @@ try {
     if (match) {
       const cape = parseFloat(match[1]);
       results.shillerPE = cape.toFixed(1);
-      if (cape < 20) { results.shillerStatus = 'Undervalued'; results.shillerEmoji = '🟢🟢'; }
-      else if (cape < 25) { results.shillerStatus = 'Fair Value'; results.shillerEmoji = '🟢'; }
-      else if (cape < 30) { results.shillerStatus = 'Slightly Overvalued'; results.shillerEmoji = '🟡'; }
-      else if (cape < 35) { results.shillerStatus = 'Overvalued'; results.shillerEmoji = '🟠'; }
-      else { results.shillerStatus = 'Strongly Overvalued'; results.shillerEmoji = '🔴'; }
+      [results.shillerStatus, results.shillerEmoji] = capeBand(cape);
     }
   }
 } catch (e) { fail('CAPE', e); }
+
+// ---- 4b. CAPE BACKUP: today's S&P 500 over Robert Shiller's own E10 (W34, fetch-market-helpers.js) ----
+if (results.shillerPE === 'N/A' && sp500Price > 0) {
+  try {
+    const e10Doc = await safeFetch({ method: 'GET', url: 'https://creator35lwb-web.github.io/MoatPillar/data/shiller-e10.json', timeout: 15000 });
+    const backup = shillerCapeFromE10(e10Doc, sp500Price, new Date(Date.now()));
+    if (backup) {
+      results.shillerPE = backup.value;
+      [results.shillerStatus, results.shillerEmoji] = capeBand(backup.cape);
+      results.shillerSource = 'Robert Shiller (shillerdata.com)';
+      results.shillerE10Month = backup.month;
+    } else fail('CAPE backup', new Error('Shiller E10 file unusable or older than ' + SHILLER_E10_MAX_AGE_MONTHS + ' months'));
+  } catch (e) { fail('CAPE backup', e); }
+}
 
 // ---- 5-10. FRED DATA ----
 try {

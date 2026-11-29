@@ -62,6 +62,35 @@ function fredYearOverYear(observations) {
   return null;
 }
 
+// The brief's CAPE labels. The long-term reading keeps its own fixed bands (long-term-reading.js).
+function capeBand(cape) {
+  if (cape < 20) return ['Undervalued', '🟢🟢'];
+  if (cape < 25) return ['Fair Value', '🟢'];
+  if (cape < 30) return ['Slightly Overvalued', '🟡'];
+  if (cape < 35) return ['Overvalued', '🟠'];
+  return ['Strongly Overvalued', '🔴'];
+}
+
+// CAPE backup (W34, 2026-11-29). multpl.com refused every connection from 2026-11-24. CAPE is the
+// S&P 500 over its 10-year average real earnings (E10). Robert Shiller publishes E10 monthly in his
+// own data file (shillerdata.com); a weekly Action copies the newest month to docs/data/shiller-e10.json
+// (scripts/build-shiller-e10.py). Today's index over that E10 is the construction multpl.com uses.
+// Returns null when the file is unusable or too old, so the field stays 'N/A' and the audit reports it.
+const SHILLER_E10_MAX_AGE_MONTHS = 4;
+function shillerCapeFromE10(doc, price, now) {
+  if (typeof doc === 'string') {
+    try { doc = JSON.parse(doc); } catch { return null; }
+  }
+  const e10 = Number(doc?.e10);
+  const month = String(doc?.month ?? '');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !Number.isFinite(e10) || e10 <= 0 || !(price > 0)) return null;
+  const age = (now.getUTCFullYear() * 12 + now.getUTCMonth()) - (Number(month.slice(0, 4)) * 12 + Number(month.slice(5)) - 1);
+  if (age < 0 || age > SHILLER_E10_MAX_AGE_MONTHS) return null;
+  const cape = price / e10;
+  if (cape < 5 || cape > 80) return null;
+  return { cape, value: cape.toFixed(1), month };
+}
+
 function populateMarketHeadlines(results, rssResponse, stripAttribution = false) {
   if (!rssResponse || typeof rssResponse !== 'string') return;
   const cleanTitle = title => {
