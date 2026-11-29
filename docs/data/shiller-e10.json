@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "source": "Robert J. Shiller, U.S. Stock Markets 1871-Present and CAPE Ratio",
+  "sourceUrl": "https://shillerdata.com/",
+  "sourceFile": "https://img1.wsimg.com/blobby/go/e5e77e0b-59d1-44d9-ab25-4763ac982e53/downloads/249997aa-1eef-4237-93ec-2d319f7881ab/ie_data.xls",
+  "month": "2026-11",
+  "price": 7619.38,
+  "cape": 39.3745,
+  "e10": 193.511,
+  "method": "E10 = P / CAPE for the newest month; the daily CAPE is the S&P 500 close over E10"
+}

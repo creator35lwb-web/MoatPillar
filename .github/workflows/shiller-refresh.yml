@@ -1,0 +1,46 @@
+name: Shiller E10 refresh
+
+# Copies Robert Shiller's newest monthly E10 (10-year average real earnings) from his own data file at
+# shillerdata.com to docs/data/shiller-e10.json (W34). The US fetch divides today's S&P 500 by it when
+# multpl.com cannot be read, and the brief then names Shiller as the CAPE source. Shiller updates the
+# file about once a month; a surprise in the page or the file fails this job and keeps the earlier
+# file. The commit reaches GitHub Pages with the next daily publication, which deploys the docs folder.
+on:
+  schedule:
+    - cron: '40 2 * * 1'   # Mondays 02:40 UTC, 10:40 MYT
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shiller-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Install the spreadsheet reader (pinned by hash)
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --require-hashes -r scripts/shiller-requirements.txt
+      - name: Rebuild the E10 file from Shiller's data
+        run: .venv/bin/python scripts/build-shiller-e10.py --write
+      - name: Check the rebuilt file the way the tests do
+        run: node --test tests/shiller-e10.test.mjs
+      - name: Commit when the E10 file changed
+        run: |
+          if git diff --quiet -- docs/data/shiller-e10.json; then
+            echo "E10 unchanged; nothing to commit"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/shiller-e10.json
+          git commit -m "Refresh Shiller's E10 from shillerdata.com (automated)"
+          git push

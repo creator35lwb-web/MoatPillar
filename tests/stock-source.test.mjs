@@ -125,6 +125,37 @@ for (const [edition, name, expectedRequests] of [['US', 'Fetch All Market Data',
   });
 }
 
+// W34: multpl.com refused every connection from 2026-11-24. The US fetch then divides today's S&P 500
+// by Shiller's E10 from the dashboard's data folder, and names Shiller as the source.
+const refused = () => { throw Object.assign(new Error('connect ECONNREFUSED 167.99.28.11:443'), { code: 'ECONNREFUSED' }); };
+const withE10 = e10Doc => options => {
+  if (options.url.includes('multpl.com')) return refused();
+  if (options.url.endsWith('/data/shiller-e10.json')) return e10Doc;
+  return marketResponse(options);
+};
+test('US: when multpl.com fails, CAPE is today\'s S&P 500 over Shiller\'s E10, and the source says so', async () => {
+  // The fixture clock is 2026-09-10 and the fixture S&P 500 is 105.
+  const { data, requested } = await runFetchingNode('Fetch All Market Data', withE10({ month: '2026-08', e10: 4.2 }));
+  assert.deepEqual([data.shillerPE, data.shillerStatus, data.shillerSource, data.shillerE10Month],
+    ['25.0', 'Slightly Overvalued', 'Robert Shiller (shillerdata.com)', '2026-08']);
+  assert.equal(data._health.status, 'OK');
+  assert.deepEqual(data._health.missing, []);
+  assert.ok(data._health.failed.some(f => f.source === 'CAPE' && f.code === 'ECONNREFUSED'), 'the failed source stays on record');
+  assert.equal(requested.filter(r => r.url.endsWith('/data/shiller-e10.json')).length, 1);
+});
+test('US: a stale Shiller file leaves CAPE missing rather than old', async () => {
+  const { data } = await runFetchingNode('Fetch All Market Data', withE10({ month: '2026-04', e10: 4.2 }));
+  assert.equal(data.shillerPE, 'N/A');
+  assert.equal(data.shillerSource, 'multpl.com');
+  assert.ok(data._health.missing.includes('CAPE/Shiller'));
+  assert.ok(data._health.failed.some(f => f.source === 'CAPE backup'));
+});
+test('US: the backup is not requested while multpl.com answers', async () => {
+  const { data, requested } = await runFetchingNode('Fetch All Market Data', options => marketResponse(options));
+  assert.equal(data.shillerSource, 'multpl.com');
+  assert.ok(!requested.some(r => r.url.includes('shiller-e10')));
+});
+
 // On 2026-10-09 Yahoo gave SSE and SZSE a prior close of 0.0002050505, and the China post printed
 // +1859927722.66%. A prior close outside half to double today's price is broken source data, so the
 // change reads N/A. A large move that is still possible stays published and flagged, as before.

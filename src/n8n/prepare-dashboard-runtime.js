@@ -128,7 +128,8 @@ function MP_PREPARE(EDITION, {$input, $getWorkflowStaticData, Date: RuntimeDate,
     news:(Array.isArray(d.headlinesList) ? d.headlinesList : []).map((title,index) =>
       MP_POLICY.isUsableHeadline(title) ? {factKey:'headline_' + (index + 1),title,url:MP_POLICY.safeHttpUrl(Array.isArray(d.headlinesLinks) ? d.headlinesLinks[index] : null)} : null
     ).filter(Boolean),
-    sources:isUS ? ['CNN Fear & Greed','FRED','MarketWatch','Yahoo Finance','multpl.com']
+    // The CAPE source is the one this run used: multpl.com, or Shiller's own E10 as the backup (W34).
+    sources:isUS ? ['CNN Fear & Greed','FRED','MarketWatch','Yahoo Finance',d.shillerSource || 'multpl.com']
       : ['Yahoo Finance','China Securities Index Co.','ChinaBond','NIFC','NBS','World Bank','Google News'],
   };
   return [{json:{dashboardJson:JSON.stringify(payload,null,2),commitMessage:'Publish ' + EDITION + ' dashboard data - ' + dateLabel}}];
