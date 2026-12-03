@@ -131,7 +131,7 @@
     },
     {
       "parameters": {
-        "modelName": "models/gemini-3.6-flash",
+        "modelName": "models/gemini-3.8-flash",
         "options": {}
       },
       "id": "553d0855-2872-468d-b571-c9e30fdf10d4",
@@ -506,7 +506,7 @@
     },
     {
       "parameters": {
-        "modelName": "models/gemini-3.6-flash",
+        "modelName": "models/gemini-3.8-flash",
         "options": {}
       },
       "id": "c095ee1a-991a-458a-ad86-3b7bc074e9c1",
