@@ -41,7 +41,7 @@ function MP_VERIFY(EDITION, {$input, $, $getWorkflowStaticData, Date: RuntimeDat
           analysisModel = 'openai/gpt-oss-120b'; analysisProvider = 'Groq';
         }
       } catch (_) { /* fallback was not executed */ }
-      if (!analysisModel) { analysisModel = 'gemini-3.6-flash'; analysisProvider = 'Google'; }
+      if (!analysisModel) { analysisModel = 'gemini-3.8-flash'; analysisProvider = 'Google'; }
     }
     if (!reasons.length) {
       let parsed;

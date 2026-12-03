@@ -22,3 +22,20 @@ test('the workflow timeout outlasts a hung primary model on every retry, with ro
     assert.ok(worst <= timeoutMs, chain.name + ': worst case ' + worst + ' ms exceeds the ' + timeoutMs + ' ms timeout');
   }
 });
+
+// 2026-12-03: Alton switched both Gemini nodes to gemini-3.8-flash. The Verify nodes print the model
+// that wrote the brief and record it in the ledger, from a fixed name for the Gemini branch. If that
+// name and the model nodes ever differ, every brief and ledger entry names the wrong model.
+test('the Verify nodes attribute Gemini briefs to the model the Gemini nodes select', () => {
+  const gemini = workflow.nodes.filter(n => n.type === '@n8n/n8n-nodes-langchain.lmChatGoogleGemini');
+  assert.equal(gemini.length, 2, 'one Gemini model node per edition');
+  const models = new Set(gemini.map(n => n.parameters.modelName.replace(/^models\//, '')));
+  assert.equal(models.size, 1, 'both editions use the same Gemini model');
+  const [model] = models;
+  const verify = workflow.nodes.filter(n => /^Verify AI Analysis1?$/.test(n.name));
+  assert.equal(verify.length, 2);
+  for (const node of verify) {
+    const names = [...node.parameters.jsCode.matchAll(/analysisModel = '(gemini-[^']+)'/g)].map(m => m[1]);
+    assert.deepEqual(names, [model], node.name + ' attributes Gemini briefs to ' + names.join(', ') + ', not ' + model);
+  }
+});
