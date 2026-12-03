@@ -7,11 +7,11 @@
     "reasonCodes": []
   },
   "edition": "CN",
-  "generatedAt": "2026-12-02T08:31:20.291Z",
-  "dateLabel": "Wednesday, December 2, 2026",
+  "generatedAt": "2026-12-03T08:31:12.206Z",
+  "dateLabel": "Thursday, December 3, 2026",
   "asOf": {
-    "label": "Prices as of the Wed, Dec 2 close",
-    "session": "2026-12-02",
+    "label": "Prices as of the Thu, Dec 3 close",
+    "session": "2026-12-03",
     "closed": false,
     "intraday": false
   },
@@ -31,28 +31,28 @@
     "measures": {
       "csi300PE": {
         "label": "CSI 300 P/E",
-        "value": "13.30",
+        "value": "13.29",
         "level": 2,
         "levelLabel": "Fair",
-        "asOf": "2026-12-01"
+        "asOf": "2026-12-02"
       }
     },
     "stocksVsBonds": {
       "basis": "nominal",
       "earningsYield": 7.5,
-      "bondYield10Y": 1.56,
+      "bondYield10Y": 1.55,
       "gap": 6,
       "label": "Moderate"
     },
     "mood": null,
     "trend": {
-      "value": "-10.8%",
+      "value": "-10.9%",
       "above": false
     },
     "rates": {
       "lpr1Y": "3.00%",
       "lpr5Y": "3.50%",
-      "cgb10Y": "1.56%",
+      "cgb10Y": "1.55%",
       "asOf": "2026-11-20"
     },
     "changes": [
@@ -115,73 +115,73 @@
   },
   "dashboard": {},
   "facts": {
-    "csi300": "4,076.09",
-    "csi300Change": "-0.15%",
-    "sseComposite": "3,667.76",
-    "sseCompositeChange": "-0.18%",
-    "szseComponent": "11,062.43",
-    "szseComponentChange": "-0.82%",
-    "hangSeng": "22,663.35",
-    "hangSengChange": "-1.04%",
-    "gold": "$3,641.20",
-    "goldChange": "+0.37%",
-    "usdCny": "6.6582",
-    "usdCnyChange": "+0.08%",
+    "csi300": "4,059.93",
+    "csi300Change": "-0.40%",
+    "sseComposite": "3,664.02",
+    "sseCompositeChange": "+0.30%",
+    "szseComponent": "11,035.20",
+    "szseComponentChange": "+0.31%",
+    "hangSeng": "22,536.62",
+    "hangSengChange": "-1.16%",
+    "gold": "$3,682.70",
+    "goldChange": "+0.09%",
+    "usdCny": "6.6588",
+    "usdCnyChange": "+0.12%",
     "gdpValue": "+4.96%",
     "cpiValue": "+0.7%",
     "unemploymentValue": "4.62%",
-    "csi300PE": "13.30",
-    "csi300VsMa200": "-10.8%",
+    "csi300PE": "13.29",
+    "csi300VsMa200": "-10.9%",
     "maSignal": "Death Cross",
-    "csi300Turnover": "508",
-    "cgb10Y": "1.56%",
+    "csi300Turnover": "482",
+    "cgb10Y": "1.55%",
     "lpr1Y": "3.00%",
     "lpr5Y": "3.50%",
     "ppiValue": "+5.7%",
     "pmiValue": "49.4",
-    "moutaiChange": "+0.05%",
-    "catlChange": "-3.27%",
-    "bydChange": "-3.87%",
-    "alibabaChange": "-0.74%",
-    "tencentChange": "-1.43%"
+    "moutaiChange": "+0.22%",
+    "catlChange": "-0.54%",
+    "bydChange": "-0.38%",
+    "alibabaChange": "-0.58%",
+    "tencentChange": "-0.93%"
   },
   "fearGreed": null,
   "screener": [
     {
       "label": "CSI 300",
       "factKey": "csi300Change",
-      "value": "4,076.09",
-      "change": "-0.15%"
+      "value": "4,059.93",
+      "change": "-0.40%"
     },
     {
       "label": "SSE Composite",
       "factKey": "sseCompositeChange",
-      "value": "3,667.76",
-      "change": "-0.18%"
+      "value": "3,664.02",
+      "change": "+0.30%"
     },
     {
       "label": "SZSE Component",
       "factKey": "szseComponentChange",
-      "value": "11,062.43",
-      "change": "-0.82%"
+      "value": "11,035.20",
+      "change": "+0.31%"
     },
     {
       "label": "Hang Seng",
       "factKey": "hangSengChange",
-      "value": "22,663.35",
-      "change": "-1.04%"
+      "value": "22,536.62",
+      "change": "-1.16%"
     },
     {
       "label": "Gold",
       "factKey": "goldChange",
-      "value": "$3,641.20",
-      "change": "+0.37%"
+      "value": "$3,682.70",
+      "change": "+0.09%"
     },
     {
       "label": "USD/CNY",
       "factKey": "usdCnyChange",
-      "value": "6.6582",
-      "change": "+0.08%"
+      "value": "6.6588",
+      "change": "+0.12%"
     }
   ],
   "economic": [
@@ -229,27 +229,27 @@
     },
     {
       "label": "10Y government bond",
-      "period": "2026-12-01",
+      "period": "2026-12-02",
       "factKey": "cgb10Y",
-      "value": "1.56%"
+      "value": "1.55%"
     },
     {
       "label": "CSI 300 P/E (trailing)",
-      "period": "2026-12-01",
+      "period": "2026-12-02",
       "factKey": "csi300PE",
-      "value": "13.30"
+      "value": "13.29"
     },
     {
       "label": "CSI 300 turnover, ¥bn",
       "factKey": "csi300Turnover",
-      "value": "508"
+      "value": "482"
     }
   ],
-  "watchlist": "▲ Moutai (600519.SS): ¥1,481.78 (+0.05%)\n▼ CATL (300750.SZ): ¥212.80 (-3.27%)\n▼ BYD (002594.SZ): ¥73.85 (-3.87%)\n▼ Alibaba (9988.HK): HK$86.70 (-0.74%)\n▼ Tencent (0700.HK): HK$345.00 (-1.43%)",
+  "watchlist": "▲ Moutai (600519.SS): ¥1,485.00 (+0.22%)\n▼ CATL (300750.SZ): ¥211.65 (-0.54%)\n▼ BYD (002594.SZ): ¥73.57 (-0.38%)\n▼ Alibaba (9988.HK): HK$86.20 (-0.58%)\n▼ Tencent (0700.HK): HK$341.80 (-0.93%)",
   "trackRecord": {
-    "accuracy": "2/4 (50%) · 3 too flat to judge",
-    "last": "Cautiously Bearish (2026-12-01) → market moved -0.15% → Too flat to judge",
-    "baseline": "the market fell on 2 of those 4 days",
+    "accuracy": "3/5 (60%) · 3 too flat to judge",
+    "last": "Cautiously Bearish (2026-12-02) → market moved -0.40% → Correct",
+    "baseline": "the market fell on 3 of those 5 days",
     "phase": "beta",
     "since": "2026-11-23"
   },
@@ -307,85 +307,92 @@
       "date": "2026-12-02",
       "sentiment": "Cautiously Bearish",
       "verdict": "PASS",
+      "result": "hit",
+      "actualChange": "-0.40%"
+    },
+    {
+      "date": "2026-12-03",
+      "sentiment": "Cautiously Bearish",
+      "verdict": "PASS",
       "result": null,
       "actualChange": null
     }
   ],
-  "analysisModel": "gemini-3.6-flash",
-  "analysisProvider": "Google",
+  "analysisModel": "openai/gpt-oss-120b",
+  "analysisProvider": "Groq",
   "analysis": {
     "sentiment": "Cautiously Bearish",
     "confidence": "High",
     "claims": [
       {
-        "text": "Mainland Chinese equity benchmarks and Hong Kong shares extended losses alongside weak manufacturing purchasing managers index data.",
+        "text": "Mainland index slipped while Shanghai and Shenzhen composites posted modest gains.",
         "basedOn": [
           "csi300Change",
-          "hangSengChange",
-          "pmiValue"
-        ],
-        "direction": "supports_bearish"
-      },
-      {
-        "text": "Major growth and electric vehicle components on the watchlist declined sharply while state funds reportedly reentered funds.",
-        "basedOn": [
-          "catlChange",
-          "bydChange",
-          "headline_8"
-        ],
-        "direction": "supports_bearish"
-      },
-      {
-        "text": "The long term market valuation of broad equities remains at historical fair levels.",
-        "basedOn": [
-          "csi300PE"
+          "sseCompositeChange",
+          "szseComponentChange"
         ],
         "direction": "neutral"
+      },
+      {
+        "text": "The main index remains well beneath its long‑term moving average, indicating technical weakness.",
+        "basedOn": [
+          "csi300VsMa200"
+        ],
+        "direction": "supports_bearish"
+      },
+      {
+        "text": "Today's headlines stress state‑fund buying and market interventions but warn that their impact is waning.",
+        "basedOn": [
+          "headline_1",
+          "headline_4",
+          "headline_5"
+        ],
+        "direction": "supports_bearish"
       }
     ],
-    "interpretation": "Chinese equity markets maintained a cautious tone as broad indices fell and key tech and industrial leaders faced downward pressure. Domestic economic indicators signal ongoing headwinds in manufacturing, while state support measures provide only temporary stabilization against broader technical weakness. Market sentiment held in cautious alignment as institutional support contrasts with underlying economic contraction signals.",
-    "wisdom": "Value investing emphasizes intrinsic asset quality and durable business fundamentals over state intervention or price momentum."
+    "interpretation": "Broad equities are under pressure as technical signals turn negative and market support from policy appears limited. The mixed performance of Shanghai and Shenzhen cannot offset the downward bias from the main index and the tone of recent headlines.",
+    "wisdom": "Prioritize a margin of safety and avoid overpaying for growth when market fundamentals are uncertain."
   },
   "news": [
     {
       "factKey": "headline_1",
-      "title": "China’s communists have too much faith in the stock market",
-      "url": "https://news.google.com/rss/articles/CBMitwFBVV95cUxOTXcwQTZONGlCYlpoT1JxYU5aZThMb3lXSzhPQ1c0d21jUE0yUkhvbThuVW11WC1Tei02alRYa2lHRk1fSVQxNXpjblc1QTRjekxjbXE1ekdvQ0VzZm56VlRKWXAyWUNqVTdHeEhhNDQxU0kwbC1hRHNzZlRNVVc5dW05QW9XeTVGUWVBVGliTjJmMjRyZzJpYzZrcW9KWlZRMF9QMnpJa1VFMThSTWJzM05nTHp0ZjA?oc=5"
+      "title": "State buying cushions China stocks but can’t replace earnings, Fidelity warns",
+      "url": "https://news.google.com/rss/articles/CBMi3gFBVV95cUxOZGRHWnV1VWVrbE1DVUNVUFpxZExER19wUlFtT1JnS1l3Y1dZb1poTC12Wkx6Z3k4YklXZ3VkYW83OEhSelFGNkh1UXVUVUJ0YU5sMWxLQjZJZmFzd0VyVDM2eW5Nb0ExMWktZDVpb0ROSFpVLU1fOUl6REMtaTVORTdKVFdKUWp5TXlBTUZLZHRJMWVzc0N2cVp3TWMtdW9LUHpCeGtTSHZZeFZXZHE4VEFVem5MblZVdWFCaVhodDZ0ZDRZUG53MEU4ODBLLVc0VV9FYkpnYjJRZlNTUUHSAd4BQVVfeXFMT0NWZ1JDZXVfX01BcE5RR0VoT01oX1d6LVQtcGYwb0ljblpsS2FIaF9VaE93RUY4Yy1OS21CVDlJMGd1RlZ6OVpoZ0w2bFZhZURwVzJYU3d6OEdabHFrYU1fNmJ3UnZpOHZaMnI4Wi1sOWx3LUNsYnhzUHJ2QTZLVDF4Nlp3R1N0Vk8yaS1fbWQ5ZHZnTlJrQnAtbTZjVi1KRm5janRUZ0lFdmMwM0UzRm5xYzdxblVmWXJCR3VycGdTY2UzTGJMVEw5aEVqcGVqN1BZQnpsM3BxRHVtNkZB?oc=5"
     },
     {
       "factKey": "headline_2",
-      "title": "Breakingviews",
-      "url": "https://news.google.com/rss/articles/CBMisAFBVV95cUxOVEQ2VkRULU5FckVoUXZ1dEFyZDNRR2UxLUxZNnhmSzQtTFdKUzdhY1gwd0Rfa2dYOGJHeWh3N3MtazIyd09oVlM4X3JoWXRwaXY2VV9VLVM4WmZEVnRtck16VlhSZm02UmtRZGllUE1vd0RDb0NlWW9qOVFENXZTVlY0RVN0N2dLdXJ1MWNxMGFlUVpDaW12eW9YVVdzZWlDMy1mcVJrclZYNkhkV3pEYw?oc=5"
+      "title": "China Stock Market Mat Hand Back Wednesday's Gains",
+      "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxQdzd3U2c4c2w2ekNuQm1RbE5RUElDTm9zUEo5U2VxOG1NYV9BbFJRak5QZnJlR1VHNEtWUmFzYVh0ZXp6UzVaUkNlTnlNXzJYSVVraXVsdlpmWDI1MTFtcll2cmdrckJQM0pBREZUblB5WEJ0MGUtZUtsVWYzWjJsWHJCRTFTWmU2?oc=5"
     },
     {
       "factKey": "headline_3",
-      "title": "Warren Buffett's death has Chinese investors asking some tough questions about their own stock market",
-      "url": "https://news.google.com/rss/articles/CBMiswFBVV95cUxOcWtLWHc5SU92ellNdzgtMnZnbERpZERxcDlxNDJXMG1NMGZzTmFPWUxrNVNmWHJaZVBBRHhaVUVFN2Ffc1VfN1lMWWZKdWRibDZ0blpsREl3LVEyQ1pWM3hSSDVxc0RGN0xyR0ZQNGJ0U2EtSkx1UERNMjNZY2JZbTNIXzZJTlF6SHEyRWlhUnF5Nk1CYUdRTmJkdTNKOHB4a25ibDI4WWF5aVY5NEJSdWI2OA?oc=5"
+      "title": "China stocks flat as policy-driven rally fades, economic health in focus",
+      "url": "https://news.google.com/rss/articles/CBMi2AFBVV95cUxPbWpvenpKLWYxN0Y2cUQyLWZRT3RsajM3ZkpLZTcyeHFUYnNXRG54eGRXU3o2d0ZDcWRsQU5yZExvdFRwWjdLQ3FsOVB0VEFyOHJvTUM4SjRDVTNrTVlCYVNWN09wREZzMWotVWloS3dSTjNEdVNqcHBiaXA1YUhTQ1BTYmF1RlB1ZnJKOUpMUWtDSWQzMHNsWkpYWl9FQnkyYnRVN0lqNGRzc0pRMU5JamNuSUdQeTBxQVktSF92OXFYY0hCV0w2UWFPNzNleERuZGEzNXhZNjA?oc=5"
     },
     {
       "factKey": "headline_4",
-      "title": "Forget the ‘Greenspan Put.’ China Shows What Real Market Support Is",
-      "url": "https://news.google.com/rss/articles/CBMiugFBVV95cUxNWHAySVVJUWRXbjJWa1hxVjh5OGJsamZpcFRXTi1FVE1OdmhVTmVOUWc0T185dGhMQjk2bTYwQ0l0b05SQ0dHSEF2cEZTMkRSQWczanowTzAtdk12SDhNQXpaMjNoeXBORTlXbWFqeUYwUnFlR3c5YnI5UzR4a2t3OTgya0l6bVNjZmgtcE1UZ2lpSGR5RDVYc0JfS2pqTjdJVFJMWkp3OUtPLUVWQjhBaGVjNEkzQk9pYWc?oc=5"
+      "title": "China stock interventions face diminishing returns",
+      "url": "https://news.google.com/rss/articles/CBMitwFBVV95cUxNQXUxaE1SUXVVQnNTbmJ1V0lERHlsMnI0VDhvWEQ3bXBXeGdYQzFuMEVhZDRSUHgzWTdtTTRJR0RubEhBQXRuSFljYlQ4TU1HSTlEX3RZMnp4d08yZDNOMmx5Uy1qczhaWkV5QWVaUjE1UDJIRlBWUFk0NTA3WUd6aERQOTlDYktTTGM0Zm9nT3dMMGpKekpSbHNEWFd5RTNDOHlHeGlrWnBRZFdXRXBmRF9lai1ybkE?oc=5"
     },
     {
       "factKey": "headline_5",
-      "title": "China stocks consolidate as investors assess Beijing's pledge to support market",
-      "url": "https://news.google.com/rss/articles/CBMi4wFBVV95cUxNVlZLcE5aRkxsQzZrRmFKWlFsUXJEQzhVeHNNbnZBbld6cVFCVXg3STkwRm5jX25YRERXVkdlYmJsdDlvS05pQjZra2Y2TnN5NXRaTjAzaHkya3NtOXM2VDVneWgzVEZabWF3d2FnbDVFVHdBWXJCS1VWcC01dU5lRVg2UzFleEpsX2RteFhkeGlwdG9ablVqNlI3cVprY2JKSG9fdjFFYzctWmx4WGsyM1B1UjlKLXpXRno2NEF2RDJidUxxd3pOQUNWRmpFOWtubkJ6aUlLOE9LdEhvOFNZb3htVQ?oc=5"
+      "title": "China Stocks Lose Momentum As The ‘National Team’ Steps In",
+      "url": "https://news.google.com/rss/articles/CBMijgFBVV95cUxPNU9LdVdpWWJiRGVyRHo0WGg0WnRGUkVrRDBOUlNtRERRcHJmNmVuZlVwNzZfS0RfVE9MU09iRXJNS1lOOVMxbFhXRWpuWjJHMkxodnF4OFR1cmJwcTNXWmJ0UGRMT2ZYS0xfeEo0c1lkWkhzNU5lZnNSbXNHanljUnkwZGROWnlKS3RhdmZB?oc=5"
     },
     {
       "factKey": "headline_6",
-      "title": "Asian equities advance on U.S. tech strength as investors await China PMI and U.S. jobs figures",
-      "url": "https://news.google.com/rss/articles/CBMiyAFBVV95cUxOVjhRZlNyVzRfTG9xU1d1WkhHd2d1bE4tM0tfQTNZaVpwc3BSS2lvSjFfNjB0aDRjZjBqQVRqZFhnR1RuWjRiUjZvcVE5NFhlaVh5cnZEaXpFQ1hoRDlKSU0wSUNOOGo4bUNUSF8yLXQ1THdnUHM2Ul9fQTQ1NkpmQ2ExMmNJc0ljVlZ3VTBXYUFqTUQxNXcyVTYzaVhKVS1OZEU2R0VNTDJhREZial9TdG9oS2R0T1RPVDlYaEVKNVlGMG1JcWxCUA?oc=5"
+      "title": "Fresh Chip Scrutiny, Hawkish Fed Rate Bets Bear Down on China Stocks",
+      "url": "https://news.google.com/rss/articles/CBMivAFBVV95cUxOYU5sQ2pNQXNFcWdQYWp3bUpPekY1QXlORTBFTWZnQ2Q4cEdkaTFQVXE2QUd6U2hKc1VaUWpaVUEzSU1vS2docDZxLXNmWGNKOTdXdFF3ai1VMXNnYkJVb0NheFUyX2dRek9pYVR4Znl1UlJ6cHRjNjJzRHhGVTFaMXMzd0ctWTQ1QmpDTzZnXzBEQldheG91Zzd5YUJCSTdkeTdyb2gycU14alF5OTk1NmdEcXMtcE5ReGt3Ug?oc=5"
     },
     {
       "factKey": "headline_7",
-      "title": "China Pushes Back on US Business-risk Advisory, Warns Against New Curbs",
-      "url": "https://news.google.com/rss/articles/CBMikgFBVV95cUxQRUl6OGZJVG9JVnJYanRvdFp0NEJuNmZIYW9QODFJbUxfZVRVNml4aUxvZGFoWFFnYkFTMWQzbWlqcXNPSThrajdpeEcxLVJvQjRvUVBMNzdJNkVrRzBCUDFVS3p4emE4ZkJHTXJNRi0xT0ppSmRmanJ4T0wtN2tWVEZ1amN1WFc0N25CbVRXb0RTdw?oc=5"
+      "title": "Fortescue's Super Special Fines iron-ore stocks at China ports near eight-year high",
+      "url": "https://news.google.com/rss/articles/CBMiygFBVV95cUxOMHVMN0hiZDZEVFVLZmh0SG5Ka0EyQVFkc294YTBlOF9fZ2ZxeS1ENmVrZF9sMy1zOXlHc3h2bHJ4VElqN1RhdURwOWpnd2VBZlFvOVduZXZia182NmNWMzYtbWxTcE00Wnp1aUdTdm8zYk54ZHpQUHhpSFVNdVdZc0lOZWM3U0dEU095NklKUGVmSVQycnp5WVVXYjR5YUE0VXhDQ3VxUXZNWUo2MjRtSjE1VGdhYlVyeU43dGZzblhHX2NYeVBLUUp3?oc=5"
     },
     {
       "factKey": "headline_8",
-      "title": "China Stocks Held Steady As State Funds Reentered ETFs",
-      "url": "https://news.google.com/rss/articles/CBMiiwFBVV95cUxNdURyM0dBNDhJQUhkMGd3NTZGYTNjdTRkQ3h1dWRjczRGTHZCN0t2c2xwSGJqMWxsUk9oaFJodVlUd1Q1UDl4c3dyMG9PdUxvaEFCb3FiSU9kVlNFMl9rdTBWN0pTOUxKUk9GcHNmTmNLMnBMbm1HQWc0TVpid2ZRMHJjczZvS3Y4Wm80?oc=5"
+      "title": "South Korea and China intervene to try to curb market turbulence",
+      "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE12ZVJrZzhxUG1HZTdGMlNzSUhMSjhZdDc5UjAza2l2emRTVjZNelhEcHQ4ZWhRamNWb1RvVEpwOUtJYWV0QUMtRjhDV3A4Mk1RWjh1RW9acmpRd3FjLVBzelVrNUNleVBZ?oc=5"
     }
   ],
   "sources": [
