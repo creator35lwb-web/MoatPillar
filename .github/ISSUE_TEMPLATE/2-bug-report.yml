@@ -1,0 +1,50 @@
+name: Bug report (code or your own installation)
+description: Something in the workflow code, the dashboard code or a self-hosted installation doesn't work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please don't attach populated workflow exports, API keys, credential objects, subscriber identifiers or raw execution dumps.
+        To report a security problem, use the private route described in SECURITY.md instead.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part?
+      options:
+        - Dashboard code (docs/)
+        - Workflow code (src/n8n/ or scripts/)
+        - GitHub Actions and monitoring (.github/)
+        - Documentation
+        - My own installation
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Which stage failed?
+      description: A stale dashboard alone doesn't show that the host is offline or that Telegram failed.
+      options:
+        - Source fetch
+        - Model verification
+        - Telegram delivery
+        - Repository publication
+        - Pages deployment
+        - Not sure
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce it
+      description: Steps, the affected edition, relevant timestamps, and a small sanitized example.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Your n8n and Node.js versions, and the commit you're on, if relevant.
+      placeholder: "n8n 2.x, Node.js 22.x, commit abc1234"

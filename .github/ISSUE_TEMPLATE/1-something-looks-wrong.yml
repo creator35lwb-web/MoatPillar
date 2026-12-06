@@ -1,0 +1,52 @@
+name: Something looks wrong
+description: A number, a claim, a link or a page in a brief or on the dashboard doesn't look right.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for checking. You don't need to know any code to fill this in.
+        Please don't include personal data or anything private.
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Which edition?
+      options:
+        - US
+        - China
+        - Both, or not specific to one edition
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did you see it?
+      options:
+        - On the dashboard
+        - In the Telegram brief
+        - Somewhere else
+    validations:
+      required: true
+  - type: input
+    id: date
+    attributes:
+      label: Date of the brief
+      description: The date shown on the brief, or at the top of the dashboard.
+      placeholder: "Friday, December 4, 2026"
+  - type: textarea
+    id: what
+    attributes:
+      label: What looks wrong?
+      description: Quote the text or number exactly as it appears, if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect, and from which source?
+      description: A link to the source you compared it with helps us check quickly.
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: Optional. Paste or drag an image here.

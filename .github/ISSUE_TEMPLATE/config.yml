@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Send feedback anonymously
+    url: https://forms.gle/UPscnXPE8oKkDHHx5
+    about: The MoatPillar feedback form. No GitHub account needed, and it doesn't ask for your name.
+  - name: Report a security problem privately
+    url: https://github.com/creator35lwb-web/MoatPillar/security/advisories/new
+    about: Please don't report security problems in a public issue.
