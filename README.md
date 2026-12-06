@@ -87,3 +87,9 @@ Importing a workflow does not configure credentials, deploy Pages, or prove deli
 The displayed track record is a retrospective comparison of stored sentiment with later benchmark movement. It is not a trading return, a forecast guarantee, or a measure of all commentary accuracy. From the beta onward, it counts only calls made and graded under the current rules. The record published before the beta is archived unchanged in [`docs/archive/pre-beta.html`](https://creator35lwb-web.github.io/MoatPillar/archive/pre-beta.html); `scripts/archive-pre-beta.mjs` copies it exactly from the repository history.
 
 Read [Architecture](docs/ARCHITECTURE.md) for the publication contract and [Contributing](CONTRIBUTING.md) for development guidance. MoatPillar is informational software, not financial advice.
+
+## Contributing and credits
+
+Contributions are welcome, from code and design to a report of a number that looks wrong. Start with [Contributing](CONTRIBUTING.md).
+
+MoatPillar is created and maintained by Alton ([@creator35lwb-web](https://github.com/creator35lwb-web)), working with AI coding agents. Everyone whose pull request is merged is credited here and appears in GitHub's [contributors list](https://github.com/creator35lwb-web/MoatPillar/graphs/contributors). The data, software and ideas MoatPillar builds on are acknowledged in [CREDITS.md](CREDITS.md).

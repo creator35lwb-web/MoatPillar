@@ -1,0 +1,27 @@
+name: Suggest an idea
+description: An improvement to the brief, the dashboard or the code.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the idea. MoatPillar explains what happened; it never forecasts, and it never gives buy or sell advice. Ideas within those lines are very welcome.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would it solve for readers?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What would change, and where. Sketches and examples are welcome.
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to build it?
+      options:
+        - label: I'd like to work on this myself
