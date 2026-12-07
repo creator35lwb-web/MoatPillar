@@ -7,8 +7,8 @@
     "reasonCodes": []
   },
   "edition": "US",
-  "generatedAt": "2026-12-06T13:03:09.076Z",
-  "dateLabel": "Sunday, December 6, 2026",
+  "generatedAt": "2026-12-07T13:01:28.065Z",
+  "dateLabel": "Monday, December 7, 2026",
   "asOf": {
     "label": "Prices as of the Fri, Dec 4 close",
     "session": "2026-12-04",
@@ -49,10 +49,10 @@
       "label": "Thin"
     },
     "mood": {
-      "score": 40,
+      "score": 41,
       "label": "Fear",
-      "change1d": "-7",
-      "change1w": "+10"
+      "change1d": "+1",
+      "change1w": "+11"
     },
     "trend": {
       "value": "-1.0%",
@@ -148,21 +148,21 @@
     "yieldCurve": "+0.22%",
     "sp500VsMa200": "-1.0%",
     "maSignal": "Golden Cross",
-    "fearGreedValue": 40,
+    "fearGreedValue": 41,
     "sp500": "7297.07",
     "sp500Change": "-1.47%",
     "dowJones": "50760.79",
     "dowJonesChange": "-0.77%",
-    "vix": "21.67",
-    "vixChange": "+17.39%",
-    "gold": "$3783.30",
-    "goldChange": "+0.33%",
-    "oil": "$83.15",
-    "oilChange": "-1.43%",
-    "dxy": "104.94",
-    "dxyChange": "+0.04%",
-    "btc": "$46,440",
-    "btcChange": "+7.95%",
+    "vix": "22.64",
+    "vixChange": "+4.48%",
+    "gold": "$3782.60",
+    "goldChange": "-0.02%",
+    "oil": "$83.04",
+    "oilChange": "-0.13%",
+    "dxy": "104.66",
+    "dxyChange": "-0.23%",
+    "btc": "$46,841",
+    "btcChange": "+0.96%",
     "gdpValue": "+4.3% (QoQ annualized)",
     "cpiValue": "3.72%",
     "unemploymentValue": "4%",
@@ -176,10 +176,10 @@
     "asmlChange": "-3.28%"
   },
   "fearGreed": {
-    "score": 40,
+    "score": 41,
     "classification": "Fear",
-    "change1d": "-7",
-    "change1w": "+10"
+    "change1d": "+1",
+    "change1w": "+11"
   },
   "screener": [
     {
@@ -197,32 +197,32 @@
     {
       "label": "VIX",
       "factKey": "vixChange",
-      "value": "21.67",
-      "change": "+17.39%"
+      "value": "22.64",
+      "change": "+4.48%"
     },
     {
       "label": "Gold",
       "factKey": "goldChange",
-      "value": "$3783.30",
-      "change": "+0.33%"
+      "value": "$3782.60",
+      "change": "-0.02%"
     },
     {
       "label": "Oil (WTI)",
       "factKey": "oilChange",
-      "value": "$83.15",
-      "change": "-1.43%"
+      "value": "$83.04",
+      "change": "-0.13%"
     },
     {
       "label": "US Dollar",
       "factKey": "dxyChange",
-      "value": "104.94",
-      "change": "+0.04%"
+      "value": "104.66",
+      "change": "-0.23%"
     },
     {
       "label": "Bitcoin",
       "factKey": "btcChange",
-      "value": "$46,440",
-      "change": "+7.95%"
+      "value": "$46,841",
+      "change": "+0.96%"
     }
   ],
   "economic": [
@@ -347,81 +347,81 @@
       "actualChange": null
     }
   ],
-  "analysisModel": "gemini-3.8-flash",
-  "analysisProvider": "Google",
+  "analysisModel": "openai/gpt-oss-120b",
+  "analysisProvider": "Groq",
   "analysis": {
     "sentiment": "Cautiously Bearish",
     "confidence": "Medium",
     "claims": [
       {
-        "text": "Broad market indices declined as market volatility jumped higher.",
+        "text": "Broad equity index slipped further below its long‑term average.",
         "basedOn": [
-          "sp500Change",
-          "dowJonesChange",
-          "vixChange"
+          "sp500VsMa200",
+          "sp500Change"
         ],
         "direction": "supports_bearish"
       },
       {
-        "text": "Investor sentiment registered fear while key technology and semiconductor shares fell.",
+        "text": "Market volatility rose, reinforcing nervous sentiment.",
         "basedOn": [
-          "fearGreedValue",
-          "asmlChange",
-          "googlChange"
+          "vix",
+          "vixChange",
+          "fearGreedValue"
         ],
         "direction": "supports_bearish"
       },
       {
-        "text": "The benchmark index trades below its long term moving average.",
+        "text": "Technology and semiconductor names on the watchlist posted declines.",
         "basedOn": [
-          "sp500VsMa200"
+          "googlChange",
+          "asmlChange"
         ],
         "direction": "supports_bearish"
       }
     ],
-    "interpretation": "In a market environment where long term valuations remain historically stretched, short term price action continues to reflect caution and unease. The cautious stance holds firm from the prior assessment as equity selling broadened and volatility accelerated. Underlying weakness across major technology constituents reinforces the prevailing defensive tone.",
-    "wisdom": "Price is what you pay, value is what you get, and paying excessive prices leaves little margin for error when turbulence arrives."
+    "interpretation": "Equities are trading lower and remain beneath the trend line that guides longer‑term expectations, while volatility has edged higher and fear dominates the sentiment gauge. Headlines point to uncertainty around AI sector leadership and a missed filing deadline, adding to the cautious atmosphere. For a value‑oriented view the environment offers limited upside and thin safety cushions.",
+    "wisdom": "Buy only when the price is well below the estimated intrinsic worth of the business."
   },
   "news": [
     {
       "factKey": "headline_1",
+      "title": "Goldman Sachs says the next big AI winners won't be tech stocks. Look at these sectors instead.",
+      "url": "https://www.marketwatch.com/story/goldman-sachs-says-the-next-big-ai-winners-wont-be-tech-stocks-look-at-these-sectors-instead-1160b4d6?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_2",
+      "title": "Nvidia missed its filing deadline. Its next one falls on the day the Fed decides rates.",
+      "url": "https://www.marketwatch.com/story/nvidia-missed-its-filing-deadline-its-next-one-falls-on-the-day-the-fed-decides-rates-81ecf8ab?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_3",
+      "title": "What bitcoin's worst two-day loss on record signals for the S&P 500's next move",
+      "url": "https://www.marketwatch.com/story/what-bitcoins-worst-two-day-loss-on-record-signals-for-the-s-p-500s-next-move-d4a43e14?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_4",
+      "title": "Tesla's stock slides as SpaceX merger talks are called off",
+      "url": "https://www.marketwatch.com/story/teslas-stock-slides-as-spacex-merger-talks-are-called-off-f67d7d6a?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_5",
+      "title": "The dollar is breaking out ahead of the Fed and key inflation data. Should the stock market worry?",
+      "url": "https://www.marketwatch.com/story/u-s-dollar-rally-faces-a-major-test-as-the-fed-and-a-key-inflation-report-loom-ee34db5d?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_6",
+      "title": "Plus-size clothing sales are falling as GLP-1 use grows: 'This is a real turning point.'",
+      "url": "https://www.marketwatch.com/story/plus-size-clothing-sales-are-falling-as-glp-1-use-grows-this-is-a-real-turning-point-841dbc74?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_7",
       "title": "Jensen Huang's Senate performance was revealing  -  but not because of his answers",
       "url": "https://www.marketwatch.com/story/jensen-huangs-senate-performance-was-revealing-but-not-because-of-his-answers-f7c74bd3?mod=mw_rss_topstories"
     },
     {
-      "factKey": "headline_2",
-      "title": "Analysts see record S&P 500 earnings next year. But history shows they tend to overestimate growth.",
-      "url": "https://www.marketwatch.com/story/analysts-see-record-s-p-500-earnings-next-year-but-history-shows-they-tend-to-overestimate-growth-c9c6e263?mod=mw_rss_topstories"
-    },
-    {
-      "factKey": "headline_3",
-      "title": "I have a $700,000 investment account. My adviser wants me to sell my mutual funds and start tax-loss harvesting. Is that wise?",
-      "url": "https://www.marketwatch.com/story/i-have-a-700-000-investment-account-my-adviser-wants-me-to-sell-my-mutual-funds-and-start-tax-loss-harvesting-is-that-wise-16ee8191?mod=mw_rss_topstories"
-    },
-    {
-      "factKey": "headline_4",
-      "title": "My husband covers his dad's housing costs while his sister lives there rent-free. Can we evict her when their father dies?",
-      "url": "https://www.marketwatch.com/story/my-husband-60-maintains-his-dads-house-his-sister-lives-there-for-free-can-we-evict-her-when-their-father-dies-e8c33053?mod=mw_rss_topstories"
-    },
-    {
-      "factKey": "headline_5",
-      "title": "'It was 8 years of torture': My sister emptied my parents' $1.8 million estate. She did it so easily.",
-      "url": "https://www.marketwatch.com/story/we-lawyered-up-my-sister-emptied-my-parents-1-8-million-estate-heres-how-she-did-it-de404ef5?mod=mw_rss_topstories"
-    },
-    {
-      "factKey": "headline_6",
-      "title": "'He wants to play golf': My husband broke his promise to retire by the ocean. Do I go to battle over this?",
-      "url": "https://www.marketwatch.com/story/he-wants-to-play-golf-my-husband-and-i-agreed-to-retire-to-a-condo-by-the-ocean-now-hes-changed-his-mind-6dde7a35?mod=mw_rss_topstories"
-    },
-    {
-      "factKey": "headline_7",
-      "title": "My wife and I have $4 million in a traditional 401(k) after 50 years of marriage. How do we avoid a huge tax bill?",
-      "url": "https://www.marketwatch.com/story/we-have-4-million-in-a-traditional-401-k-after-50-years-of-marriage-do-we-face-astronomical-taxes-013b38b6?mod=mw_rss_topstories"
-    },
-    {
       "factKey": "headline_8",
-      "title": "'We live on a pension and Social Security': My wife and I are financially secure, but we're afraid to touch our nest egg. What's wrong with us?",
-      "url": "https://www.marketwatch.com/story/we-have-4-000-a-month-in-interest-we-dont-even-touch-im-66-and-financially-secure-why-is-it-so-hard-to-spend-money-af7e04f1?mod=mw_rss_topstories"
+      "title": "My husband's family cut us out of his grandmother's will and ghosted us. Were we cheated?",
+      "url": "https://www.marketwatch.com/story/my-husbands-family-cut-us-out-of-his-grandmothers-will-and-ghosted-us-were-we-cheated-38aebdf7?mod=mw_rss_topstories"
     }
   ],
   "sources": [
