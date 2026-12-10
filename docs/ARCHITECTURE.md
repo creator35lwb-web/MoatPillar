@@ -87,7 +87,9 @@ The monitor checks repository payloads against the publication contract and thei
 
 Alerts describe missing dashboard repository updates. They do not infer that the host is offline, that Telegram failed, or that the served website refreshed. Existing legacy alert titles remain recognizable.
 
-Only a matching edition and publication date resolves an alert. The original issue body and the recovery timestamp remain recorded together. Later publications do not erase earlier missing dates; repeated checks do not duplicate an existing open or acknowledged closed alert. The monitor tracks observed expected dates, rather than reconstructing every historical gap after a monitor outage.
+An edition has at most one open alert: one per outage. It opens at the first missed deadline, each later deadline that passes without an update is added to it, and it closes when a current edition is published. The original issue body, every missed date and the recovery timestamp remain recorded together; a later publication does not fill in a missed date. Repeated checks do not duplicate an open alert, and an alert closed by an operator stays acknowledged for the dates it lists. The monitor tracks observed expected dates, rather than reconstructing every historical gap after a monitor outage.
+
+The public channel gets two plain-language notices per outage: one when it starts and one when it ends. They describe only what the monitor can see, the dashboard's data, and say that a brief missing from the channel too was missed and is not filled in later.
 
 ## Ledger limits
 
