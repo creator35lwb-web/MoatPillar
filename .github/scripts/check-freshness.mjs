@@ -293,12 +293,13 @@ export async function reconcile(results, { repository, githubToken, telegramToke
     });
     recovered.set(alert.label, alert.date);
   }
-  for (const entry of plan.update) {
+  // At most one per edition, each to a different alert, so they need no ordering.
+  await Promise.all(plan.update.map(async (entry) => {
     await githubRequest(repository, githubToken, `issues/${entry.number}`, {
       method: 'PATCH', body: { body: appendMissed(entry.originalBody, entry.line) }, fetchImpl,
     });
     console.log(`Added the missed ${entry.label} ${entry.date} deadline to alert #${entry.number}.`);
-  }
+  }));
   const notices = [];
   for (const result of plan.create) {
     const issue = await githubRequest(repository, githubToken, 'issues', {
