@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
   expectedPublicationDate, validPublicationTimestamp, checkEdition, assessDashboardFile,
   issueTitle, parseAlertTitle, planReconciliation, issueBody, resolutionBody,
+  alertDates, missedLine, appendMissed, readerDate, outageNotice, recoveryNotice,
   listIssues, reconcile, validateTelegram,
 } from '../.github/scripts/check-freshness.mjs';
 import { approvedPayload, withheldPayload } from './dashboard-contract-fixtures.mjs';
@@ -92,7 +93,7 @@ test('only frozen legacy snapshots remain valid historical observations', () => 
   assert.equal(assessDashboardFile('us', Buffer.concat([bytes, Buffer.from(' ')]), now).valid, false);
 });
 
-test('matching publication retires only its own bot-owned edition/date, including legacy alerts', () => {
+test('a current edition retires every open bot-owned alert for its edition, including legacy titles', () => {
   const result = checkEdition('cn', payload('CN', '2026-09-14T10:00:00Z'), at('2026-09-14T14:00:00Z'));
   const issues = [
     botIssue(1, 'CN', '2026-09-11'), botIssue(2, 'CN', '2026-09-14', 'open', true),
@@ -100,24 +101,52 @@ test('matching publication retires only its own bot-owned edition/date, includin
     { ...botIssue(4, 'CN', '2026-09-14'), user: { login: 'human' } },
     { ...botIssue(5, 'CN', '2026-09-14'), pull_request: {} },
     { ...botIssue(6, 'CN', '2026-09-14'), title: '⚠️ MarketPulse digest missing — US + CN — 2026-09-14' },
+    botIssue(7, 'CN', '2026-09-10', 'closed'),
   ];
-  assert.deepEqual(planReconciliation([result], issues).close.map((x) => x.number), [2]);
+  const plan = planReconciliation([result], issues);
+  assert.deepEqual(plan.close.map((x) => x.number), [1, 2]);
+  assert.deepEqual(plan.close.map((x) => x.missedDates), [['2026-09-11'], ['2026-09-14']]);
+  assert.deepEqual([plan.create.length, plan.update.length], [0, 0]);
 });
 
-test('a late older dated update can resolve itself while a newer edition remains stale', () => {
+test('a late older update does not end an outage while a newer edition is still missing', () => {
   const result = checkEdition('cn', payload('CN', '2026-09-14T23:50:00Z'), at('2026-09-15T10:00:00Z'));
   const plan = planReconciliation([result], [botIssue(1, 'CN', '2026-09-14')]);
   assert.equal(result.stale, true);
-  assert.deepEqual(plan.close.map((x) => x.date), ['2026-09-14']);
-  assert.deepEqual(plan.create.map((x) => x.expectedDate), ['2026-09-15']);
+  assert.deepEqual(plan.update.map((x) => [x.number, x.date]), [[1, '2026-09-15']]);
+  assert.deepEqual([plan.create.length, plan.close.length], [0, 0]);
 });
 
 test('repeated checks and operator-acknowledged closed alerts do not create duplicate same-date issues', () => {
   const result = checkEdition('us', payload('US', '2026-08-09T13:00:00Z'), at('2026-09-10T14:00:00Z'));
   for (const state of ['open', 'closed']) {
-    assert.equal(planReconciliation([result], [botIssue(1, 'US', '2026-09-10', state, true)]).create.length, 0);
+    const plan = planReconciliation([result], [botIssue(1, 'US', '2026-09-10', state, true)]);
+    assert.deepEqual([plan.create.length, plan.update.length], [0, 0], state);
   }
-  assert.equal(planReconciliation([result], [botIssue(1, 'US', '2026-09-09')]).create.length, 1);
+  const ongoing = planReconciliation([result], [botIssue(1, 'US', '2026-09-09')]);
+  assert.equal(ongoing.create.length, 0, 'an open alert for an earlier date is the same outage');
+  assert.deepEqual(ongoing.update.map((x) => x.number), [1]);
+  assert.equal(planReconciliation([result], [botIssue(1, 'US', '2026-09-09', 'closed')]).create.length, 1);
+});
+
+test('an alert closed by hand stays acknowledged for every date it logged', () => {
+  const first = checkEdition('us', null, at('2026-11-04T14:47:00Z'));
+  const second = checkEdition('us', null, at('2026-11-05T14:47:00Z'));
+  const closed = { ...botIssue(1, 'US', '2026-11-04', 'closed'), body: appendMissed(issueBody(first), missedLine(second)) };
+  assert.deepEqual(alertDates(closed), ['2026-11-04', '2026-11-05']);
+  assert.equal(planReconciliation([checkEdition('us', null, at('2026-11-05T20:00:00Z'))], [closed]).create.length, 0);
+  assert.equal(planReconciliation([checkEdition('us', null, at('2026-11-06T14:47:00Z'))], [closed]).create.length, 1);
+});
+
+test('a missed deadline is logged once, under a heading even on an alert filed before W6', () => {
+  const legacy = { ...botIssue(1, 'CN', '2026-09-11', 'open', true), body: 'Original report.\r\n' };
+  const result = checkEdition('cn', null, at('2026-09-14T10:00:00Z'));
+  const plan = planReconciliation([result], [legacy]);
+  assert.deepEqual(plan.update.map((x) => [x.number, x.date]), [[1, '2026-09-14']]);
+  const body = appendMissed(legacy.body, plan.update[0].line);
+  assert.match(body, /^Original report\.\n\n\*\*Missed deadlines \(UTC dates\)\*\*\n- 2026-09-14 · checked at 2026-09-14T10:00:00\.000Z · /);
+  assert.deepEqual(alertDates({ ...legacy, body: body.replaceAll('\n', '\r\n') }), ['2026-09-11', '2026-09-14']);
+  assert.equal(planReconciliation([result], [{ ...legacy, body }]).update.length, 0);
 });
 
 test('title parsing is exact and cannot confuse partial dates or combined editions', () => {
@@ -139,7 +168,25 @@ test('issue text distinguishes repository publication from host, Telegram, and w
   const result = checkEdition('us', null, at('2026-09-10T14:00:00Z'));
   assert.match(issueBody(result), /does not establish host availability, Telegram delivery/);
   assert.doesNotMatch(issueBody(result), /host.*is offline|No stale data was sent|next scheduled run/);
-  assert.doesNotMatch(resolutionBody({ label: 'US', date: '2026-09-10', generatedAt: '2026-09-10T14:30:00Z' }), /host.*offline|Nothing stale/);
+  const resolution = resolutionBody({ label: 'US', date: '2026-09-10', generatedAt: '2026-09-10T14:30:00Z', missedDates: ['2026-09-08', '2026-09-09'] });
+  assert.doesNotMatch(resolution, /host.*offline|Nothing stale/);
+  assert.match(resolution, /Missed deadlines in this outage \(UTC dates\): 2026-09-08, 2026-09-09\n/);
+  assert.match(resolution, /A later edition does not fill in a missed date\./);
+});
+
+test('channel notices use the plain wording approved for readers', () => {
+  assert.equal(outageNotice('US', '2026-11-04'), [
+    '📡 MoatPillar status · US edition, Wed 4 Nov 2026',
+    'The dashboard has not received this edition. Until it does, it shows the last edition it received; the date is at the top of the page.',
+    'If the brief is missing from this channel too, it was missed. Missed briefs are not filled in later.',
+    'https://creator35lwb-web.github.io/MoatPillar/',
+  ].join('\n'));
+  assert.equal(recoveryNotice('CN', '2026-09-07'),
+    '✅ MoatPillar status · the dashboard has received the China edition of Mon 7 Sep 2026.\nhttps://creator35lwb-web.github.io/MoatPillar/');
+  assert.equal(readerDate('2026-12-31'), 'Thu 31 Dec 2026');
+  for (const notice of [outageNotice('CN', '2026-11-04'), recoveryNotice('US', '2026-11-04')]) {
+    assert.doesNotMatch(notice, /UTC|repository|host|digest|CN/);
+  }
 });
 
 test('issue pagination includes matching alerts beyond the former 30/100 issue limits', async () => {
@@ -156,7 +203,7 @@ test('issue pagination includes matching alerts beyond the former 30/100 issue l
   assert.equal(planReconciliation([result], found).create.length, 0);
 });
 
-test('reconciliation creates once, uses structured bodies, and only sends factual new-event notices', async () => {
+test('reconciliation creates once, uses structured bodies, and sends the outage notice once', async () => {
   const issues = [];
   const calls = [];
   const mockFetch = async (url, options) => {
@@ -171,30 +218,85 @@ test('reconciliation creates once, uses structured bodies, and only sends factua
   };
   const result = checkEdition('us', payload('US', '2026-08-09T13:00:00Z'), at('2026-09-10T14:00:00Z'));
   const options = { repository: 'owner/repo', githubToken: 'offline-token', telegramToken: 'offline-token', fetchImpl: mockFetch };
-  assert.deepEqual(await reconcile([result], options), { created: 1, resolved: 0 });
-  assert.deepEqual(await reconcile([result], options), { created: 0, resolved: 0 });
+  assert.deepEqual(await reconcile([result], options), { created: 1, updated: 0, resolved: 0 });
+  assert.deepEqual(await reconcile([result], options), { created: 0, updated: 0, resolved: 0 });
   const messages = calls.filter((call) => call.url.includes('/sendMessage'));
   assert.equal(messages.length, 1);
-  assert.match(JSON.parse(messages[0].options.body).text, /does not establish whether a Telegram digest was delivered/);
+  assert.equal(JSON.parse(messages[0].options.body).text, outageNotice('US', '2026-09-10'));
+  assert.match(issues[0].body, /\*\*Missed deadlines \(UTC dates\)\*\*\n- 2026-09-10 · checked at 2026-09-10T14:00:00\.000Z · /);
 });
 
-test('reconciliation closes a matching date while preserving older unresolved issues', async () => {
+test('recovery closes each open alert in one write that keeps its report, and tells the channel once', async () => {
   const issues = [botIssue(1, 'CN', '2026-09-11'), botIssue(2, 'CN', '2026-09-14')];
   issues[1].body = 'Original missing-date observation and operator context.';
   const writes = [];
+  const messages = [];
   const mockFetch = async (url, options) => {
+    if (url.includes('api.telegram.org')) {
+      messages.push(JSON.parse(options.body).text);
+      return Response.json({ ok: true });
+    }
     if (options.method === 'GET') return Response.json(issues);
     writes.push({ url, body: JSON.parse(options.body) });
     return Response.json({});
   };
   const result = checkEdition('cn', payload('CN', '2026-09-14T10:00:00Z'), at('2026-09-14T14:00:00Z'));
-  assert.deepEqual(await reconcile([result], { repository: 'owner/repo', githubToken: 'offline-token', fetchImpl: mockFetch }),
-    { created: 0, resolved: 1 });
-  assert.ok(writes.every((write) => write.url.includes('/issues/2')));
-  assert.equal(writes.length, 1, 'recovery evidence and closure must be committed atomically');
-  assert.equal(writes[0].body.state, 'closed');
-  assert.match(writes[0].body.body, /^Original missing-date observation and operator context\./);
-  assert.match(writes[0].body.body, /Recorded publication timestamp: 2026-09-14T10:00:00.000Z/);
+  const options = { repository: 'owner/repo', githubToken: 'offline-token', telegramToken: 'offline-token', fetchImpl: mockFetch };
+  assert.deepEqual(await reconcile([result], options), { created: 0, updated: 0, resolved: 2 });
+  assert.deepEqual(writes.map((write) => write.url.split('/').at(-1)), ['1', '2']);
+  assert.ok(writes.every((write) => write.body.state === 'closed'), 'recovery evidence and closure must be committed atomically');
+  assert.match(writes[1].body.body, /^Original missing-date observation and operator context\./);
+  assert.match(writes[1].body.body, /Recorded publication timestamp: 2026-09-14T10:00:00.000Z/);
+  assert.match(writes[0].body.body, /Missed deadlines in this outage \(UTC dates\): 2026-09-11\n/);
+  assert.deepEqual(messages, [recoveryNotice('CN', '2026-09-14')]);
+});
+
+// GitHub's issue API and Telegram, kept in memory for a whole outage.
+function fakeServices() {
+  const issues = [];
+  const messages = [];
+  const fetchImpl = async (url, options) => {
+    if (url.includes('api.telegram.org')) {
+      messages.push(JSON.parse(options.body).text);
+      return Response.json({ ok: true });
+    }
+    if (options.method === 'GET') return Response.json(issues.map((issue) => ({ ...issue })));
+    const body = JSON.parse(options.body);
+    if (options.method === 'POST') {
+      const issue = { number: issues.length + 1, state: 'open', user: { login: 'github-actions[bot]' }, ...body };
+      issues.push(issue);
+      return Response.json(issue, { status: 201 });
+    }
+    const issue = issues.find((x) => url.endsWith(`/issues/${x.number}`));
+    Object.assign(issue, body);
+    return Response.json(issue);
+  };
+  return { issues, messages, fetchImpl };
+}
+
+test('an outage stays one alert from its first missed deadline to recovery, and the channel hears twice', async () => {
+  const services = fakeServices();
+  const options = { repository: 'owner/repo', githubToken: 'offline-token', telegramToken: 'offline-token', fetchImpl: services.fetchImpl };
+  const check = (data, now) => reconcile([checkEdition('us', data, at(now))], options);
+  const last = payload('US', '2026-11-03T13:01:00Z');
+  const counts = [];
+  for (const now of ['2026-11-04T14:47:00Z', '2026-11-04T15:47:00Z', '2026-11-05T14:47:00Z', '2026-11-05T15:47:00Z', '2026-11-06T14:47:00Z']) {
+    counts.push(Object.values(await check(last, now)));
+  }
+  counts.push(Object.values(await check(payload('US', '2026-11-07T13:01:00Z'), '2026-11-07T13:02:00Z')));
+  assert.deepEqual(counts, [[1, 0, 0], [0, 0, 0], [0, 1, 0], [0, 0, 0], [0, 1, 0], [0, 0, 1]]);
+  assert.equal(services.issues.length, 1);
+  const [alert] = services.issues;
+  assert.equal(alert.title, issueTitle('US', '2026-11-04'));
+  assert.equal(alert.state, 'closed');
+  assert.deepEqual(alertDates(alert), ['2026-11-04', '2026-11-05', '2026-11-06']);
+  assert.match(alert.body, /Missed deadlines in this outage \(UTC dates\): 2026-11-04, 2026-11-05, 2026-11-06\n/);
+  assert.match(alert.body, /holds the edition dated \*\*2026-11-07 UTC\*\*/);
+  assert.deepEqual(services.messages, [outageNotice('US', '2026-11-04'), recoveryNotice('US', '2026-11-07')]);
+  // The next missed deadline after a recovery is a new outage.
+  assert.deepEqual(await check(payload('US', '2026-11-07T13:01:00Z'), '2026-11-08T14:47:00Z'), { created: 1, updated: 0, resolved: 0 });
+  assert.equal(services.issues.length, 2);
+  assert.deepEqual(services.messages.at(-1), outageNotice('US', '2026-11-08'));
 });
 
 test('Telegram validation performs only read-access calls and no sends', async () => {

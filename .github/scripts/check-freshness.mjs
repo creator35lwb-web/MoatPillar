@@ -14,6 +14,13 @@ const TITLE_PREFIX = '⚠️ MoatPillar dashboard publication stale';
 // so their issues close when the edition recovers and the same date is not filed twice.
 const LEGACY_PREFIXES = ['⚠️ MarketPulse dashboard publication stale', '⚠️ MarketPulse digest missing'];
 const DAY = 86_400_000;
+const DASHBOARD_URL = 'https://creator35lwb-web.github.io/MoatPillar/';
+// Channel notices name an edition the way the briefs do.
+const READER_NAMES = Object.freeze({ US: 'US', CN: 'China' });
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MISSED_HEADING = '**Missed deadlines (UTC dates)**';
+const MISSED_LINE = /^- (\d{4}-\d{2}-\d{2}) · checked at /;
 
 function editionConfig(edition) {
   const config = EDITIONS[edition];
@@ -107,55 +114,112 @@ function isOwnedAlert(issue) {
   return !issue.pull_request && issue.user?.login === 'github-actions[bot]' && parseAlertTitle(issue.title);
 }
 
-// Match exact edition + date. A newer healthy publication never closes an older
-// missing day. A valid older publication may retire its own alert even when a
-// newer edition is already due. Closed alerts count as acknowledged, preventing
-// repeated checks from recreating a same-date issue after an operator closes it.
+function bodyOf(issue) {
+  return typeof issue.body === 'string' ? issue.body : '';
+}
+
+// The UTC dates an alert covers: its title date and every missed deadline logged in its body.
+export function alertDates(issue) {
+  const dates = new Set([parseAlertTitle(issue.title)?.date].filter(Boolean));
+  for (const line of bodyOf(issue).split('\n')) {
+    const match = MISSED_LINE.exec(line.trim());
+    if (match) dates.add(match[1]);
+  }
+  return [...dates].sort((a, b) => a.localeCompare(b));
+}
+
+// One line per missed deadline, so a whole outage stays in one alert.
+export function missedLine(result) {
+  return `- ${result.expectedDate} · checked at ${result.checkedAt} · ${result.reason}`;
+}
+
+export function appendMissed(body, line) {
+  const text = body.trimEnd();
+  return text.includes(MISSED_HEADING) ? `${text}\n${line}` : `${text}\n\n${MISSED_HEADING}\n${line}`;
+}
+
+const alertDate = (issue) => parseAlertTitle(issue.title).date;
+const byAlertDate = (a, b) => alertDate(a).localeCompare(alertDate(b)) || a.number - b.number;
+
+function retirement(issue, result) {
+  return { number: issue.number, label: result.label, date: result.publishedDate, generatedAt: result.generatedAt,
+    missedDates: alertDates(issue), originalBody: bodyOf(issue) };
+}
+
+function missedEntry(issue, result) {
+  return { number: issue.number, label: result.label, date: result.expectedDate, line: missedLine(result),
+    originalBody: bodyOf(issue) };
+}
+
+// One alert per outage (W6). While an edition stays stale, each newly missed deadline
+// is added to its open alert instead of filing another, so the channel hears once when
+// an outage starts and once when it ends. A current edition retires every open alert
+// for its edition, and the closing note keeps each missed date: a later edition never
+// fills one in. Closed alerts count as acknowledged for the dates they cover, so
+// repeated checks never refile a date after an operator closes its alert.
 export function planReconciliation(results, issues) {
   const owned = issues.filter(isOwnedAlert);
-  const create = [];
-  const close = [];
+  const plan = { create: [], update: [], close: [] };
   for (const result of results) {
-    if (result.valid) {
-      for (const issue of owned) {
-        const alert = parseAlertTitle(issue.title);
-        if (issue.state === 'open' && alert.label === result.label && alert.date === result.publishedDate) {
-          close.push({ number: issue.number, label: result.label, date: result.publishedDate, generatedAt: result.generatedAt,
-            originalBody: typeof issue.body === 'string' ? issue.body : '' });
-        }
-      }
+    const alerts = owned.filter((issue) => parseAlertTitle(issue.title).label === result.label);
+    const open = alerts.filter((issue) => issue.state === 'open').sort(byAlertDate);
+    if (!result.stale) {
+      plan.close.push(...open.map((issue) => retirement(issue, result)));
+    } else if (open.length) {
+      const current = open.at(-1);
+      if (!alertDates(current).includes(result.expectedDate)) plan.update.push(missedEntry(current, result));
+    } else if (!alerts.some((issue) => alertDates(issue).includes(result.expectedDate))) {
+      plan.create.push(result);
     }
-    if (result.stale && !owned.some((issue) => {
-      const alert = parseAlertTitle(issue.title);
-      return alert.label === result.label && alert.date === result.expectedDate;
-    })) create.push(result);
   }
-  return { create, close };
+  return plan;
 }
 
 export function issueBody(result) {
   return `The **${result.label} dashboard repository update** expected for **${result.expectedDate} UTC** has not been observed.
 
-- Checked at: ${result.checkedAt}
-- Observation: ${result.reason}
+This alert covers the whole outage. Each later deadline that passes without an update is added to the list below, and the alert closes when a current edition is published. The channel is told once when the outage starts and once when it ends.
 
 This checks the dashboard data committed to the repository. It does not establish host availability, Telegram delivery, or whether the served website has refreshed.
 
 Inspect the private execution record to identify the failed stage. If publishing failed after Telegram accepted the digest, recover the publisher independently to avoid resending that digest.
 
-A matching edition and publication date can retire this alert automatically. A newer edition does not repair a permanently missing date.
+_Filed by the Dashboard Freshness Watchdog._
 
-_Filed by the Dashboard Freshness Watchdog._`;
+${MISSED_HEADING}
+${missedLine(result)}`;
 }
 
 export function resolutionBody(alert) {
-  return `✅ The **${alert.label} dashboard repository update for ${alert.date} UTC** is now present.
+  return `✅ The **${alert.label} dashboard repository update** is current again: the repository holds the edition dated **${alert.date} UTC**.
 
 Recorded publication timestamp: ${alert.generatedAt}
+Missed deadlines in this outage (UTC dates): ${alert.missedDates.join(', ')}
 
-This resolves only the matching edition and date. It does not infer why publication was delayed or establish Telegram delivery or served-site availability.
+A later edition does not fill in a missed date. This does not infer why publication was delayed, or establish Telegram delivery or served-site availability.
 
 _Retired by the Dashboard Freshness Watchdog._`;
+}
+
+// A date as readers see it, e.g. 'Wed 4 Nov 2026'. Both editions are due on the same
+// calendar day in UTC and in Malaysia (US 13:00 UTC, China 08:30 UTC), so it needs no zone.
+export function readerDate(date) {
+  const day = new Date(`${date}T00:00:00Z`);
+  return `${WEEKDAYS[day.getUTCDay()]} ${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]} ${day.getUTCFullYear()}`;
+}
+
+// Channel notices are written for readers, and say only what the watchdog can know:
+// it sees the dashboard's data, not Telegram.
+export function outageNotice(label, date) {
+  return `📡 MoatPillar status · ${READER_NAMES[label]} edition, ${readerDate(date)}
+The dashboard has not received this edition. Until it does, it shows the last edition it received; the date is at the top of the page.
+If the brief is missing from this channel too, it was missed. Missed briefs are not filled in later.
+${DASHBOARD_URL}`;
+}
+
+export function recoveryNotice(label, date) {
+  return `✅ MoatPillar status · the dashboard has received the ${READER_NAMES[label]} edition of ${readerDate(date)}.
+${DASHBOARD_URL}`;
 }
 
 async function githubRequest(repository, token, path, { method = 'GET', body, fetchImpl = fetch } = {}) {
@@ -218,8 +282,7 @@ export async function reconcile(results, { repository, githubToken, telegramToke
   }
   const issues = await listIssues(repository, githubToken, fetchImpl);
   const plan = planReconciliation(results, issues);
-  const created = [];
-  const resolved = [];
+  const recovered = new Map();
   for (const alert of plan.close) {
     // Record the observed recovery and close in the same API operation. Preserve
     // the original missed-date report so a failed second request cannot erase
@@ -228,29 +291,30 @@ export async function reconcile(results, { repository, githubToken, telegramToke
       method: 'PATCH', body: { state: 'closed', state_reason: 'completed',
         body: `${alert.originalBody}\n\n---\n\n${resolutionBody(alert)}` }, fetchImpl,
     });
-    resolved.push(`${alert.label} — ${alert.date}`);
+    recovered.set(alert.label, alert.date);
   }
+  for (const entry of plan.update) {
+    await githubRequest(repository, githubToken, `issues/${entry.number}`, {
+      method: 'PATCH', body: { body: appendMissed(entry.originalBody, entry.line) }, fetchImpl,
+    });
+    console.log(`Added the missed ${entry.label} ${entry.date} deadline to alert #${entry.number}.`);
+  }
+  const notices = [];
   for (const result of plan.create) {
     const issue = await githubRequest(repository, githubToken, 'issues', {
       method: 'POST', body: { title: issueTitle(result.label, result.expectedDate), body: issueBody(result) }, fetchImpl,
     });
-    created.push(`${result.label} — ${result.expectedDate}`);
     console.log(`Opened dashboard publication alert #${issue.number} (${result.label} ${result.expectedDate}).`);
+    notices.push(outageNotice(result.label, result.expectedDate));
   }
+  // One notice per edition, however many older alerts its recovery retires.
+  for (const [label, date] of recovered) notices.push(recoveryNotice(label, date));
+  await sendNotices(notices, telegramToken, fetchImpl);
+  return { created: plan.create.length, updated: plan.update.length, resolved: plan.close.length };
+}
+
+async function sendNotices(notices, telegramToken, fetchImpl) {
   const token = cleanTelegramToken(telegramToken);
-  const notices = [];
-  if (created.length) notices.push(`📡 MoatPillar dashboard publication status
-
-No dashboard repository update has been observed for: ${created.join('; ')} (UTC dates).
-
-This does not establish whether a Telegram digest was delivered or whether the host is available. Check the dashboard's displayed date before using its data.
-https://creator35lwb-web.github.io/MoatPillar/`);
-  if (resolved.length) notices.push(`✅ MoatPillar dashboard publication update
-
-The repository now contains the dated update associated with these earlier alerts: ${resolved.join('; ')}.
-
-Only those matching dates are resolved. Other missing dates remain recorded. The served dashboard may still need to refresh.
-https://creator35lwb-web.github.io/MoatPillar/`);
   for (const notice of notices) {
     if (!token) {
       console.log('Telegram status notice skipped: token is not configured.');
@@ -261,7 +325,6 @@ https://creator35lwb-web.github.io/MoatPillar/`);
     }, fetchImpl);
     console.log(sent ? 'Telegram dashboard status notice accepted.' : 'Telegram status notice failed; the issue remains the record.');
   }
-  return { created: created.length, resolved: resolved.length };
 }
 
 export async function main() {
