@@ -175,6 +175,18 @@ if (_structured) {
 // ===== LAYOUT HELPERS (presentation only: every figure is the fetched string) =====
 function isNA(v) { return v === undefined || v === null || v === '' || v === 'N/A'; }
 function visible(s) { return String(s).replace(/&(?:amp|lt|gt);/g, '_').length; }
+// Telegram's 4096 limit counts a message after its HTML is parsed: tags take no room and an
+// escaped character counts once. JavaScript counts UTF-16 code units, which errs on the safe side.
+function telegramLength(html) {
+  let text = '';
+  let inTag = false;
+  for (const ch of String(html)) {
+    if (inTag) inTag = ch !== '>';
+    else if (ch === '<') inTag = true;
+    else text += ch;
+  }
+  return visible(text);
+}
 function padEnd(s, n) { return s + ' '.repeat(Math.max(0, n - visible(s))); }
 function padStart(s, n) { return ' '.repeat(Math.max(0, n - visible(s))) + s; }
 // Thousands separators only; the digits, decimals, currency sign and sign stay as fetched.
@@ -332,9 +344,10 @@ const ANALYSIS = '📍 <b>SHORT-TERM READ</b> · <i>AI, graded daily</i>\n';
 let message = header + healthBanner + body + ANALYSIS + analysisBlock + '\n\n' + trackRecord + '\n\n' + footer;
 // Keep commentary and its evidence together. Removing individual trailing lines
 // could leave a claim on Telegram after removing the evidence immediately below it.
-if (message.length > 4096) {
+// Measure what Telegram measures: a cited headline's link address is markup, not text.
+if (telegramLength(message) > 4096) {
   message = header + healthBanner + body + ANALYSIS + compactAnalysis + '\n\n' + trackRecord + '\n\n' + footer;
-  if (message.length > 4096) {
+  if (telegramLength(message) > 4096) {
     const sourceValue = key => MP_POLICY.own(evidenceFacts, key) ? esc(evidenceFacts[key]) : 'N/A';
     const sourceStatus = _health && ['OK','DEGRADED','OUTAGE'].includes(_health.status) ? _health.status : 'OUTAGE';
     message = '🏛️ <b>MoatPillar Daily Brief (' + EDITION + ')</b> · <i>' + MP_PHASE.LABEL + '</i>\n📅 ' + dateStr +
@@ -345,7 +358,7 @@ if (message.length > 4096) {
       '\n\n<i>Digest shortened to fit Telegram. AI commentary is informational only, not financial advice.</i>' +
       '\n<a href="' + MP_LINKS.DASHBOARD + '">Open Dashboard</a>';
   }
-  console.error('[MarketPulse][TG-COMPACT] digest shortened to ' + message.length + ' chars');
+  console.error('[MarketPulse][TG-COMPACT] digest shortened to ' + telegramLength(message) + ' chars');
 }
 // URLs for the Dashboard, Feedback and Share buttons under the post; the date is the brief's MYT date.
 const links = MP_LINKS.forPost(EDITION, new RuntimeDate(now.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10));
