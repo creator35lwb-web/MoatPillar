@@ -3,6 +3,18 @@ import assert from 'node:assert/strict';
 import policy from '../src/n8n/analysis-policy.js';
 import {pipeline,runNode,groundTruth,validAnalysis,publishedSourceFixture,suffixFor,FIXTURE_NOW} from './helpers/n8n.mjs';
 
+// The text Telegram counts against its 4096 limit: the message after HTML parsing.
+const telegramText = html => {
+  let text = '';
+  let inTag = false;
+  for (const ch of html) {
+    if (inTag) inTag = ch !== '>';
+    else if (ch === '<') inTag = true;
+    else text += ch;
+  }
+  return text.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&amp;', '&');
+};
+
 const rejected = [
   ['unstructured prose',()=> 'The market outlook remains constructive and every reader should remain optimistic.'],
   ['malformed JSON',()=> '{"claims":['],
@@ -109,13 +121,28 @@ for (const edition of ['US','CN']) {
   });
   test(`${edition}: long commentary is compacted with no separated claim or evidence`,()=>{
     const a=validAnalysis(edition);a.claims=Array.from({length:6},()=>({...a.claims[0],claim:'Markets remain uncertain. '.repeat(20)}));
-    const r=pipeline(edition,a);assert.equal(r.payload.analysis.claims.length,6);assert.ok(r.message.length<=4096);
+    const r=pipeline(edition,a);assert.equal(r.payload.analysis.claims.length,6);assert.ok(telegramText(r.message).length<=4096);
     assert.match(r.message,/Detailed commentary omitted/);assert.match(r.message,/prose accuracy is not fact-checked/);
     assert.doesNotMatch(r.message,/Markets remain uncertain|evidence:/);assert.match(r.message,/-2\.00%/);
   });
+  test(`${edition}: commentary stays in full when only its markup passes Telegram's limit`,()=>{
+    // Cited headlines link to their sources; long addresses (Google News, for one) are markup, not text.
+    const data=groundTruth(edition);
+    data.headlinesList=Array.from({length:6},(_,i)=>'Example source headline about markets, story '+'ABCDEF'[i]+'.');
+    data.headlinesLinks=Array.from({length:6},(_,i)=>'https://news.example.com/rss/articles/'+'CBMi'.repeat(100)+'ABCDEF'[i]);
+    const a=validAnalysis(edition);
+    a.claims=Array.from({length:6},(_,i)=>({...a.claims[0],basedOn:[a.claims[0].basedOn[0],'headline_'+(i+1)]}));
+    const r=pipeline(edition,a,{data});
+    assert.equal(r.payload.verification.status,'approved');
+    assert.ok(r.message.length>4096,'the HTML alone is over the limit');
+    assert.ok(telegramText(r.message).length<=4096,'the text Telegram counts fits');
+    assert.doesNotMatch(r.message,/Detailed commentary omitted|Digest shortened/);
+    assert.equal((r.message.match(/<a href="https:\/\/news\.example\.com\//g)||[]).length,6);
+    assert.equal((r.message.match(/evidence:/g)||[]).length,6);
+  });
   test(`${edition}: oversized source summary preserves a bounded, complete digest`,()=>{
     const data=groundTruth(edition);data.stockDetails=[];data.watchlistSummary='Long source summary. '.repeat(300);const r=pipeline(edition,validAnalysis(edition),{data});
-    assert.ok(r.message.length<=4096);assert.match(r.message,/Digest shortened/);assert.match(r.message,/-2\.00%/);
+    assert.ok(telegramText(r.message).length<=4096);assert.ok(r.message.length<=4096);assert.match(r.message,/Digest shortened/);assert.match(r.message,/-2\.00%/);
     assert.match(r.message,/<a href="https:\/\/creator35lwb-web\.github\.io\/MoatPillar\/">Open Dashboard<\/a>$/);
     assert.equal((r.message.match(/<code>/g)||[]).length,(r.message.match(/<\/code>/g)||[]).length);
     assert.equal((r.message.match(/<i>/g)||[]).length,(r.message.match(/<\/i>/g)||[]).length);
