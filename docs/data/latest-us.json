@@ -2,16 +2,18 @@
   "schemaVersion": 2,
   "verification": {
     "version": 1,
-    "status": "approved",
-    "checkedClaims": 4,
-    "reasonCodes": []
+    "status": "withheld",
+    "checkedClaims": 0,
+    "reasonCodes": [
+      "NUMERIC_MODEL_TEXT"
+    ]
   },
   "edition": "US",
-  "generatedAt": "2026-12-09T13:01:23.826Z",
-  "dateLabel": "Wednesday, December 9, 2026",
+  "generatedAt": "2026-12-10T13:01:15.368Z",
+  "dateLabel": "Thursday, December 10, 2026",
   "asOf": {
-    "label": "Prices as of the Tue, Dec 8 close",
-    "session": "2026-12-08",
+    "label": "Prices as of the Wed, Dec 9 close",
+    "session": "2026-12-09",
     "closed": false,
     "intraday": false
   },
@@ -51,15 +53,15 @@
     "mood": {
       "score": 29,
       "label": "Fear",
-      "change1d": "-2",
-      "change1w": "-14"
+      "change1d": "+0",
+      "change1w": "-13"
     },
     "trend": {
-      "value": "-1.5%",
+      "value": "-1.6%",
       "above": false
     },
     "rates": {
-      "curve": "+0.22%",
+      "curve": "+0.18%",
       "label": "Flat"
     },
     "changes": [
@@ -131,13 +133,13 @@
     },
     "yieldCurve": {
       "title": "Yield Curve (10Y-2Y)",
-      "value": "+0.22%",
+      "value": "+0.18%",
       "status": "Flat (Caution)",
       "emoji": "🟡"
     },
     "sp500VsMa200": {
       "title": "S&P 500 vs 200D-MA",
-      "value": "-1.5%",
+      "value": "-1.6%",
       "status": "Caution (Golden Cross)",
       "emoji": "🟡"
     }
@@ -145,83 +147,84 @@
   "facts": {
     "buffettIndicator": "231%",
     "shillerPE": "37.6",
-    "yieldCurve": "+0.22%",
-    "sp500VsMa200": "-1.5%",
+    "yieldCurve": "+0.18%",
+    "sp500VsMa200": "-1.6%",
     "maSignal": "Golden Cross",
     "fearGreedValue": 29,
-    "sp500": "7257.08",
-    "sp500Change": "+0.48%",
-    "dowJones": "50738.80",
-    "dowJonesChange": "+0.63%",
-    "vix": "22.21",
-    "vixChange": "+1.74%",
-    "gold": "$3800.20",
-    "goldChange": "+0.08%",
-    "oil": "$82.50",
-    "oilChange": "+0.26%",
-    "dxy": "104.69",
-    "dxyChange": "-0.05%",
-    "btc": "$49,613",
-    "btcChange": "+4.90%",
+    "sp500": "7258.07",
+    "sp500Change": "+0.01%",
+    "dowJones": "50735.17",
+    "dowJonesChange": "-0.01%",
+    "vix": "21.27",
+    "vixChange": "+2.60%",
+    "gold": "$3803.60",
+    "goldChange": "+0.05%",
+    "oil": "$82.47",
+    "oilChange": "+0.56%",
+    "dxy": "104.85",
+    "dxyChange": "+0.19%",
+    "btc": "$48,214",
+    "btcChange": "-4.39%",
     "gdpValue": "+4.3% (QoQ annualized)",
     "cpiValue": "3.72%",
     "unemploymentValue": "4%",
+    "fedRateValue": "4.00%",
     "treasury10Y": "5.01%",
-    "treasury2Y": "4.79%",
-    "googlChange": "-1.11%",
-    "babaChange": "+0.59%",
-    "adbeChange": "+2.64%",
-    "sofiChange": "+3.07%",
-    "asmlChange": "-0.30%"
+    "treasury2Y": "4.83%",
+    "googlChange": "-0.71%",
+    "babaChange": "+0.69%",
+    "adbeChange": "-5.66%",
+    "sofiChange": "+1.91%",
+    "asmlChange": "-1.53%"
   },
   "fearGreed": {
     "score": 29,
     "classification": "Fear",
-    "change1d": "-2",
-    "change1w": "-14"
+    "change1d": "+0",
+    "change1w": "-13"
   },
   "screener": [
     {
       "label": "S&P 500",
       "factKey": "sp500Change",
-      "value": "7257.08",
-      "change": "+0.48%"
+      "value": "7258.07",
+      "change": "+0.01%"
     },
     {
       "label": "Dow Jones",
       "factKey": "dowJonesChange",
-      "value": "50738.80",
-      "change": "+0.63%"
+      "value": "50735.17",
+      "change": "-0.01%"
     },
     {
       "label": "VIX",
       "factKey": "vixChange",
-      "value": "22.21",
-      "change": "+1.74%"
+      "value": "21.27",
+      "change": "+2.60%"
     },
     {
       "label": "Gold",
       "factKey": "goldChange",
-      "value": "$3800.20",
-      "change": "+0.08%"
+      "value": "$3803.60",
+      "change": "+0.05%"
     },
     {
       "label": "Oil (WTI)",
       "factKey": "oilChange",
-      "value": "$82.50",
-      "change": "+0.26%"
+      "value": "$82.47",
+      "change": "+0.56%"
     },
     {
       "label": "US Dollar",
       "factKey": "dxyChange",
-      "value": "104.69",
-      "change": "-0.05%"
+      "value": "104.85",
+      "change": "+0.19%"
     },
     {
       "label": "Bitcoin",
       "factKey": "btcChange",
-      "value": "$49,613",
-      "change": "+4.90%"
+      "value": "$48,214",
+      "change": "-4.39%"
     }
   ],
   "economic": [
@@ -244,6 +247,11 @@
       "value": "4%"
     },
     {
+      "label": "Fed Funds Rate",
+      "factKey": "fedRateValue",
+      "value": "4.00%"
+    },
+    {
       "label": "10Y Treasury",
       "factKey": "treasury10Y",
       "value": "5.01%"
@@ -251,13 +259,13 @@
     {
       "label": "2Y Treasury",
       "factKey": "treasury2Y",
-      "value": "4.79%"
+      "value": "4.83%"
     }
   ],
-  "watchlist": "  GOOGL: $284.55 (-1.11%)\n  BABA: $86.95 (+0.59%)\n  ADBE: $220.58 (+2.64%)\n  SOFI: $13.08 (+3.07%)\n  ASML: $1329.57 (-0.30%)",
+  "watchlist": "  GOOGL: $282.54 (-0.71%)\n  BABA: $87.55 (+0.69%)\n  ADBE: $208.10 (-5.66%)\n  SOFI: $13.33 (+1.91%)\n  ASML: $1309.24 (-1.53%)",
   "trackRecord": {
-    "accuracy": "4/9 (44%) · 2 too flat to judge",
-    "last": "Cautiously Bearish (2026-12-08) → market moved +0.48% → Miss",
+    "accuracy": "4/9 (44%) · 3 too flat to judge",
+    "last": "Cautiously Bearish (2026-12-09) → market moved +0.01% → Too flat to judge",
     "baseline": "the market fell on 4 of those 9 days",
     "phase": "beta",
     "since": "2026-11-21"
@@ -351,53 +359,61 @@
       "date": "2026-12-09",
       "sentiment": "Cautiously Bearish",
       "verdict": "PASS",
-      "result": null,
-      "actualChange": null
+      "result": "flat",
+      "actualChange": "+0.01%"
     }
   ],
-  "analysisModel": "openai/gpt-oss-120b",
-  "analysisProvider": "Groq",
+  "analysisModel": null,
+  "analysisProvider": null,
   "analysis": {
-    "sentiment": "Cautiously Bearish",
-    "confidence": "Medium",
-    "claims": [
-      {
-        "text": "Broad equities are trading below their long‑term moving average.",
-        "basedOn": [
-          "sp500VsMa200"
-        ],
-        "direction": "supports_bearish"
-      },
-      {
-        "text": "Market volatility has risen as shown by the volatility index.",
-        "basedOn": [
-          "vix",
-          "vixChange"
-        ],
-        "direction": "supports_bearish"
-      },
-      {
-        "text": "Investor sentiment remains fearful according to the fear and greed gauge.",
-        "basedOn": [
-          "fearGreedValue"
-        ],
-        "direction": "supports_bearish"
-      },
-      {
-        "text": "Major equity indices posted modest gains today.",
-        "basedOn": [
-          "sp500",
-          "sp500Change",
-          "dowJones",
-          "dowJonesChange"
-        ],
-        "direction": "neutral"
-      }
-    ],
-    "interpretation": "Equity prices stay under their longer trend line while short‑term momentum shows modest positivity. Volatility has edged higher and fear dominates sentiment, urging caution. Value‑oriented investors may find the current setting offering limited upside and a thin margin of safety.",
-    "wisdom": "Invest only when the price offers a substantial margin of safety relative to intrinsic value."
+    "sentiment": "Unavailable",
+    "confidence": "",
+    "claims": [],
+    "interpretation": "",
+    "wisdom": ""
   },
-  "news": [],
+  "news": [
+    {
+      "factKey": "headline_1",
+      "title": "Is AI finally catching up to Photoshop? Adobe's weak 2027 revenue outlook sends the stock lower.",
+      "url": "https://www.marketwatch.com/story/adobes-stock-falls-as-weak-outlook-adds-to-the-software-sectors-gloom-601a0774?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_2",
+      "title": "I'm 55, inherited an $850,000 IRA and owe $300,000 on my house at 5.5%. Should I pay off my mortgage?",
+      "url": "https://www.marketwatch.com/story/im-55-inherited-an-850-000-ira-and-owe-300-000-on-my-house-at-5-5-should-i-pay-off-my-mortgage-d7673123?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_3",
+      "title": "COVID cases are spiking as a new 'perijove' variant looks 'primed to infect more people'",
+      "url": "https://www.marketwatch.com/story/covid-cases-are-rising-with-a-new-variant-thats-primed-to-infect-more-people-f2464007?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_4",
+      "title": "One more Fed rate hike or three? Today's inflation report could be the first test.",
+      "url": "https://www.marketwatch.com/story/one-more-fed-rate-hike-or-three-todays-inflation-report-could-be-the-first-test-2977eb75?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_5",
+      "title": "One more rate hike, two or three? Wall Street economists split after Kevin Warsh's Fed press conference.",
+      "url": "https://www.marketwatch.com/story/one-more-rate-hike-two-or-three-wall-street-economists-split-after-kevin-warshs-fed-press-conference-516939e6?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_6",
+      "title": "A $44.6 billion AI deal with Anthropic is on the line as Nvidia-backed Nscale pauses data-center construction",
+      "url": "https://www.marketwatch.com/story/a-44-6-billion-ai-deal-with-anthropic-is-on-the-line-as-nvidia-backed-nscale-pauses-data-center-construction-b6d114e1?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_7",
+      "title": "Gold has plunged a third from its record high. Why Morgan Stanley and the World Gold Council still see potential for a rebound.",
+      "url": "https://www.marketwatch.com/story/gold-has-plunged-a-third-from-its-record-high-why-morgan-stanley-and-the-world-gold-council-still-see-potential-for-a-rebound-d8cd1536?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_8",
+      "title": "'I work full-time': I'm 69, have a $4,000-a-month income and $146,000 in debt. How do I recover?",
+      "url": "https://www.marketwatch.com/story/i-work-full-time-im-69-have-a-4-000-a-month-income-and-146-000-in-debt-how-do-i-recover-5d2af4ac?mod=mw_rss_topstories"
+    }
+  ],
   "sources": [
     "CNN Fear & Greed",
     "FRED",
