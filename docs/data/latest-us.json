@@ -2,18 +2,16 @@
   "schemaVersion": 2,
   "verification": {
     "version": 1,
-    "status": "withheld",
-    "checkedClaims": 0,
-    "reasonCodes": [
-      "NUMERIC_MODEL_TEXT"
-    ]
+    "status": "approved",
+    "checkedClaims": 3,
+    "reasonCodes": []
   },
   "edition": "US",
-  "generatedAt": "2026-12-10T13:01:15.368Z",
-  "dateLabel": "Thursday, December 10, 2026",
+  "generatedAt": "2026-12-11T13:02:57.000Z",
+  "dateLabel": "Friday, December 11, 2026",
   "asOf": {
-    "label": "Prices as of the Wed, Dec 9 close",
-    "session": "2026-12-09",
+    "label": "Prices as of the Thu, Dec 10 close",
+    "session": "2026-12-10",
     "closed": false,
     "intraday": false
   },
@@ -33,35 +31,35 @@
     "measures": {
       "shillerPE": {
         "label": "Shiller CAPE",
-        "value": "37.6",
+        "value": "36.5",
         "level": 5,
         "levelLabel": "Very expensive"
       },
       "buffettIndicator": {
         "label": "Buffett Indicator",
-        "value": "231%",
+        "value": "224%",
         "level": 5,
         "levelLabel": "Very expensive"
       }
     },
     "stocksVsBonds": {
       "earningsYield": 2.7,
-      "realYield10Y": 1.3,
-      "gap": 1.4,
+      "realYield10Y": 1.2,
+      "gap": 1.5,
       "label": "Thin"
     },
     "mood": {
-      "score": 29,
+      "score": 26,
       "label": "Fear",
-      "change1d": "+0",
-      "change1w": "-13"
+      "change1d": "+2",
+      "change1w": "-7"
     },
     "trend": {
-      "value": "-1.6%",
+      "value": "-4.4%",
       "above": false
     },
     "rates": {
-      "curve": "+0.18%",
+      "curve": "+0.14%",
       "label": "Flat"
     },
     "changes": [
@@ -75,9 +73,9 @@
             "label": "Shiller CAPE",
             "threshold": 35,
             "unit": "",
-            "value": 37.6,
+            "value": 36.5,
             "direction": "down",
-            "movePct": 7,
+            "movePct": 4,
             "met": false
           },
           {
@@ -85,9 +83,9 @@
             "label": "Buffett Indicator",
             "threshold": 200,
             "unit": "%",
-            "value": 231,
+            "value": 224,
             "direction": "down",
-            "movePct": 13,
+            "movePct": 11,
             "met": false
           }
         ]
@@ -121,110 +119,110 @@
   "dashboard": {
     "buffettIndicator": {
       "title": "Buffett Indicator",
-      "value": "231%",
+      "value": "224%",
       "status": "Strongly Overvalued",
       "emoji": "🔴"
     },
     "shillerPE": {
       "title": "Shiller P/E (CAPE)",
-      "value": "37.6",
+      "value": "36.5",
       "status": "Strongly Overvalued",
       "emoji": "🔴"
     },
     "yieldCurve": {
       "title": "Yield Curve (10Y-2Y)",
-      "value": "+0.18%",
+      "value": "+0.14%",
       "status": "Flat (Caution)",
       "emoji": "🟡"
     },
     "sp500VsMa200": {
       "title": "S&P 500 vs 200D-MA",
-      "value": "-1.6%",
+      "value": "-4.4%",
       "status": "Caution (Golden Cross)",
       "emoji": "🟡"
     }
   },
   "facts": {
-    "buffettIndicator": "231%",
-    "shillerPE": "37.6",
-    "yieldCurve": "+0.18%",
-    "sp500VsMa200": "-1.6%",
+    "buffettIndicator": "224%",
+    "shillerPE": "36.5",
+    "yieldCurve": "+0.14%",
+    "sp500VsMa200": "-4.4%",
     "maSignal": "Golden Cross",
-    "fearGreedValue": 29,
-    "sp500": "7258.07",
-    "sp500Change": "+0.01%",
-    "dowJones": "50735.17",
-    "dowJonesChange": "-0.01%",
-    "vix": "21.27",
-    "vixChange": "+2.60%",
-    "gold": "$3803.60",
-    "goldChange": "+0.05%",
-    "oil": "$82.47",
-    "oilChange": "+0.56%",
-    "dxy": "104.85",
-    "dxyChange": "+0.19%",
-    "btc": "$48,214",
-    "btcChange": "-4.39%",
+    "fearGreedValue": 26,
+    "sp500": "7046.57",
+    "sp500Change": "-2.91%",
+    "dowJones": "49148.59",
+    "dowJonesChange": "-3.13%",
+    "vix": "25.78",
+    "vixChange": "-1.72%",
+    "gold": "$3745.00",
+    "goldChange": "-0.02%",
+    "oil": "$77.78",
+    "oilChange": "-5.04%",
+    "dxy": "105.16",
+    "dxyChange": "-0.48%",
+    "btc": "$46,714",
+    "btcChange": "-0.34%",
     "gdpValue": "+4.3% (QoQ annualized)",
-    "cpiValue": "3.72%",
+    "cpiValue": "3.73%",
     "unemploymentValue": "4%",
     "fedRateValue": "4.00%",
-    "treasury10Y": "5.01%",
-    "treasury2Y": "4.83%",
-    "googlChange": "-0.71%",
-    "babaChange": "+0.69%",
-    "adbeChange": "-5.66%",
-    "sofiChange": "+1.91%",
-    "asmlChange": "-1.53%"
+    "treasury10Y": "4.92%",
+    "treasury2Y": "4.78%",
+    "googlChange": "-3.74%",
+    "babaChange": "-2.58%",
+    "adbeChange": "-1.96%",
+    "sofiChange": "-5.10%",
+    "asmlChange": "-4.75%"
   },
   "fearGreed": {
-    "score": 29,
+    "score": 26,
     "classification": "Fear",
-    "change1d": "+0",
-    "change1w": "-13"
+    "change1d": "+2",
+    "change1w": "-7"
   },
   "screener": [
     {
       "label": "S&P 500",
       "factKey": "sp500Change",
-      "value": "7258.07",
-      "change": "+0.01%"
+      "value": "7046.57",
+      "change": "-2.91%"
     },
     {
       "label": "Dow Jones",
       "factKey": "dowJonesChange",
-      "value": "50735.17",
-      "change": "-0.01%"
+      "value": "49148.59",
+      "change": "-3.13%"
     },
     {
       "label": "VIX",
       "factKey": "vixChange",
-      "value": "21.27",
-      "change": "+2.60%"
+      "value": "25.78",
+      "change": "-1.72%"
     },
     {
       "label": "Gold",
       "factKey": "goldChange",
-      "value": "$3803.60",
-      "change": "+0.05%"
+      "value": "$3745.00",
+      "change": "-0.02%"
     },
     {
       "label": "Oil (WTI)",
       "factKey": "oilChange",
-      "value": "$82.47",
-      "change": "+0.56%"
+      "value": "$77.78",
+      "change": "-5.04%"
     },
     {
       "label": "US Dollar",
       "factKey": "dxyChange",
-      "value": "104.85",
-      "change": "+0.19%"
+      "value": "105.16",
+      "change": "-0.48%"
     },
     {
       "label": "Bitcoin",
       "factKey": "btcChange",
-      "value": "$48,214",
-      "change": "-4.39%"
+      "value": "$46,714",
+      "change": "-0.34%"
     }
   ],
   "economic": [
@@ -236,9 +234,9 @@
     },
     {
       "label": "Inflation/CPI",
-      "period": "Sep 2026",
+      "period": "Nov 2026",
       "factKey": "cpiValue",
-      "value": "3.72%"
+      "value": "3.73%"
     },
     {
       "label": "Unemployment",
@@ -254,15 +252,15 @@
     {
       "label": "10Y Treasury",
       "factKey": "treasury10Y",
-      "value": "5.01%"
+      "value": "4.92%"
     },
     {
       "label": "2Y Treasury",
       "factKey": "treasury2Y",
-      "value": "4.83%"
+      "value": "4.78%"
     }
   ],
-  "watchlist": "  GOOGL: $282.54 (-0.71%)\n  BABA: $87.55 (+0.69%)\n  ADBE: $208.10 (-5.66%)\n  SOFI: $13.33 (+1.91%)\n  ASML: $1309.24 (-1.53%)",
+  "watchlist": "  GOOGL: $271.98 (-3.74%)\n  BABA: $85.29 (-2.58%)\n  ADBE: $204.01 (-1.96%)\n  SOFI: $12.65 (-5.10%)\n  ASML: $1247.01 (-4.75%)",
   "trackRecord": {
     "accuracy": "4/9 (44%) · 3 too flat to judge",
     "last": "Cautiously Bearish (2026-12-09) → market moved +0.01% → Too flat to judge",
@@ -361,57 +359,87 @@
       "verdict": "PASS",
       "result": "flat",
       "actualChange": "+0.01%"
+    },
+    {
+      "date": "2026-12-11",
+      "sentiment": "Bearish",
+      "verdict": "PASS",
+      "result": null,
+      "actualChange": null
     }
   ],
-  "analysisModel": null,
-  "analysisProvider": null,
+  "analysisModel": "gemini-3.8-flash",
+  "analysisProvider": "Google",
   "analysis": {
-    "sentiment": "Unavailable",
-    "confidence": "",
-    "claims": [],
-    "interpretation": "",
-    "wisdom": ""
+    "sentiment": "Bearish",
+    "confidence": "Medium",
+    "claims": [
+      {
+        "text": "Broad equity benchmarks suffered sharp declines during the latest session.",
+        "basedOn": [
+          "sp500Change",
+          "dowJonesChange"
+        ],
+        "direction": "supports_bearish"
+      },
+      {
+        "text": "The main equity benchmark continues to trade below its long-term moving average.",
+        "basedOn": [
+          "sp500VsMa200"
+        ],
+        "direction": "supports_bearish"
+      },
+      {
+        "text": "Reports indicate a buyers strike has gripped Wall Street during the selloff.",
+        "basedOn": [
+          "headline_1"
+        ],
+        "direction": "supports_bearish"
+      }
+    ],
+    "interpretation": "The current short-term market retreat aligns with prolonged structural overvaluation across asset classes. Versus the prior assessment, the cautious stance shifted toward a more pronounced bearish posture as heavy selling pressure displaced modest index gains. Widespread drops across benchmark components and heightened caution reflect deteriorating market breadth and persistent hesitation among buyers.",
+    "wisdom": "Benjamin Graham observed that the intelligent investor regards market fluctuations as opportunities to find mispriced assets rather than as directives on underlying intrinsic worth."
   },
   "news": [
     {
       "factKey": "headline_1",
-      "title": "Is AI finally catching up to Photoshop? Adobe's weak 2027 revenue outlook sends the stock lower.",
-      "url": "https://www.marketwatch.com/story/adobes-stock-falls-as-weak-outlook-adds-to-the-software-sectors-gloom-601a0774?mod=mw_rss_topstories"
+      "title": "A 'buyers strike' has gripped Wall Street. Only 29 S&P 500 stocks rose in Thursday's selloff.",
+      "url": "https://www.marketwatch.com/story/a-buyers-strike-has-gripped-wall-street-only-29-s-p-500-stocks-rose-in-thursdays-selloff-938b7a5f?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_2",
-      "title": "I'm 55, inherited an $850,000 IRA and owe $300,000 on my house at 5.5%. Should I pay off my mortgage?",
-      "url": "https://www.marketwatch.com/story/im-55-inherited-an-850-000-ira-and-owe-300-000-on-my-house-at-5-5-should-i-pay-off-my-mortgage-d7673123?mod=mw_rss_topstories"
+      "title": "Investors hiding in Walmart, Apple and Costco could be walking into a recession trap, Bank of America warns",
+      "url": "https://www.marketwatch.com/story/investors-hiding-out-in-walmart-apple-and-costco-could-be-walking-into-a-recession-trap-bank-of-america-warns-d6d80c98?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_3",
-      "title": "COVID cases are spiking as a new 'perijove' variant looks 'primed to infect more people'",
-      "url": "https://www.marketwatch.com/story/covid-cases-are-rising-with-a-new-variant-thats-primed-to-infect-more-people-f2464007?mod=mw_rss_topstories"
+      "title": "'I'm tired of being gouged': Buying an SUV could break my 'rate lock' and double my $1,700 car insurance. What can I do?",
+      "url": "https://www.marketwatch.com/story/im-tired-of-being-gouged-buying-an-suv-could-break-my-rate-lock-and-double-my-1-700-car-insurance-what-can-i-do-1638e5f8?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_4",
-      "title": "One more Fed rate hike or three? Today's inflation report could be the first test.",
-      "url": "https://www.marketwatch.com/story/one-more-fed-rate-hike-or-three-todays-inflation-report-could-be-the-first-test-2977eb75?mod=mw_rss_topstories"
+      "title": "Nvidia has lost nearly $1 trillion in market cap since Jensen Huang's return",
+      "url": "https://www.marketwatch.com/story/nvidia-has-lost-nearly-1-trillion-in-market-cap-since-jensen-huangs-return-61f70ce4?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_5",
-      "title": "One more rate hike, two or three? Wall Street economists split after Kevin Warsh's Fed press conference.",
-      "url": "https://www.marketwatch.com/story/one-more-rate-hike-two-or-three-wall-street-economists-split-after-kevin-warshs-fed-press-conference-516939e6?mod=mw_rss_topstories"
+      "title": "Did the Fed just go too far in hiking rates? Cracks in AI debt and riskier credit say so.",
+      "url": "https://www.marketwatch.com/story/did-the-fed-just-go-too-far-in-hiking-rates-cracks-in-ai-debt-and-riskier-credit-say-so-e97fa3da?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_6",
-      "title": "A $44.6 billion AI deal with Anthropic is on the line as Nvidia-backed Nscale pauses data-center construction",
-      "url": "https://www.marketwatch.com/story/a-44-6-billion-ai-deal-with-anthropic-is-on-the-line-as-nvidia-backed-nscale-pauses-data-center-construction-b6d114e1?mod=mw_rss_topstories"
+      "title": "Principal Financial's stock tumbles as Wall Street wakes up to cyber incident that is locking thousands of employees from their 401(k) plans",
+      "url": "https://www.marketwatch.com/story/principal-financial-stock-tumbles-as-wall-street-wakes-up-to-cyber-incident-that-is-locking-thousands-of-employees-from-their-401-k-plans-3fbba9ad?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_7",
-      "title": "Gold has plunged a third from its record high. Why Morgan Stanley and the World Gold Council still see potential for a rebound.",
-      "url": "https://www.marketwatch.com/story/gold-has-plunged-a-third-from-its-record-high-why-morgan-stanley-and-the-world-gold-council-still-see-potential-for-a-rebound-d8cd1536?mod=mw_rss_topstories"
+      "title": "The stock market is sliding on a 'buyers' strike,' and history says a 95% win rate could follow",
+      "url": "https://www.marketwatch.com/story/the-stock-market-is-sliding-on-a-buyers-strike-and-history-says-a-95-win-rate-could-follow-9ef45e46?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_8",
-      "title": "'I work full-time': I'm 69, have a $4,000-a-month income and $146,000 in debt. How do I recover?",
-      "url": "https://www.marketwatch.com/story/i-work-full-time-im-69-have-a-4-000-a-month-income-and-146-000-in-debt-how-do-i-recover-5d2af4ac?mod=mw_rss_topstories"
+      "title": "Chris Pratt and Katherine Schwarzenegger sell Pacific Palisades mansion for $17 million",
+      "url": "https://www.marketwatch.com/story/chris-pratt-and-katherine-schwarzenegger-sell-pacific-palisades-mansion-for-17-million-920d8825?mod=mw_rss_topstories"
     }
   ],
   "sources": [
