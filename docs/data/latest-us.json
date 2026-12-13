@@ -7,8 +7,8 @@
     "reasonCodes": []
   },
   "edition": "US",
-  "generatedAt": "2026-12-12T13:01:25.961Z",
-  "dateLabel": "Saturday, December 12, 2026",
+  "generatedAt": "2026-12-13T13:01:07.831Z",
+  "dateLabel": "Sunday, December 13, 2026",
   "asOf": {
     "label": "Prices as of the Fri, Dec 11 close",
     "session": "2026-12-11",
@@ -161,8 +161,8 @@
     "oilChange": "-5.75%",
     "dxy": "105.49",
     "dxyChange": "-0.01%",
-    "btc": "$47,731",
-    "btcChange": "+1.70%",
+    "btc": "$47,739",
+    "btcChange": "+0.29%",
     "gdpValue": "+4.3% (QoQ annualized)",
     "cpiValue": "3.73%",
     "unemploymentValue": "4%",
@@ -221,8 +221,8 @@
     {
       "label": "Bitcoin",
       "factKey": "btcChange",
-      "value": "$47,731",
-      "change": "+1.70%"
+      "value": "$47,739",
+      "change": "+0.29%"
     }
   ],
   "economic": [
@@ -382,70 +382,72 @@
     "confidence": "Medium",
     "claims": [
       {
-        "text": "The headline equity benchmark trades below its long term moving average.",
+        "text": "Broad equities remain below their long term trendline despite mixed daily index results.",
         "basedOn": [
-          "sp500VsMa200"
+          "sp500VsMa200",
+          "sp500Change",
+          "dowJonesChange"
         ],
         "direction": "supports_bearish"
       },
       {
-        "text": "Equity market volatility contracted sharply during the latest session.",
+        "text": "Equity market volatility retreated considerably during the latest session.",
         "basedOn": [
           "vixChange"
         ],
         "direction": "supports_bullish"
       },
       {
-        "text": "Investor sentiment measures remain pinned in a state of extreme fear.",
+        "text": "Market sentiment continues to signal extreme fear among participants.",
         "basedOn": [
           "fearGreedValue"
         ],
         "direction": "supports_bearish"
       }
     ],
-    "interpretation": "While extended structural valuations historically warrant patience over generational horizons, near term price action reflects tentative stabilization amid lingering technical weakness. Versus the prior assessment, the stance moved from bearish to cautiously bearish as equity volatility dropped and select shares stabilized. Persistent trading below the primary trend line underscores lingering vulnerability despite the lull in selling.",
-    "wisdom": "Mr Market is a servant rather than a guide, presenting erratic prices that disciplined investors evaluate solely against conservative estimates of business worth."
+    "interpretation": "While the overarching valuation climate presents demanding hurdles, short term market action reflects ongoing hesitation. The cautious stance holds firm as price trends linger below moving averages, even as volatility receded and select equities stabilized. Widespread gloom dominates broader participant psychology while debt yields remain elevated.",
+    "wisdom": "Price is what Mr. Market asks on any given day, but business value is determined by enduring cash generation across full business cycles."
   },
   "news": [
     {
       "factKey": "headline_1",
-      "title": "My wife and I bought a beach house in Orange County 15 years ago. Here's why I regret it.",
-      "url": "https://www.marketwatch.com/story/my-wife-and-i-bought-a-beach-house-in-orange-county-15-years-ago-heres-why-i-regret-it-71f6c4c1?mod=mw_rss_topstories"
-    },
-    {
-      "factKey": "headline_2",
-      "title": "Congress avoided a government shutdown  -  but get ready for more budget battles next year",
-      "url": "https://www.marketwatch.com/story/congress-looks-poised-to-avert-a-government-shutdown-but-get-ready-for-more-budget-battles-next-year-d05192e5?mod=mw_rss_topstories"
-    },
-    {
-      "factKey": "headline_3",
-      "title": "My brother stole $550,000 from our dying mother in hospital  -  right in front of me. Don't let this happen to you.",
-      "url": "https://www.marketwatch.com/story/my-brother-stole-550-000-from-my-mother-when-she-was-dying-in-her-hospital-bed-dont-let-this-happen-to-you-27d4b304?mod=mw_rss_topstories"
-    },
-    {
-      "factKey": "headline_4",
       "title": "'I work full time': I have a $4,000-a-month income and $146,000 in debt. At 69, how do I dig myself out of this hole?",
       "url": "https://www.marketwatch.com/story/i-work-full-time-im-69-have-a-4-000-a-month-income-and-146-000-in-debt-how-do-i-recover-5d2af4ac?mod=mw_rss_topstories"
     },
     {
+      "factKey": "headline_2",
+      "title": "I'm 55, inherited an $850,000 IRA and owe $300,000 on my house at 5.5%. Should I pay off my mortgage?",
+      "url": "https://www.marketwatch.com/story/im-55-inherited-an-850-000-ira-and-owe-300-000-on-my-house-at-5-5-should-i-pay-off-my-mortgage-d7673123?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_3",
+      "title": "I'm giving my grandkids money when they turn 25  -  and the rest when I die. Is that a good plan?",
+      "url": "https://www.marketwatch.com/story/im-68-and-giving-my-grandkids-money-when-they-turn-25-and-the-rest-when-i-die-heres-why-7b23e4a9?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_4",
+      "title": "The Iran war is costing American families $2,340 each. The Fed's rate hikes could make things worse.",
+      "url": "https://www.marketwatch.com/story/the-iran-war-is-costing-american-families-2-340-each-the-feds-rate-hikes-could-make-things-worse-098c7a97?mod=mw_rss_topstories"
+    },
+    {
       "factKey": "headline_5",
-      "title": "Netflix's World Cup deal shows it's getting serious about sports, but analysts question the payoff",
-      "url": "https://www.marketwatch.com/story/netflixs-world-cup-deal-shows-its-getting-serious-about-sports-but-analysts-question-the-payoff-7070ba76?mod=mw_rss_topstories"
+      "title": "Over 65? You have 2 years left to convert to a Roth with this tax break.",
+      "url": "https://www.marketwatch.com/story/over-65-you-have-2-years-left-to-convert-to-a-roth-with-this-tax-break-a7a2bf3a?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_6",
-      "title": "19 stocks that were up at least 5% as the S&P 500 sank this week",
-      "url": "https://www.marketwatch.com/story/19-stocks-that-were-up-at-least-5-as-the-s-p-500-sank-this-week-db4f894e?mod=mw_rss_topstories"
+      "title": "These investors didn't blink when their retirement accounts fell 30%",
+      "url": "https://www.marketwatch.com/story/could-you-stomach-a-bitcoin-funded-retirement-right-now-b555c08f?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_7",
-      "title": "Nvidia is changing the way it supplies its new chips. Here's what that could mean for revenue.",
-      "url": "https://www.marketwatch.com/story/nvidia-is-changing-the-way-it-supplies-its-new-chips-heres-what-that-could-mean-for-revenue-08c2ddaa?mod=mw_rss_topstories"
+      "title": "Medicaid work-rule 'grace period' allows millions to keep health insurance for now",
+      "url": "https://www.marketwatch.com/story/medicaid-work-rule-grace-period-allows-millions-to-keep-health-insurance-for-now-bb24b5e4?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_8",
-      "title": "Principal Financial's stock tumbles as Wall Street wakes up to cyber incident locking thousands of employees from their 401(k) plans",
-      "url": "https://www.marketwatch.com/story/principal-financial-stock-tumbles-as-wall-street-wakes-up-to-cyber-incident-that-is-locking-thousands-of-employees-from-their-401-k-plans-3fbba9ad?mod=mw_rss_topstories"
+      "title": "I inherited my dad's Roth IRA five years ago. When did the clock start for me to empty it?",
+      "url": "https://www.marketwatch.com/story/i-inherited-my-dads-roth-ira-five-years-ago-when-did-the-clock-start-for-me-to-empty-it-9147411a?mod=mw_rss_topstories"
     }
   ],
   "sources": [
