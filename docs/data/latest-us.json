@@ -7,8 +7,8 @@
     "reasonCodes": []
   },
   "edition": "US",
-  "generatedAt": "2026-12-13T13:01:07.831Z",
-  "dateLabel": "Sunday, December 13, 2026",
+  "generatedAt": "2026-12-14T13:02:21.745Z",
+  "dateLabel": "Monday, December 14, 2026",
   "asOf": {
     "label": "Prices as of the Fri, Dec 11 close",
     "session": "2026-12-11",
@@ -49,10 +49,10 @@
       "label": "Thin"
     },
     "mood": {
-      "score": 24,
-      "label": "Extreme fear",
-      "change1d": "+0",
-      "change1w": "-9"
+      "score": 28,
+      "label": "Fear",
+      "change1d": "+4",
+      "change1w": "-3"
     },
     "trend": {
       "value": "-4.2%",
@@ -148,21 +148,21 @@
     "yieldCurve": "+0.15%",
     "sp500VsMa200": "-4.2%",
     "maSignal": "Golden Cross",
-    "fearGreedValue": 24,
+    "fearGreedValue": 28,
     "sp500": "7066.17",
     "sp500Change": "+0.28%",
     "dowJones": "48993.88",
     "dowJonesChange": "-0.31%",
-    "vix": "23.25",
-    "vixChange": "-11.36%",
-    "gold": "$3743.70",
-    "goldChange": "-0.06%",
-    "oil": "$77.20",
-    "oilChange": "-5.75%",
-    "dxy": "105.49",
-    "dxyChange": "-0.01%",
-    "btc": "$47,739",
-    "btcChange": "+0.29%",
+    "vix": "23.65",
+    "vixChange": "+1.72%",
+    "gold": "$3734.80",
+    "goldChange": "-0.24%",
+    "oil": "$77.74",
+    "oilChange": "+0.70%",
+    "dxy": "105.76",
+    "dxyChange": "+0.24%",
+    "btc": "$46,795",
+    "btcChange": "-1.65%",
     "gdpValue": "+4.3% (QoQ annualized)",
     "cpiValue": "3.73%",
     "unemploymentValue": "4%",
@@ -176,10 +176,10 @@
     "asmlChange": "+5.30%"
   },
   "fearGreed": {
-    "score": 24,
-    "classification": "Extreme fear",
-    "change1d": "+0",
-    "change1w": "-9"
+    "score": 28,
+    "classification": "Fear",
+    "change1d": "+4",
+    "change1w": "-3"
   },
   "screener": [
     {
@@ -197,32 +197,32 @@
     {
       "label": "VIX",
       "factKey": "vixChange",
-      "value": "23.25",
-      "change": "-11.36%"
+      "value": "23.65",
+      "change": "+1.72%"
     },
     {
       "label": "Gold",
       "factKey": "goldChange",
-      "value": "$3743.70",
-      "change": "-0.06%"
+      "value": "$3734.80",
+      "change": "-0.24%"
     },
     {
       "label": "Oil (WTI)",
       "factKey": "oilChange",
-      "value": "$77.20",
-      "change": "-5.75%"
+      "value": "$77.74",
+      "change": "+0.70%"
     },
     {
       "label": "US Dollar",
       "factKey": "dxyChange",
-      "value": "105.49",
-      "change": "-0.01%"
+      "value": "105.76",
+      "change": "+0.24%"
     },
     {
       "label": "Bitcoin",
       "factKey": "btcChange",
-      "value": "$47,739",
-      "change": "+0.29%"
+      "value": "$46,795",
+      "change": "-1.65%"
     }
   ],
   "economic": [
@@ -382,72 +382,72 @@
     "confidence": "Medium",
     "claims": [
       {
-        "text": "Broad equities remain below their long term trendline despite mixed daily index results.",
+        "text": "The benchmark equity index continues to trade below its long term moving average.",
         "basedOn": [
-          "sp500VsMa200",
-          "sp500Change",
-          "dowJonesChange"
+          "sp500VsMa200"
         ],
         "direction": "supports_bearish"
       },
       {
-        "text": "Equity market volatility retreated considerably during the latest session.",
+        "text": "Market volatility increased alongside prevailing sentiment dominated by fear.",
         "basedOn": [
-          "vixChange"
-        ],
-        "direction": "supports_bullish"
-      },
-      {
-        "text": "Market sentiment continues to signal extreme fear among participants.",
-        "basedOn": [
+          "vixChange",
           "fearGreedValue"
         ],
         "direction": "supports_bearish"
+      },
+      {
+        "text": "Prominent semiconductor equipment and technology holdings advanced during the trading session.",
+        "basedOn": [
+          "asmlChange",
+          "adbeChange"
+        ],
+        "direction": "supports_bullish"
       }
     ],
-    "interpretation": "While the overarching valuation climate presents demanding hurdles, short term market action reflects ongoing hesitation. The cautious stance holds firm as price trends linger below moving averages, even as volatility receded and select equities stabilized. Widespread gloom dominates broader participant psychology while debt yields remain elevated.",
-    "wisdom": "Price is what Mr. Market asks on any given day, but business value is determined by enduring cash generation across full business cycles."
+    "interpretation": "While the structural valuation environment remains austere, current trading momentum reflects persistent caution as equities struggle beneath their trendlines. Mixed index results and an uptick in volatility keep the cautious stance intact, leaving the short term read held from the prior evaluation.",
+    "wisdom": "Price fluctuations do not determine intrinsic value, and periods of widespread fear illustrate the Graham observation that market quotations exist to serve business owners rather than guide them."
   },
   "news": [
     {
       "factKey": "headline_1",
-      "title": "'I work full time': I have a $4,000-a-month income and $146,000 in debt. At 69, how do I dig myself out of this hole?",
-      "url": "https://www.marketwatch.com/story/i-work-full-time-im-69-have-a-4-000-a-month-income-and-146-000-in-debt-how-do-i-recover-5d2af4ac?mod=mw_rss_topstories"
+      "title": "Stocks are off to their worst December start since 2018. Now comes Oracle.",
+      "url": "https://www.marketwatch.com/story/stocks-are-off-to-their-worst-december-start-since-2018-now-comes-oracle-3c234d88?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_2",
-      "title": "I'm 55, inherited an $850,000 IRA and owe $300,000 on my house at 5.5%. Should I pay off my mortgage?",
-      "url": "https://www.marketwatch.com/story/im-55-inherited-an-850-000-ira-and-owe-300-000-on-my-house-at-5-5-should-i-pay-off-my-mortgage-d7673123?mod=mw_rss_topstories"
+      "title": "The quiet period on Anthropic is over. How Wall Street banks are valuing the AI giant.",
+      "url": "https://www.marketwatch.com/story/the-quiet-period-on-anthropic-is-over-how-wall-street-banks-are-valuing-the-ai-giant-ce1d67a5?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_3",
-      "title": "I'm giving my grandkids money when they turn 25  -  and the rest when I die. Is that a good plan?",
-      "url": "https://www.marketwatch.com/story/im-68-and-giving-my-grandkids-money-when-they-turn-25-and-the-rest-when-i-die-heres-why-7b23e4a9?mod=mw_rss_topstories"
+      "title": "The Triple-A slice of a bond is supposed to be Wall Street's safest bet. A struggling Syracuse mall proves otherwise.",
+      "url": "https://www.marketwatch.com/story/the-triple-a-slice-of-a-bond-is-supposed-to-be-wall-streets-safest-bet-a-struggling-syracuse-mall-proves-otherwise-7649a10f?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_4",
-      "title": "The Iran war is costing American families $2,340 each. The Fed's rate hikes could make things worse.",
-      "url": "https://www.marketwatch.com/story/the-iran-war-is-costing-american-families-2-340-each-the-feds-rate-hikes-could-make-things-worse-098c7a97?mod=mw_rss_topstories"
+      "title": "Big funds are backing away from U.S. stocks just ahead of a record $7.7 trillion options event",
+      "url": "https://www.marketwatch.com/story/big-funds-are-backing-away-from-u-s-stocks-just-ahead-of-a-record-7-7-trillion-options-event-6f52904e?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_5",
-      "title": "Over 65? You have 2 years left to convert to a Roth with this tax break.",
-      "url": "https://www.marketwatch.com/story/over-65-you-have-2-years-left-to-convert-to-a-roth-with-this-tax-break-a7a2bf3a?mod=mw_rss_topstories"
+      "title": "My mother left me her jewelry 10 years ago. My sister now wants proof it's mine. How can I fight back?",
+      "url": "https://www.marketwatch.com/story/my-mother-left-me-her-jewelry-10-years-ago-my-sister-now-wants-proof-its-mine-how-can-i-fight-back-b8d83d04?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_6",
-      "title": "These investors didn't blink when their retirement accounts fell 30%",
-      "url": "https://www.marketwatch.com/story/could-you-stomach-a-bitcoin-funded-retirement-right-now-b555c08f?mod=mw_rss_topstories"
+      "title": "Bill Ackman is steering clear of Nvidia's stock  -  and says these three tech giants are much easier to bet on",
+      "url": "https://www.marketwatch.com/story/bill-ackman-is-steering-clear-of-nvidias-stock-and-says-these-three-tech-giants-are-much-easier-to-bet-on-d4c0de1c?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_7",
-      "title": "Medicaid work-rule 'grace period' allows millions to keep health insurance for now",
-      "url": "https://www.marketwatch.com/story/medicaid-work-rule-grace-period-allows-millions-to-keep-health-insurance-for-now-bb24b5e4?mod=mw_rss_topstories"
+      "title": "Morgan Stanley strategist says peak hawkishness is serving up a second 'fat pitch' for stocks",
+      "url": "https://www.marketwatch.com/story/morgan-stanley-strategist-says-peak-hawkishness-is-serving-up-a-second-fat-pitch-for-stocks-e6f6bc9e?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_8",
-      "title": "I inherited my dad's Roth IRA five years ago. When did the clock start for me to empty it?",
-      "url": "https://www.marketwatch.com/story/i-inherited-my-dads-roth-ira-five-years-ago-when-did-the-clock-start-for-me-to-empty-it-9147411a?mod=mw_rss_topstories"
+      "title": "'I'm so stressed': My wife wants to buy a $450,000 home, but we have three children and only $80,000 in cash. Who's right?",
+      "url": "https://www.marketwatch.com/story/im-so-stressed-my-wife-wants-to-buy-a-450-000-home-but-we-have-three-children-and-only-80-000-in-cash-whos-right-1efa0ef6?mod=mw_rss_topstories"
     }
   ],
   "sources": [
