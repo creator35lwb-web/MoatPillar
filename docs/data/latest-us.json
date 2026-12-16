@@ -7,11 +7,11 @@
     "reasonCodes": []
   },
   "edition": "US",
-  "generatedAt": "2026-12-15T13:02:29.553Z",
-  "dateLabel": "Tuesday, December 15, 2026",
+  "generatedAt": "2026-12-16T13:03:48.621Z",
+  "dateLabel": "Wednesday, December 16, 2026",
   "asOf": {
-    "label": "Prices as of the Mon, Dec 14 close",
-    "session": "2026-12-14",
+    "label": "Prices as of the Tue, Dec 15 close",
+    "session": "2026-12-15",
     "closed": false,
     "intraday": false
   },
@@ -31,7 +31,7 @@
     "measures": {
       "shillerPE": {
         "label": "Shiller CAPE",
-        "value": "36.2",
+        "value": "35.7",
         "level": 5,
         "levelLabel": "Very expensive"
       },
@@ -44,18 +44,18 @@
     },
     "stocksVsBonds": {
       "earningsYield": 2.8,
-      "realYield10Y": 1.2,
-      "gap": 1.6,
+      "realYield10Y": 1.1,
+      "gap": 1.7,
       "label": "Thin"
     },
     "mood": {
-      "score": 28,
-      "label": "Fear",
-      "change1d": "+4",
-      "change1w": "-2"
+      "score": 24,
+      "label": "Extreme fear",
+      "change1d": "+2",
+      "change1w": "-4"
     },
     "trend": {
-      "value": "-5.3%",
+      "value": "-6.5%",
       "above": false
     },
     "rates": {
@@ -73,9 +73,9 @@
             "label": "Shiller CAPE",
             "threshold": 35,
             "unit": "",
-            "value": 36.2,
+            "value": 35.7,
             "direction": "down",
-            "movePct": 3,
+            "movePct": 2,
             "met": false
           },
           {
@@ -125,7 +125,7 @@
     },
     "shillerPE": {
       "title": "Shiller P/E (CAPE)",
-      "value": "36.2",
+      "value": "35.7",
       "status": "Strongly Overvalued",
       "emoji": "🔴"
     },
@@ -137,92 +137,92 @@
     },
     "sp500VsMa200": {
       "title": "S&P 500 vs 200D-MA",
-      "value": "-5.3%",
+      "value": "-6.5%",
       "status": "Bearish Signal (Golden Cross)",
       "emoji": "🔴"
     }
   },
   "facts": {
     "buffettIndicator": "222%",
-    "shillerPE": "36.2",
+    "shillerPE": "35.7",
     "yieldCurve": "+0.14%",
-    "sp500VsMa200": "-5.3%",
+    "sp500VsMa200": "-6.5%",
     "maSignal": "Golden Cross",
-    "fearGreedValue": 28,
-    "sp500": "6984.58",
-    "sp500Change": "-1.15%",
-    "dowJones": "48499.55",
-    "dowJonesChange": "-1.01%",
-    "vix": "23.42",
-    "vixChange": "-4.84%",
-    "gold": "$3730.60",
-    "goldChange": "+1.11%",
-    "oil": "$77.30",
-    "oilChange": "-0.28%",
-    "dxy": "106.02",
-    "dxyChange": "+0.09%",
-    "btc": "$45,828",
-    "btcChange": "+0.29%",
+    "fearGreedValue": 24,
+    "sp500": "6893.46",
+    "sp500Change": "-2.44%",
+    "dowJones": "47713.51",
+    "dowJonesChange": "-1.62%",
+    "vix": "24.26",
+    "vixChange": "-4.49%",
+    "gold": "$3679.90",
+    "goldChange": "-1.56%",
+    "oil": "$77.48",
+    "oilChange": "+1.84%",
+    "dxy": "106.29",
+    "dxyChange": "+0.54%",
+    "btc": "$44,042",
+    "btcChange": "-0.44%",
     "gdpValue": "+4.3% (QoQ annualized)",
     "cpiValue": "3.73%",
     "unemploymentValue": "4%",
     "fedRateValue": "4.25%",
-    "treasury10Y": "4.88%",
-    "treasury2Y": "4.74%",
-    "googlChange": "-0.84%",
-    "babaChange": "-2.14%",
-    "adbeChange": "-1.42%",
-    "sofiChange": "-2.28%",
-    "asmlChange": "-3.16%"
+    "treasury10Y": "4.86%",
+    "treasury2Y": "4.72%",
+    "googlChange": "-1.51%",
+    "babaChange": "-2.87%",
+    "adbeChange": "-3.32%",
+    "sofiChange": "-3.29%",
+    "asmlChange": "+0.03%"
   },
   "fearGreed": {
-    "score": 28,
-    "classification": "Fear",
-    "change1d": "+4",
-    "change1w": "-2"
+    "score": 24,
+    "classification": "Extreme fear",
+    "change1d": "+2",
+    "change1w": "-4"
   },
   "screener": [
     {
       "label": "S&P 500",
       "factKey": "sp500Change",
-      "value": "6984.58",
-      "change": "-1.15%"
+      "value": "6893.46",
+      "change": "-2.44%"
     },
     {
       "label": "Dow Jones",
       "factKey": "dowJonesChange",
-      "value": "48499.55",
-      "change": "-1.01%"
+      "value": "47713.51",
+      "change": "-1.62%"
     },
     {
       "label": "VIX",
       "factKey": "vixChange",
-      "value": "23.42",
-      "change": "-4.84%"
+      "value": "24.26",
+      "change": "-4.49%"
     },
     {
       "label": "Gold",
       "factKey": "goldChange",
-      "value": "$3730.60",
-      "change": "+1.11%"
+      "value": "$3679.90",
+      "change": "-1.56%"
     },
     {
       "label": "Oil (WTI)",
       "factKey": "oilChange",
-      "value": "$77.30",
-      "change": "-0.28%"
+      "value": "$77.48",
+      "change": "+1.84%"
     },
     {
       "label": "US Dollar",
       "factKey": "dxyChange",
-      "value": "106.02",
-      "change": "+0.09%"
+      "value": "106.29",
+      "change": "+0.54%"
     },
     {
       "label": "Bitcoin",
       "factKey": "btcChange",
-      "value": "$45,828",
-      "change": "+0.29%"
+      "value": "$44,042",
+      "change": "-0.44%"
     }
   ],
   "economic": [
@@ -252,19 +252,19 @@
     {
       "label": "10Y Treasury",
       "factKey": "treasury10Y",
-      "value": "4.88%"
+      "value": "4.86%"
     },
     {
       "label": "2Y Treasury",
       "factKey": "treasury2Y",
-      "value": "4.74%"
+      "value": "4.72%"
     }
   ],
-  "watchlist": "  GOOGL: $266.59 (-0.84%)\n  BABA: $85.35 (-2.14%)\n  ADBE: $204.93 (-1.42%)\n  SOFI: $12.45 (-2.28%)\n  ASML: $1271.57 (-3.16%)",
+  "watchlist": "  GOOGL: $262.57 (-1.51%)\n  BABA: $82.90 (-2.87%)\n  ADBE: $198.12 (-3.32%)\n  SOFI: $12.04 (-3.29%)\n  ASML: $1271.99 (+0.03%)",
   "trackRecord": {
-    "accuracy": "5/11 (45%) · 3 too flat to judge",
-    "last": "Cautiously Bearish (2026-12-12) → market moved -1.15% → Correct",
-    "baseline": "the market fell on 5 of those 11 days",
+    "accuracy": "6/12 (50%) · 3 too flat to judge",
+    "last": "Cautiously Bearish (2026-12-15) → market moved -2.44% → Correct",
+    "baseline": "the market fell on 6 of those 12 days",
     "phase": "beta",
     "since": "2026-11-21"
   },
@@ -378,6 +378,13 @@
       "date": "2026-12-15",
       "sentiment": "Cautiously Bearish",
       "verdict": "PASS",
+      "result": "hit",
+      "actualChange": "-2.44%"
+    },
+    {
+      "date": "2026-12-16",
+      "sentiment": "Cautiously Bearish",
+      "verdict": "PASS",
       "result": null,
       "actualChange": null
     }
@@ -389,71 +396,71 @@
     "confidence": "Medium",
     "claims": [
       {
-        "text": "The broad equity benchmark continues to trade beneath its long term trend line.",
+        "text": "Major equity benchmarks sustained broad declines during the trading session.",
+        "basedOn": [
+          "sp500Change",
+          "dowJonesChange"
+        ],
+        "direction": "supports_bearish"
+      },
+      {
+        "text": "The broad equity benchmark continues to trade beneath its long term moving average.",
         "basedOn": [
           "sp500VsMa200"
         ],
         "direction": "supports_bearish"
       },
       {
-        "text": "Investor sentiment indicators reflect widespread fear across the financial landscape.",
+        "text": "Market sentiment measures indicate widespread fear among participants.",
         "basedOn": [
           "fearGreedValue"
         ],
         "direction": "supports_bearish"
-      },
-      {
-        "text": "Major equity benchmarks experienced notable declines during the latest session.",
-        "basedOn": [
-          "sp500Change",
-          "dowJonesChange"
-        ],
-        "direction": "supports_bearish"
       }
     ],
-    "interpretation": "While extended structural valuations urge patience, recent price weakness highlights immediate headwinds facing equities. Short term sentiment holds steady as falling benchmark prices and widespread watchlist losses confirm cautious footing. Diminished investor sentiment and market stress persist without presenting clear broad bargains.",
-    "wisdom": "Price is what the market asks, while intrinsic business value determines the true merit of any holding regardless of prevailing gloom."
+    "interpretation": "Widespread pessimism in daily trading aligns with elevated structural valuation measures, highlighting an environment where safety buffers remain constrained. The cautious assessment held steady from the previous evaluation as benchmark weakness and negative momentum persisted across major equities.",
+    "wisdom": "Price is what you pay while value is what you get, meaning true bargains require patience until market quotations fall far below underlying business worth."
   },
   "news": [
     {
       "factKey": "headline_1",
-      "title": "Pfizer spent $80 billion to find its next blockbuster. Its outlook for 2027 shows why.",
-      "url": "https://www.marketwatch.com/story/pfizer-spent-80-billion-to-find-its-next-blockbuster-its-outlook-for-2027-shows-why-8451bb71?mod=mw_rss_topstories"
+      "title": "The Senate is set to hammer Howard Lutnick over Nvidia tomorrow. Here's the possible danger to markets.",
+      "url": "https://www.marketwatch.com/story/the-senate-is-set-to-hammer-howard-lutnick-over-nvidia-tomorrow-heres-the-possible-danger-to-markets-01a63056?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_2",
-      "title": "Stocks are in correction. A recession signal is close.",
-      "url": "https://www.marketwatch.com/story/stocks-are-in-correction-a-recession-signal-is-close-138362f9?mod=mw_rss_topstories"
+      "title": "'We'll never run out of money': My husband and I are retired with $3 million. Why do I feel guilty about our success?",
+      "url": "https://www.marketwatch.com/story/well-never-run-out-of-money-my-husband-and-i-are-retired-with-3-million-why-do-i-feel-guilty-about-our-success-80faf790?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_3",
-      "title": "Gold and bitcoin buckled in 2026 as bond yields rose. Here is how the 'store of value' debate is shifting.",
-      "url": "https://www.marketwatch.com/story/gold-and-bitcoin-buckled-in-2026-as-bond-yields-rose-here-is-how-the-store-of-value-debate-is-shifting-291c9e52?mod=mw_rss_topstories"
+      "title": "The 'godfather' of technical analysis expected a stock-market correction. What he sees now is worse.",
+      "url": "https://www.marketwatch.com/story/the-godfather-of-technical-analysis-expected-a-stock-market-correction-what-he-sees-now-is-worse-acbc285c?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_4",
-      "title": "Stock-market selloff is nearing a critical breaking point, as analysts see few signs of imminent rebound ahead",
-      "url": "https://www.marketwatch.com/story/stock-market-selloff-is-nearing-a-critical-breaking-point-as-analysts-see-few-signs-of-imminent-rebound-ahead-b7e7ef52?mod=mw_rss_topstories"
+      "title": "Inside the artificial-intelligence money loop: 97% of chip-makers' revenue is tied to circular deals, new calculations show",
+      "url": "https://www.marketwatch.com/story/inside-the-artificial-intelligence-money-loop-97-of-chip-makers-revenue-is-tied-to-circular-deals-new-calculations-show-ec03e4b3?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_5",
-      "title": "Nvidia reportedly gives Amazon extra time to pay billions for AI chips  -  testing the AI boom",
-      "url": "https://www.marketwatch.com/story/nvidia-reportedly-gives-amazon-extra-time-to-pay-billions-for-ai-chips-testing-the-ai-boom-0b94a813?mod=mw_rss_topstories"
+      "title": "Can I ask for more severance pay? I'm scared they'll just fire me.",
+      "url": "https://www.marketwatch.com/story/whats-a-smart-way-to-ask-for-more-severance-pay-im-scared-theyll-retract-the-offer-and-just-fire-me-eb252dc8?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_6",
-      "title": "Despite the stock-market selloff, fund managers are still bullish. And that's why Bank of America is still bearish.",
-      "url": "https://www.marketwatch.com/story/despite-the-stock-market-selloff-fund-managers-are-still-bullish-and-thats-why-bank-of-america-is-still-bearish-eba6f920?mod=mw_rss_topstories"
+      "title": "'I'm so stressed': My wife wants to buy a $450,000 home, but we have three children and only $80,000 in cash. Who's right?",
+      "url": "https://www.marketwatch.com/story/im-so-stressed-my-wife-wants-to-buy-a-450-000-home-but-we-have-three-children-and-only-80-000-in-cash-whos-right-1efa0ef6?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_7",
-      "title": "Europe just cleared Tesla's assisted-driving software  -  with a few notable catches",
-      "url": "https://www.marketwatch.com/story/europe-just-cleared-teslas-assisted-driving-software-with-a-few-notable-catches-f5d00c78?mod=mw_rss_topstories"
+      "title": "The scandal that 'shook Warren to his core'  -  and why Buffett passed on Nvidia, according to longtime Berkshire insider Todd Combs",
+      "url": "https://www.marketwatch.com/story/the-scandal-that-shook-warren-to-his-core-and-why-buffett-passed-on-nvidia-according-to-longtime-berkshire-insider-todd-combs-1f5a4012?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_8",
-      "title": "Warren Buffett left 99% of his estate to charity, but that's not the most surprising part",
-      "url": "https://www.marketwatch.com/story/warren-buffett-left-99-of-his-estate-to-charity-but-thats-not-the-most-surprising-part-2a0eff6b?mod=mw_rss_topstories"
+      "title": "'We want to avoid any costly mistakes': My son will receive $300,000 from a lawsuit. How can he minimize his taxes?",
+      "url": "https://www.marketwatch.com/story/we-want-to-avoid-any-costly-mistakes-my-son-will-receive-300-000-from-a-lawsuit-how-can-he-minimize-his-taxes-13852aef?mod=mw_rss_topstories"
     }
   ],
   "sources": [
