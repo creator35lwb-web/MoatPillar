@@ -4,7 +4,7 @@ import {existsSync, readFileSync} from 'node:fs';
 import MP_PHASE from '../src/n8n/record-phase.js';
 import {validateDashboardData} from '../.github/scripts/validate-dashboard-data.mjs';
 import {EDITIONS, RECORD_FIELDS, isPreBeta, readArchive, recordOf, renderPage} from '../scripts/archive-pre-beta.mjs';
-import {runNode, groundTruth, validAnalysis, pipeline} from './helpers/n8n.mjs';
+import {runNode, groundTruth, validAnalysis, pipeline, marketAt} from './helpers/n8n.mjs';
 
 // W25: the public record restarts as a beta when the launch bundle goes live. Calls and grades
 // written by the current code carry the phase; older entries are kept but never shown or graded.
@@ -35,7 +35,7 @@ test('deploy replay: the beta ignores the calls before it, then grades its own f
     mpTrackRecord: {US: [preBetaGrade('2026-10-07', '-0.40%', 'hit'), preBetaGrade('2026-10-08', '+0.30%', 'miss')]},
   };
   // 09:00 New York, Mon Oct 12: the run sees Friday's close.
-  const mon = {...groundTruth('US'), sp500Change: '-0.80%', sp500MarketTime: at('2026-10-09T20:00:00Z')};
+  const mon = {...groundTruth('US'), sp500Change: '-0.80%', ...marketAt('US', at('2026-10-09T20:00:00Z'))};
   const combined = runNode('combine-all-data', [{json: mon}], {state, context: {Date: clockAt('2026-10-12T13:00:05Z')}})[0].json;
   assert.equal(state.mpTrackRecord.US.length, 2, 'the call from before the beta is not graded');
   assert.equal(combined.previousAnalysis, 'No prior analysis available.');
@@ -50,7 +50,7 @@ test('deploy replay: the beta ignores the calls before it, then grades its own f
   assert.equal(first.payload.trackRecord.since, '');
 
   // 09:00 New York, Tue Oct 13: Monday's close grades the beta's first call.
-  const tue = {...groundTruth('US'), sp500Change: '-0.60%', sp500MarketTime: at('2026-10-12T20:00:00Z')};
+  const tue = {...groundTruth('US'), sp500Change: '-0.60%', ...marketAt('US', at('2026-10-12T20:00:00Z'))};
   const next = runNode('combine-all-data', [{json: tue}], {state, context: {Date: clockAt('2026-10-13T13:00:05Z')}})[0].json;
   const grade = state.mpTrackRecord.US.at(-1);
   assert.equal(state.mpTrackRecord.US.length, 3);

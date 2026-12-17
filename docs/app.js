@@ -15,7 +15,9 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
   var NAMES = {shillerPE: 'CAPE', buffettIndicator: 'Buffett Indicator', csi300PE: 'CSI 300 P/E'};
   var TONE = {Wide: 1, Moderate: 2, Narrow: 3, Thin: 4, 'Bonds pay more': 4};
   var FIELD = {buffettIndicator: 'Buffett Indicator', shillerPE: 'Shiller CAPE', treasury10Y: '10Y Treasury', treasury2Y: '2Y Treasury', cpiValue: 'CPI', yieldCurve: 'Yield curve',
-    csi300PE: 'CSI 300 P/E', cgb10Y: '10Y government bond', lpr1Y: 'LPR 1Y', lpr5Y: 'LPR 5Y'};
+    csi300PE: 'CSI 300 P/E', cgb10Y: '10Y government bond', lpr1Y: 'LPR 1Y', lpr5Y: 'LPR 5Y',
+    sp500Change: 'S&P 500 change', dowJonesChange: 'Dow change', csi300Change: 'CSI 300 change', sseCompositeChange: 'SSE Composite change',
+    szseComponentChange: 'SZSE Component change', hangSengChange: 'Hang Seng change'};
 
   // Public links: the same values as src/n8n/public-links.js, which tests/share-feedback.test.mjs
   // holds equal. The feedback form is a Google Form (docs/feedback-form.md); its card stays hidden
@@ -312,8 +314,14 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
     }
     var h = data.health || {};
     var suspect = Array.isArray(h.suspect) ? h.suspect : [];
-    if (h.status === 'OUTAGE') set('Data outage.', 'Most live sources failed to load this run. Values below may be missing.');
-    else if (h.status === 'DEGRADED') set('Partial data.', 'Some sources were unavailable this run.');
+    // W38: a daily change whose two closes could not be dated as consecutive sessions reads N/A,
+    // whatever the edition's overall status, and says why.
+    var undated = suspect.filter(function (s) { return s.check === 'session'; }).map(function (s) { return FIELD[s.field] || s.field; });
+    var undatedText = undated.length ? undated.join(', ') + (undated.length === 1 ? ' reads' : ' read') +
+      ' N/A: the previous session\'s close could not be confirmed, and no change is measured from another day.' : '';
+    suspect = suspect.filter(function (s) { return s.check !== 'session'; });
+    if (h.status === 'OUTAGE') set('Data outage.', 'Most live sources failed to load this run. Values below may be missing.' + (undatedText ? ' ' + undatedText : ''));
+    else if (h.status === 'DEGRADED') set('Partial data.', 'Some sources were unavailable this run.' + (undatedText ? ' ' + undatedText : ''));
     else if (suspect.length) {
       var parts = [], cross = [];
       suspect.forEach(function (s) {
@@ -324,8 +332,8 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
         else parts.push(name + ' (' + s.value + ') moved unusually');
       });
       if (cross.length) parts.push('the two valuation measures disagree (' + cross.join(' vs ') + ')');
-      set('Data check.', parts.join('; ') + '. Treat these readings with care until confirmed.');
-    }
+      set('Data check.', parts.join('; ') + '. Treat these readings with care until confirmed.' + (undatedText ? ' ' + undatedText : ''));
+    } else if (undatedText) set('Data check.', undatedText);
   }
 
   function calendarFlag(item) {

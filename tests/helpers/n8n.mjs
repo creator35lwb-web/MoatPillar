@@ -1,5 +1,6 @@
 import vm from 'node:vm';
 import {buildNodeSource,readNodeSources} from '../../scripts/node-source.mjs';
+import {MP_SESSIONS} from './sessions.mjs';
 const namesByFile = Object.fromEntries(Object.entries(readNodeSources()).map(([name, descriptor]) => [descriptor.file.replace(/\.js$/, ''), name]));
 export const FIXTURE_NOW = '2026-09-10T12:00:00.000Z';
 class FixtureDate extends Date {
@@ -15,12 +16,22 @@ export function runNode(name, items, {state = {}, context = {}} = {}) {
   }, {timeout:2000});
 }
 export const suffixFor = edition => edition === 'CN' ? '1' : '';
+// The benchmark's dated move as the fetch reports it for a run that sees the session of `marketTime`:
+// that session and the one before it on the exchange's calendar.
+export function datedMove(edition, marketTime) {
+  const zone = edition === 'CN' ? 'Asia/Shanghai' : 'America/New_York';
+  const session = new Intl.DateTimeFormat('en-CA', {timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date(marketTime * 1000));
+  return {[edition === 'CN' ? 'csi300' : 'sp500']: {session, close: null, prevSession: MP_SESSIONS.previousSession(edition === 'CN' ? 'CN' : 'US', session),
+    prevClose: null, status: 'ok', reason: '', source: 'test fixture'}};
+}
+// A benchmark market time together with its dated move.
+export const marketAt = (edition, marketTime) => ({[(edition === 'CN' ? 'csi300' : 'sp500') + 'MarketTime']: marketTime, indexSessions: datedMove(edition, marketTime)});
 // Session times match the fixture clock (2026-09-10 12:00 UTC): the US run sees the Sep 9
 // close (16:00 New York); the CN run sees the Sep 10 session after the Shanghai close.
 export function groundTruth(edition) {
   return {
     _health:{status:'DEGRADED',missing:['unused sources'],suspect:[]},
-    ...(edition === 'CN' ? {csi300:'4702.03',csi300Change:'-2.00%',csi300MarketTime:1789036800} : {sp500:'5000',sp500Change:'-2.00%',sp500MarketTime:1788984000}),
+    ...(edition === 'CN' ? {csi300:'4702.03',csi300Change:'-2.00%',...marketAt('CN', 1789036800)} : {sp500:'5000',sp500Change:'-2.00%',...marketAt('US', 1788984000)}),
     gold:'$2000',goldChange:'+0.30%',gdpValue:'+1.5% (QoQ annualized)',gdpYear:'2026',
     stockDetails:[{name:'Acme',symbol:'ACME',price:'$100',change:'+0.50%'}],acmeChange:'+0.50%',
     watchlistSummary:'Acme: $100 (+0.50%)',
