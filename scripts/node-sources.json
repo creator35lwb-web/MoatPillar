@@ -74,7 +74,7 @@
   },
   "Compose Weekly Report": {
     "file": "compose-weekly-report.js",
-    "includes": ["long-term-reading.js", "public-links.js", "record-phase.js"],
+    "includes": ["long-term-reading.js", "public-links.js", "record-phase.js", "record-corrections.js"],
     "policy": false
   }
 }
