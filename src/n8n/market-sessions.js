@@ -96,7 +96,7 @@ const MP_SESSIONS = (() => {
   function pair(args) {
     try { return pairOf(args || {}); } catch (e) {
       return {ok: false, change: 'N/A', pct: null, session: null, close: null, prevSession: null, prevClose: null,
-        reason: 'the sessions could not be read (' + String((e && e.message) || e).slice(0, 80) + ')'};
+        reason: 'the sessions could not be read (' + String(e?.message || e).slice(0, 80) + ')'};
     }
   }
   // Why a quote stamped `at` cannot be the final close of its session at `now`, or ''.
