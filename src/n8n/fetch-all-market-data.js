@@ -139,7 +139,8 @@ for (const idx of indices) {
         results.indexSessions[idx.namePrice] = MP_SESSIONS.evidence(dated, 'Yahoo Finance ' + idx.symbol + ' daily bars');
         if (price && dated.ok) results[idx.nameChange] = dated.change;
         else if (price) {
-          (health.suspect = health.suspect || []).push(MP_SESSIONS.flag(idx.nameChange, dated));
+          health.suspect = health.suspect || [];
+          health.suspect.push(MP_SESSIONS.flag(idx.nameChange, dated));
           console.error('🟠 [MarketPulse][SESSION] ' + idx.nameChange + ' unavailable: ' + dated.reason);
         }
       } else {

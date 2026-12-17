@@ -60,7 +60,7 @@ test('the validator rejects an undated change that still carries a number, or a 
 // The dashboard's banner, run from docs/app.js with a minimal page.
 const app = readFileSync('docs/app.js', 'utf8').replace(/\r\n/g, '\n');
 const FIELD_SOURCE = /var FIELD = (\{[\s\S]*?\});/.exec(app)[1];
-const BANNER_SOURCE = /\n {2}function healthBanner\(node, data\) \{[\s\S]*?\n {2}\}\n/.exec(app)[0];
+const BANNER_SOURCE = /\n {2}function undatedNotice\(suspect\) \{[\s\S]*?\n {2}\}\n\n {2}function healthBanner\(node, data\) \{[\s\S]*?\n {2}\}\n/.exec(app)[0];
 function dashboardBanner(health) {
   const banner = {hidden: true, text: [], set textContent(value) { this.text = value ? [value] : []; }, appendChild(child) { this.text.push(child.text); }};
   vm.runInNewContext(BANNER_SOURCE + '\nhealthBanner(node, data);', {

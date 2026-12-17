@@ -51,7 +51,7 @@ const MP_SESSIONS = (() => {
   const FINAL_SLACK_MINUTES = 5;   // a closing print stamped just before the bell still counts
   const SETTLE_MINUTES = 15;       // a session counts as closed this long after its scheduled close
 
-  const listed = (table, exchange, isoDay) => ((table[exchange] || {})[isoDay.slice(0, 4)] || []).includes(isoDay.slice(5));
+  const listed = (table, exchange, isoDay) => (table[exchange]?.[isoDay.slice(0, 4)] || []).includes(isoDay.slice(5));
   const weekdayOf = isoDay => new Date(Date.parse(isoDay + 'T12:00:00Z')).getUTCDay();
   const shift = (isoDay, days) => new Date(Date.parse(isoDay + 'T12:00:00Z') + days * 86400000).toISOString().slice(0, 10);
   // A real calendar day written YYYY-MM-DD; 2026-02-30 is not one.
@@ -75,17 +75,17 @@ const MP_SESSIONS = (() => {
 
   // Daily bars of a Yahoo chart, each dated in the exchange's own calendar.
   function yahooBars(result, exchange) {
-    const stamps = (result && Array.isArray(result.timestamp)) ? result.timestamp : [];
-    const quote = result && result.indicators && Array.isArray(result.indicators.quote) ? result.indicators.quote[0] : null;
-    const closes = quote && Array.isArray(quote.close) ? quote.close : [];
+    const stamps = Array.isArray(result?.timestamp) ? result.timestamp : [];
+    const quotes = result?.indicators?.quote;
+    const closes = Array.isArray(quotes) && Array.isArray(quotes[0]?.close) ? quotes[0].close : [];
     return stamps.map((t, i) => ({date: usableTime(t) ? local(t * 1000, EXCHANGES[exchange].zone).date : null, close: closes[i]}));
   }
   // Daily rows of China Securities Index's index-perf answer. A holiday row repeats the previous
   // session's figures, and the first row can repeat the next session's under the request's start date,
   // so a row counts only on a session of the exchange and only once.
   function csiBars(perf) {
-    const rows = (perf && Array.isArray(perf.data) ? perf.data : [])
-      .filter(r => r && /^\d{8}$/.test(String(r.tradeDate)))
+    const rows = (Array.isArray(perf?.data) ? perf.data : [])
+      .filter(r => /^\d{8}$/.test(String(r?.tradeDate)))
       .map(r => ({date: String(r.tradeDate).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3'), close: r.close}))
       .sort((a, b) => a.date.localeCompare(b.date));
     return rows.filter(r => isSession('CN', r.date));
@@ -99,6 +99,50 @@ const MP_SESSIONS = (() => {
         reason: 'the sessions could not be read (' + String((e && e.message) || e).slice(0, 80) + ')'};
     }
   }
+  // Why a quote stamped `at` cannot be the final close of its session at `now`, or ''.
+  function timingProblem(exchange, at, now) {
+    if (!isSession(exchange, at.date)) return 'the price is dated ' + at.date + ', not a trading session';
+    const scheduled = closeMinutes(exchange, at.date);
+    const nowLocal = local(now, EXCHANGES[exchange].zone);
+    const settled = nowLocal.date > at.date || (nowLocal.date === at.date && nowLocal.minutes >= scheduled + SETTLE_MINUTES);
+    if (!settled) return 'the ' + at.date + ' session has not closed yet';
+    if (at.minutes < scheduled - FINAL_SLACK_MINUTES) return 'the price was last updated before the ' + at.date + ' close';
+    return '';
+  }
+  // The bars by day. An empty bar adds nothing; two different closes for one day leave the series unusable.
+  function barsByDate(bars) {
+    const byDate = new Map();
+    for (const bar of Array.isArray(bars) ? bars : []) {
+      if (!validDay(bar?.date)) continue;
+      const known = byDate.get(bar.date);
+      if (positive(known) && positive(bar.close) && known !== bar.close) return {byDate, problem: 'two different bars for ' + bar.date};
+      if (!positive(known)) byDate.set(bar.date, bar.close);
+    }
+    return {byDate, problem: ''};
+  }
+  // Why the series cannot stand beside a quote of `session` at `price`, or ''.
+  function seriesProblem(byDate, session, price) {
+    for (const [date, close] of byDate) {
+      if (date > session && positive(close)) return 'the series has a newer close (' + date + ') than the price';
+    }
+    const own = byDate.get(session);
+    if (positive(own) && Math.abs(own / price - 1) > 1e-4) return 'the ' + session + ' bar disagrees with the price';
+    return '';
+  }
+  // Why the series has no usable close for `expected`, the session before `session`, or ''.
+  function baseProblem(exchange, byDate, session, expected, price) {
+    // The latest bar before the price's session, skipping empty bars on days the exchange was closed.
+    const latest = [...byDate.keys()].filter(date => date < session && (isSession(exchange, date) || positive(byDate.get(date))))
+      .sort((a, b) => b.localeCompare(a))[0];
+    if (!latest) return 'no earlier session in the series';
+    if (latest < expected) return 'the ' + expected + ' session is missing from the series';
+    if (latest > expected) return 'a bar on ' + latest + ', not a trading session';
+    const prevClose = byDate.get(expected);
+    if (!positive(prevClose)) return 'the ' + expected + ' close is empty';
+    // October's guard (W27) still applies: a base below half or above double the price is broken data.
+    if (!(prevClose > price / 2 && prevClose < price * 2)) return 'the ' + expected + ' close is implausible';
+    return '';
+  }
   function pairOf({exchange, price, marketTime, bars, now}) {
     const out = {ok: false, change: 'N/A', pct: null, session: null, close: positive(price) ? price : null, prevSession: null, prevClose: null, reason: ''};
     const spec = EXCHANGES[exchange];
@@ -107,40 +151,15 @@ const MP_SESSIONS = (() => {
     if (!usableTime(marketTime)) return {...out, reason: 'the price carries no usable time'};
     const at = local(marketTime * 1000, spec.zone);
     out.session = at.date;
-    if (!isSession(exchange, at.date)) return {...out, reason: 'the price is dated ' + at.date + ', not a trading session'};
-    const nowLocal = local(now, spec.zone);
-    const scheduled = closeMinutes(exchange, at.date);
-    if (nowLocal.date < at.date || (nowLocal.date === at.date && nowLocal.minutes < scheduled + SETTLE_MINUTES)) {
-      return {...out, reason: 'the ' + at.date + ' session has not closed yet'};
-    }
-    if (at.minutes < scheduled - FINAL_SLACK_MINUTES) return {...out, reason: 'the price was last updated before the ' + at.date + ' close'};
-    const byDate = new Map();
-    for (const bar of Array.isArray(bars) ? bars : []) {
-      if (!bar || !validDay(bar.date)) continue;
-      // An empty bar adds nothing; two different closes for one day leave the day unknown.
-      const known = byDate.get(bar.date);
-      if (positive(known) && positive(bar.close) && known !== bar.close) return {...out, reason: 'two different bars for ' + bar.date};
-      if (!positive(known)) byDate.set(bar.date, bar.close);
-    }
-    for (const [date, close] of byDate) {
-      if (date > at.date && positive(close)) return {...out, reason: 'the series has a newer close (' + date + ') than the price'};
-    }
-    if (positive(byDate.get(at.date)) && Math.abs(byDate.get(at.date) / price - 1) > 1e-4) {
-      return {...out, reason: 'the ' + at.date + ' bar disagrees with the price'};
-    }
-    const expected = previousSession(exchange, at.date);
-    out.prevSession = expected;
-    // The latest bar before the price's session, skipping empty bars on days the exchange was closed.
-    const earlier = [...byDate.keys()].filter(date => date < at.date).sort().reverse()
-      .filter(date => isSession(exchange, date) || positive(byDate.get(date)));
-    if (!earlier.length) return {...out, reason: 'no earlier session in the series'};
-    if (earlier[0] !== expected) {
-      return {...out, reason: earlier[0] < expected ? 'the ' + expected + ' session is missing from the series' : 'a bar on ' + earlier[0] + ', not a trading session'};
-    }
-    const prevClose = byDate.get(expected);
-    if (!positive(prevClose)) return {...out, reason: 'the ' + expected + ' close is empty'};
-    // October's guard (W27) still applies: a base below half or above double the price is broken data.
-    if (!(prevClose > price / 2 && prevClose < price * 2)) return {...out, reason: 'the ' + expected + ' close is implausible'};
+    const timing = timingProblem(exchange, at, now);
+    if (timing) return {...out, reason: timing};
+    const {byDate, problem} = barsByDate(bars);
+    const series = problem || seriesProblem(byDate, at.date, price);
+    if (series) return {...out, reason: series};
+    out.prevSession = previousSession(exchange, at.date);
+    const base = baseProblem(exchange, byDate, at.date, out.prevSession, price);
+    if (base) return {...out, reason: base};
+    const prevClose = byDate.get(out.prevSession);
     const pct = (price / prevClose - 1) * 100;
     return {...out, ok: true, pct, prevClose, change: (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%'};
   }

@@ -84,7 +84,8 @@ const indexCharts = [];
 
 for (const idx of indices) {
   try {
-    const result = yahooChartResult(await this.helpers.httpRequest(yahooChartRequest(idx.symbol, idx.range || '1d')));
+    // Through the same retrying request as every other China source and the US quotes (W38).
+    const result = yahooChartResult(await safeFetch(yahooChartRequest(idx.symbol, idx.range || '1d')));
     if (result) {
       const meta = result.meta;
       const price = meta.regularMarketPrice;
@@ -143,7 +144,8 @@ for (const { idx, result } of indexCharts) {
     : 'Yahoo Finance ' + idx.symbol + ' daily bars');
   if (meta.regularMarketPrice && dated.ok) results[idx.nameChange] = dated.change;
   else if (meta.regularMarketPrice) {
-    (health.suspect = health.suspect || []).push(MP_SESSIONS.flag(idx.nameChange, dated));
+    health.suspect = health.suspect || [];
+    health.suspect.push(MP_SESSIONS.flag(idx.nameChange, dated));
     console.error('🟠 [MarketPulse][SESSION] ' + idx.nameChange + ' unavailable: ' + dated.reason);
   }
 }

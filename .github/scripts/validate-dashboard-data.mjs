@@ -91,7 +91,7 @@ export function validateDashboardData(data, { edition, now = Date.now() } = {}) 
     if (!Object.keys(facts).length) fail('facts', 'must contain available facts');
   }
   for (const flag of Array.isArray(data.health?.suspect) ? data.health.suspect : []) {
-    if (flag && flag.check === 'session' && typeof flag.field === 'string' && Object.hasOwn(facts, flag.field)) {
+    if (flag?.check === 'session' && typeof flag.field === 'string' && Object.hasOwn(facts, flag.field)) {
       fail(`facts.${flag.field}`, 'must be unavailable when its session pair is unconfirmed');
     }
   }

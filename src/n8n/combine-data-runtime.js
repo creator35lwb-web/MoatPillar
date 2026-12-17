@@ -117,7 +117,7 @@ function MP_COMBINE(EDITION, runtime) {
     // the move from the session the call was formed on to the next session. A move that cannot be dated
     // grades nothing, and neither does a later one (after a missed run or an unavailable benchmark):
     // the call stays ungraded rather than judged against an unrelated session.
-    const move = combined.indexSessions && combined.indexSessions[benchmark];
+    const move = combined.indexSessions?.[benchmark];
     const moveFollowsCall = !!move && move.status === 'ok' && move.session === todaySession && move.prevSession === priorSession;
     const scoreable = marketAdvanced && laterSession && !intraday && !callGraded && !sessionGraded && gapInBounds && moveFollowsCall && !alreadyScoredToday;
     if (prev && prev.sentiment && !isNaN(todayChange) && !scoreable) {
