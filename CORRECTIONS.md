@@ -24,9 +24,9 @@ Friday looks lower. Against Thursday, the day before, it rose.
   weakness across the growth-oriented Shenzhen exchange, while offshore equities in Hong Kong registered modest
   gains." Shanghai rose, so "closed lower" is too broad. Shenzhen's fall and Hong Kong's gain hold.
 - **Track record.** No grade changes. China's call was graded on the CSI 300's -0.05%, which is right.
-- **Sources.** Shanghai Stock Exchange, Shenzhen Stock Exchange and China Securities Index daily data, read on
-  18 December. The Hang Seng's Thursday close is from HKEX's daily quotations. Its Friday close is the level
-  in our brief; HKEX's report for that day was not yet published when this was written.
+- **Sources.** Shanghai Stock Exchange, Shenzhen Stock Exchange and China Securities Index daily data, and
+  HKEX's daily quotations for 17 and 18 December (HKEX states the Hang Seng's change as +0.612%), all read on
+  18 December.
 
 ## 18 December 2026: index changes measured from the wrong close
 
