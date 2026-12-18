@@ -67,34 +67,43 @@ function formatPct(price, prevClose) {
 }
 
 // --- 1. FETCH CHINA MARKET INDICES (Yahoo Finance) ---
-
+// The four equity indices change only from two dated closes of consecutive sessions of their own
+// exchange (market-sessions.js, W38/W39), computed in section 2a below. Yahoo's chartPreviousClose
+// on a one-day chart was often two or three sessions old for Shanghai, Shenzhen and Hong Kong:
+// 38 of 54 of their published changes from 2026-11-24 to 12-17 used an older base, 10 with the
+// wrong sign. Gold and the yuan keep their earlier rule until their own review.
 const indices = [
-  { symbol: '000300.SS', namePrice: 'csi300', nameChange: 'csi300Change', label: 'CSI 300' },
-  { symbol: '000001.SS', namePrice: 'sseComposite', nameChange: 'sseCompositeChange', label: 'SSE Composite' },
-  { symbol: '399001.SZ', namePrice: 'szseComponent', nameChange: 'szseComponentChange', label: 'SZSE Component' },
-  { symbol: '^HSI', namePrice: 'hangSeng', nameChange: 'hangSengChange', label: 'Hang Seng' },
+  { symbol: '000300.SS', namePrice: 'csi300', nameChange: 'csi300Change', label: 'CSI 300', exchange: 'CN', range: '1mo' },
+  { symbol: '000001.SS', namePrice: 'sseComposite', nameChange: 'sseCompositeChange', label: 'SSE Composite', exchange: 'CN', range: '1mo' },
+  { symbol: '399001.SZ', namePrice: 'szseComponent', nameChange: 'szseComponentChange', label: 'SZSE Component', exchange: 'CN', range: '1mo' },
+  { symbol: '^HSI', namePrice: 'hangSeng', nameChange: 'hangSengChange', label: 'Hang Seng', exchange: 'HK', range: '1mo' },
   { symbol: 'GC=F', namePrice: 'gold', nameChange: 'goldChange', label: 'Gold', prefix: '$' },
   { symbol: 'CNY=X', namePrice: 'usdCny', nameChange: 'usdCnyChange', label: 'USD/CNY' }
 ];
+const indexCharts = [];
 
 for (const idx of indices) {
   try {
-    const result = yahooChartResult(await this.helpers.httpRequest(yahooChartRequest(idx.symbol)));
+    // Through the same retrying request as every other China source and the US quotes (W38).
+    const result = yahooChartResult(await safeFetch(yahooChartRequest(idx.symbol, idx.range || '1d')));
     if (result) {
       const meta = result.meta;
       const price = meta.regularMarketPrice;
       // The exchange timestamp distinguishes a new trading session from a rerun.
       if (idx.symbol === '000300.SS' && meta.regularMarketTime) results.csi300MarketTime = meta.regularMarketTime;
-      // A prior close below half or above double today's price is broken source data, not a
-      // market move: on 2026-10-09 Yahoo gave SSE and SZSE a prior close of 0.0002050505, and
-      // the post printed +1859927722.66%. Treat it as missing, so the change reads N/A.
-      const prevClose = [meta.chartPreviousClose, meta.previousClose]
-        .find(value => typeof value === 'number' && value > price / 2 && value < price * 2);
       if (price) {
         const formatted = idx.symbol === 'CNY=X' ? price.toFixed(4)
           : price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         results[idx.namePrice] = (idx.prefix || '') + formatted;
-        if (prevClose && prevClose > 0) results[idx.nameChange] = formatPct(price, prevClose);
+      }
+      if (idx.exchange) indexCharts.push({ idx, result });
+      else {
+        // A prior close below half or above double today's price is broken source data, not a
+        // market move: on 2026-10-09 Yahoo gave SSE and SZSE a prior close of 0.0002050505, and
+        // the post printed +1859927722.66%. Treat it as missing, so the change reads N/A.
+        const prevClose = [meta.chartPreviousClose, meta.previousClose]
+          .find(value => typeof value === 'number' && value > price / 2 && value < price * 2);
+        if (price && prevClose && prevClose > 0) results[idx.nameChange] = formatPct(price, prevClose);
       }
     }
     await fetchDelay(500);
@@ -104,17 +113,42 @@ for (const idx of indices) {
 // --- 2. CSI 300 VALUATION, TURNOVER AND TREND (China Securities Index Co.) ---
 // One request for the last 320 days: the trailing P/E (published after the session, so the latest
 // row with one carries its own date), turnover, and the closes for the 200-day average (W29).
+// Its dated closes also give the CSI 300 its previous session (section 2a): Yahoo keeps no daily
+// history for 000300.SS, only the latest bar.
+let csiPerfAnswer = null;
 try {
   if (msLeft() > RETRY_RESERVE_MS) {
     const end = new Date(), start = new Date(end.getTime() - 320 * 86400000);
-    const perf = parseCsiPerformance(await safeFetch({ method: 'GET', timeout: 20000,
-      url: 'https://www.csindex.com.cn/csindex-home/perf/index-perf?indexCode=000300&startDate=' + isoDay(start).replaceAll('-', '') + '&endDate=' + isoDay(end).replaceAll('-', '') }));
+    csiPerfAnswer = await safeFetch({ method: 'GET', timeout: 20000,
+      url: 'https://www.csindex.com.cn/csindex-home/perf/index-perf?indexCode=000300&startDate=' + isoDay(start).replaceAll('-', '') + '&endDate=' + isoDay(end).replaceAll('-', '') });
+    const perf = parseCsiPerformance(csiPerfAnswer);
     if (perf && perf.pe !== null) { results.csi300PE = perf.pe.toFixed(2); results.csi300PEDate = perf.peDate; }
     if (perf && perf.turnoverBn !== null) results.csi300Turnover = perf.turnoverBn.toFixed(0);
     if (perf && perf.vsMa200 !== null) { results.csi300VsMa200 = (perf.vsMa200 >= 0 ? '+' : '') + perf.vsMa200.toFixed(1) + '%'; results.maSignal = perf.maSignal; }
     if (!perf) fail('CSI 300 valuation', new Error('no sessions in the response'));
   }
 } catch (e) { fail('CSI 300 valuation', e); }
+
+// --- 2a. DAILY INDEX CHANGES FROM DATED SESSIONS (W38/W39) ---
+// Each change pairs the quote's own price, dated by the exchange's timestamp, with the close of the
+// immediately preceding session of the same exchange: Shanghai and Shenzhen on the mainland
+// calendar, the Hang Seng on Hong Kong's. Anything unproven reads N/A and is flagged, with the reason.
+results.indexSessions = {};
+for (const { idx, result } of indexCharts) {
+  const meta = result.meta;
+  const fromCsi = idx.symbol === '000300.SS';
+  const dated = MP_SESSIONS.pair({ exchange: idx.exchange, price: meta.regularMarketPrice, marketTime: meta.regularMarketTime,
+    bars: fromCsi ? MP_SESSIONS.csiBars(csiPerfAnswer) : MP_SESSIONS.yahooBars(result, idx.exchange), now: Date.now() });
+  results.indexSessions[idx.namePrice] = MP_SESSIONS.evidence(dated, fromCsi
+    ? 'China Securities Index daily closes (previous session); Yahoo Finance 000300.SS (current price)'
+    : 'Yahoo Finance ' + idx.symbol + ' daily bars');
+  if (meta.regularMarketPrice && dated.ok) results[idx.nameChange] = dated.change;
+  else if (meta.regularMarketPrice) {
+    health.suspect = health.suspect || [];
+    health.suspect.push(MP_SESSIONS.flag(idx.nameChange, dated));
+    console.error('🟠 [MarketPulse][SESSION] ' + idx.nameChange + ' unavailable: ' + dated.reason);
+  }
+}
 
 // --- 2b. CHINA 10-YEAR GOVERNMENT BOND YIELD (ChinaBond, CCDC) ---
 try {

@@ -112,7 +112,14 @@ function MP_COMBINE(EDITION, runtime) {
     const intraday = todayMarketTime !== null && MP_LTR.freshness(EDITION, todayMarketTime, new RuntimeDate()).intraday;
     const callGraded = !!prev?.date && tr.some(x => x?.priorDate === prev.date);
     const sessionGraded = todaySession !== null && tr.some(x => x && (x.session || sessionOf(x.marketTime)) === todaySession);
-    const scoreable = marketAdvanced && laterSession && !intraday && !callGraded && !sessionGraded && gapInBounds && !alreadyScoredToday;
+    // ===== THE GRADED MOVE STARTS AT THE CALL'S SESSION (W38, 2026-12-18) =====
+    // The fetch dates both closes of the benchmark's move (indexSessions). A grade is written only for
+    // the move from the session the call was formed on to the next session. A move that cannot be dated
+    // grades nothing, and neither does a later one (after a missed run or an unavailable benchmark):
+    // the call stays ungraded rather than judged against an unrelated session.
+    const move = combined.indexSessions?.[benchmark];
+    const moveFollowsCall = !!move && move.status === 'ok' && move.session === todaySession && move.prevSession === priorSession;
+    const scoreable = marketAdvanced && laterSession && !intraday && !callGraded && !sessionGraded && gapInBounds && moveFollowsCall && !alreadyScoredToday;
     if (prev && prev.sentiment && !isNaN(todayChange) && !scoreable) {
       let why;
       if (!marketAdvanced || !laterSession) why = 'no new session has traded since the prior call (prior=' + priorMarketTime + ' today=' + todayMarketTime + ') - weekend, holiday, or a repeat run; scoring would grade a call against the move it was formed on';
@@ -120,6 +127,7 @@ function MP_COMBINE(EDITION, runtime) {
       else if (callGraded) why = 'the call of ' + prev.date + ' is already graded - a call is graded once';
       else if (sessionGraded) why = 'the ' + todaySession + ' session already graded a call - a session grades one call';
       else if (!gapInBounds) why = 'the gap is ' + gapDays + ' days (a run was missed) - too stale to attribute today\'s single-day move to that call; the point stays in the history, unscored';
+      else if (!moveFollowsCall) why = 'the dated ' + benchmark + ' move (' + (move ? move.prevSession + ' to ' + move.session : 'none') + ') does not start at the call\'s session (' + priorSession + ') - a call is graded only on the next session';
       else why = 'already scored today (' + todayScoreUTC + ') - a duplicate or manual re-trigger must not score the same prior call twice';
       console.error('[MarketPulse][TRACK-RECORD] not scored: ' + why + '.');
     }

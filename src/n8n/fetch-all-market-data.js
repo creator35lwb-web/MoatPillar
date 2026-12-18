@@ -93,9 +93,14 @@ try {
 } catch (e) { fail('Fear & Greed', e); }
 
 // ---- 2. MARKET INDICES via Yahoo Finance ----
+// The S&P 500 and the Dow change only from two dated closes of consecutive NYSE sessions
+// (market-sessions.js, W38). On 2026-12-16 the S&P 500 change was measured from Friday's close
+// (a missing latest bar moved "the second-to-last close" back a session), and on 2026-12-17 the
+// Dow's from Monday's (chartPreviousClose). Their levels were right; only the base was old.
+// The other quotes keep their earlier rule until their own review.
 const indices = [
-  { symbol: '^GSPC', namePrice: 'sp500', nameChange: 'sp500Change', label: 'S&P 500' },
-  { symbol: '^DJI', namePrice: 'dowJones', nameChange: 'dowJonesChange', label: 'Dow Jones' },
+  { symbol: '^GSPC', namePrice: 'sp500', nameChange: 'sp500Change', label: 'S&P 500', exchange: 'US', range: '1y' },
+  { symbol: '^DJI', namePrice: 'dowJones', nameChange: 'dowJonesChange', label: 'Dow Jones', exchange: 'US', range: '1mo' },
   { symbol: '^VIX', namePrice: 'vix', nameChange: 'vixChange', label: 'VIX' },
   { symbol: 'GC=F', namePrice: 'gold', nameChange: 'goldChange', label: 'Gold', prefix: '$' },
   { symbol: 'CL=F', namePrice: 'oil', nameChange: 'oilChange', label: 'Oil (WTI)', prefix: '$' },
@@ -105,10 +110,12 @@ const indices = [
 
 let sp500Price = 0;
 let sp500Closes = [];
+// Each index's two dated closes, kept with the edition as evidence (W38).
+results.indexSessions = {};
 
 for (const idx of indices) {
   try {
-    const range = (idx.symbol === '^GSPC') ? '1y' : '1d';
+    const range = idx.range || '1d';
     const data = await safeFetch(yahooChartRequest(idx.symbol, range));
     const result = yahooChartResult(data);
     if (result) {
@@ -118,18 +125,6 @@ for (const idx of indices) {
       // "has the market actually traded since the previous call?" — it closes
       // weekends, market holidays, and duplicate same-day runs in one signal.
       if (idx.symbol === '^GSPC' && meta.regularMarketTime) { results.sp500MarketTime = meta.regularMarketTime; }
-      // Yahoo meta.chartPreviousClose = the close BEFORE the chart range starts.
-      // ^GSPC is fetched with range=1y (it needs a year of closes for the 200-day MA),
-      // so ITS chartPreviousClose is the close from a YEAR AGO - not yesterday. Using it
-      // published the S&P annual return (+20.62%) as its DAILY change, every day, and
-      // that number then fed the digest, the LLM evidence, and the track-record scoring.
-      // Derive the true prior close from the timeseries whenever the range gives us one;
-      // fall back to meta for range=1d, where the series holds only today candle.
-      const seriesCloses = ((result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].close) || [])
-        .filter(function (c) { return c !== null && c !== undefined; });
-      const prevClose = (seriesCloses.length >= 2)
-        ? seriesCloses[seriesCloses.length - 2]
-        : (meta.chartPreviousClose || meta.previousClose);
       if (price) {
         const prefix = idx.prefix || '';
         if (idx.symbol === 'BTC-USD') {
@@ -137,7 +132,26 @@ for (const idx of indices) {
         } else {
           results[idx.namePrice] = prefix + price.toFixed(2);
         }
-        if (prevClose && prevClose > 0) {
+      }
+      if (idx.exchange) {
+        const dated = MP_SESSIONS.pair({ exchange: idx.exchange, price, marketTime: meta.regularMarketTime,
+          bars: MP_SESSIONS.yahooBars(result, idx.exchange), now: Date.now() });
+        results.indexSessions[idx.namePrice] = MP_SESSIONS.evidence(dated, 'Yahoo Finance ' + idx.symbol + ' daily bars');
+        if (price && dated.ok) results[idx.nameChange] = dated.change;
+        else if (price) {
+          health.suspect = health.suspect || [];
+          health.suspect.push(MP_SESSIONS.flag(idx.nameChange, dated));
+          console.error('🟠 [MarketPulse][SESSION] ' + idx.nameChange + ' unavailable: ' + dated.reason);
+        }
+      } else {
+        // Yahoo meta.chartPreviousClose = the close BEFORE the chart range starts. These quotes use
+        // range=1d, so the series holds only today's candle and the meta fields give the prior close.
+        const seriesCloses = ((result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].close) || [])
+          .filter(function (c) { return c !== null && c !== undefined; });
+        const prevClose = (seriesCloses.length >= 2)
+          ? seriesCloses[seriesCloses.length - 2]
+          : (meta.chartPreviousClose || meta.previousClose);
+        if (price && prevClose && prevClose > 0) {
           const changePct = ((price - prevClose) / prevClose) * 100;
           const sign = changePct >= 0 ? '+' : '';
           results[idx.nameChange] = sign + changePct.toFixed(2) + '%';

@@ -67,6 +67,14 @@ export function validateDashboardData(data, { edition, now = Date.now() } = {}) 
     else data.health.suspect.forEach((flag, i) => {
       if (!object(flag, `health.suspect[${i}]`)) return;
       text(flag.field, `health.suspect[${i}].field`, 100);
+      // W38: a daily change that could not be dated as two consecutive sessions is published as N/A
+      // with its reason, never as a number. Its field must then read N/A in the facts too.
+      if (flag.check === 'session') {
+        if (flag.value !== 'N/A') fail(`health.suspect[${i}].value`, 'must be N/A for an undated change');
+        if (flag.bound !== 0) fail(`health.suspect[${i}].bound`, 'must be 0 for an undated change');
+        text(flag.reason, `health.suspect[${i}].reason`, 200);
+        return;
+      }
       if (!policy.isUsableFact(flag.value, flag.field)) fail(`health.suspect[${i}].value`, 'must be finite');
       if (typeof flag.bound !== 'number' || !Number.isFinite(flag.bound) || flag.bound < 0) fail(`health.suspect[${i}].bound`, 'must be finite and nonnegative');
     });
@@ -81,6 +89,11 @@ export function validateDashboardData(data, { edition, now = Date.now() } = {}) 
       else facts[key] = value;
     }
     if (!Object.keys(facts).length) fail('facts', 'must contain available facts');
+  }
+  for (const flag of Array.isArray(data.health?.suspect) ? data.health.suspect : []) {
+    if (flag?.check === 'session' && typeof flag.field === 'string' && Object.hasOwn(facts, flag.field)) {
+      fail(`facts.${flag.field}`, 'must be unavailable when its session pair is unconfirmed');
+    }
   }
   if (object(data.dashboard, 'dashboard')) {
     for (const [key, card] of Object.entries(data.dashboard)) {

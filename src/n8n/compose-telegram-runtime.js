@@ -52,17 +52,23 @@ if (_health && _health.suspect && _health.suspect.length) {
   // Day-change flags come from the fetch layer; range, jump and cross-check flags come from
   // the long-term input checks (W18). Each says what was unusual, in plain words.
   const FIELD = {buffettIndicator:'Buffett Indicator', shillerPE:'Shiller CAPE', treasury10Y:'10Y Treasury', treasury2Y:'2Y Treasury', cpiValue:'CPI', yieldCurve:'Yield curve',
-    csi300PE:'CSI 300 P/E', cgb10Y:'10Y government bond', lpr1Y:'LPR 1Y', lpr5Y:'LPR 5Y'};
+    csi300PE:'CSI 300 P/E', cgb10Y:'10Y government bond', lpr1Y:'LPR 1Y', lpr5Y:'LPR 5Y',
+    sp500Change:'S&P 500 change', dowJonesChange:'Dow change', csi300Change:'CSI 300 change', sseCompositeChange:'SSE Composite change',
+    szseComponentChange:'SZSE Component change', hangSengChange:'Hang Seng change'};
   const named = f => esc(FIELD[f.field] || String(f.field));
-  const parts = [], crossNames = [];
+  const parts = [], crossNames = [], undated = [];
   for (const f of _health.suspect) {
+    // W38: a daily change whose two closes could not be dated as consecutive sessions is not shown.
+    if (f.check === 'session') { undated.push(named(f)); continue; }
     if (f.check === 'crosscheck') { crossNames.push(named(f) + ' ' + esc(String(f.value))); continue; }
     if (f.check === 'range') parts.push(named(f) + ' ' + esc(String(f.value)) + ' is outside its plausible range');
     else if (f.check === 'jump') parts.push(named(f) + ' ' + esc(String(f.value)) + ' moved more than ' + f.bound + '% since the last session');
     else parts.push(named(f) + ' (' + esc(String(f.value)) + ', exceeds \u00b1' + f.bound + '%)');
   }
   if (crossNames.length) parts.push('the two valuation measures disagree (' + crossNames.join(' vs ') + ')');
-  healthBanner += '\uD83D\uDD0D <b>DATA CHECK</b> \u2014 ' + parts.join('; ') + '. Treat these readings with care until confirmed.\n\n';
+  if (parts.length) healthBanner += '\uD83D\uDD0D <b>DATA CHECK</b> \u2014 ' + parts.join('; ') + '. Treat these readings with care until confirmed.\n\n';
+  if (undated.length) healthBanner += '\uD83D\uDD0D <b>DATA CHECK</b> \u2014 ' + undated.join(', ') + (undated.length === 1 ? ' reads' : ' read') +
+    ' N/A: the previous session\'s close could not be confirmed, and no change is measured from another day.\n\n';
 }
 
 // Only the explicitly approved analysis can supply commentary. Raw fields are ignored.
