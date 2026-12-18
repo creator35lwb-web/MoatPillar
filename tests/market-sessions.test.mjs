@@ -69,8 +69,8 @@ test('a session missing from the series makes the change unavailable; a holiday 
   ok(pairAt({session: '2026-11-27', list: [['2026-11-24', 98], ['2026-11-25', 100]]}), '2026-11-27', '2026-11-25', '+5.00%');
   ok(pairAt({exchange: 'CN', session: '2026-10-08', list: [['2026-09-29', 98], ['2026-09-30', 100]]}), '2026-10-08', '2026-09-30', '+5.00%');
   unavailable(pairAt({session: '2026-12-15', list: []}), 'no earlier session in the series');
-  // A year without a table counts every weekday: an unlisted holiday makes the change unavailable, not wrong.
-  unavailable(pairAt({exchange: 'CN', session: '2028-01-04', list: [['2027-12-30', 99], ['2027-12-31', 100]]}), 'the 2028-01-03 session is missing from the series');
+  // A year without a table has no known sessions (W41).
+  unavailable(pairAt({exchange: 'CN', session: '2028-01-04', list: [['2027-12-30', 99], ['2027-12-31', 100]]}), 'no holiday table for 2028');
 });
 
 test('a session that has not settled, or a quote from before its close, gives no change', () => {
@@ -80,7 +80,9 @@ test('a session that has not settled, or a quote from before its close, gives no
   unavailable(pairAt({session: '2026-12-15', list, now: close - 3 * 60 * MINUTE}), 'the 2026-12-15 session has not closed yet');
   ok(pairAt({session: '2026-12-15', list, now: close + 15 * MINUTE}), '2026-12-15', '2026-12-14', '+5.00%');
   unavailable(pairAt({session: '2026-12-15', list, marketTime: epochAt('US', '2026-12-15', '14:00')}), 'the price was last updated before the 2026-12-15 close');
-  ok(pairAt({session: '2026-12-15', list, marketTime: epochAt('US', '2026-12-15', '15:56')}), '2026-12-15', '2026-12-14', '+5.00%');
+  // W41: four minutes before the bell is not a close.
+  unavailable(pairAt({session: '2026-12-15', list, marketTime: epochAt('US', '2026-12-15', '15:56')}), 'the price was last updated before the 2026-12-15 close');
+  ok(pairAt({session: '2026-12-15', list, marketTime: epochAt('US', '2026-12-15', '16:00')}), '2026-12-15', '2026-12-14', '+5.00%');
   unavailable(pairAt({session: '2026-12-12', list: [['2026-12-11', 100]], marketTime: epochAt('US', '2026-12-12', '16:00')}), 'the price is dated 2026-12-12, not a trading session');
   unavailable(pairAt({session: '2026-11-26', list: [['2026-11-25', 100]], marketTime: epochAt('US', '2026-11-26', '16:00')}), 'the price is dated 2026-11-26, not a trading session');
 });
