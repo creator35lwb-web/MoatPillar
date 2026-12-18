@@ -9,14 +9,17 @@
 // cannot catch a plausible close from the wrong day, so the base must carry its date and be the
 // immediately preceding session.
 //
-// Rules: the current level is the quote's own price, dated by the exchange's own timestamp, and only
-// after that session has closed. The base is the close of the immediately preceding session of the
-// same exchange (its holiday table below), read from a dated daily series. A missing, empty, repeated
+// Rules: the current level is the quote's own price, dated by the exchange's own timestamp. It counts
+// only when that timestamp is at or after the session's scheduled close, and only when that session is
+// the latest one the exchange has closed at the time of the run (W41: a quote from before the bell is
+// not a close, and a correct pair from an older day is not today's change). The base is the close of
+// the immediately preceding session of the same exchange (its holiday table below), read from a dated
+// daily series. A missing, empty, repeated
 // or out-of-order bar, an undated field, or a gap the table cannot explain makes the change
 // unavailable, with the reason. It is never filled from another day or another exchange.
 const MP_SESSIONS = (() => {
-  // Weekday closures. A year not listed counts as having none, so a real holiday there makes the
-  // next change unavailable rather than wrong.
+  // Weekday closures. A year without a table has no known sessions: every change touching it is
+  // unavailable until the table is added (W41).
   //   US: NYSE, nyse.com/trade/hours-calendars (read 2026-12-18).
   //   CN: Shanghai and Shenzhen. 2026 from the exchanges' notice of 2025-12-22; 2027 from the State
   //       Council's schedule of 2026-11-05 (国办发明电〔2026〕10号), before the exchanges' own notice.
@@ -48,7 +51,6 @@ const MP_SESSIONS = (() => {
     CN: {zone: 'Asia/Shanghai', close: 15 * 60, early: 15 * 60},
     HK: {zone: 'Asia/Hong_Kong', close: 16 * 60, early: 12 * 60},
   };
-  const FINAL_SLACK_MINUTES = 5;   // a closing print stamped just before the bell still counts
   const SETTLE_MINUTES = 15;       // a session counts as closed this long after its scheduled close
 
   const listed = (table, exchange, isoDay) => (table[exchange]?.[isoDay.slice(0, 4)] || []).includes(isoDay.slice(5));
@@ -57,7 +59,9 @@ const MP_SESSIONS = (() => {
   // A real calendar day written YYYY-MM-DD; 2026-02-30 is not one.
   const validDay = isoDay => typeof isoDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(isoDay) &&
     !Number.isNaN(Date.parse(isoDay + 'T12:00:00Z')) && shift(isoDay, 0) === isoDay;
-  const isSession = (exchange, isoDay) => validDay(isoDay) && ![0, 6].includes(weekdayOf(isoDay)) && !listed(HOLIDAYS, exchange, isoDay);
+  const covered = (exchange, isoDay) => Array.isArray(HOLIDAYS[exchange]?.[String(isoDay).slice(0, 4)]);
+  const isSession = (exchange, isoDay) => validDay(isoDay) && covered(exchange, isoDay) && ![0, 6].includes(weekdayOf(isoDay)) &&
+    !listed(HOLIDAYS, exchange, isoDay);
   function previousSession(exchange, isoDay) {
     let day = shift(isoDay, -1);
     for (let i = 0; i < 20 && !isSession(exchange, day); i++) day = shift(day, -1);
@@ -99,14 +103,23 @@ const MP_SESSIONS = (() => {
         reason: 'the sessions could not be read (' + String(e?.message || e).slice(0, 80) + ')'};
     }
   }
-  // Why a quote stamped `at` cannot be the final close of its session at `now`, or ''.
-  function timingProblem(exchange, at, now) {
-    if (!isSession(exchange, at.date)) return 'the price is dated ' + at.date + ', not a trading session';
-    const scheduled = closeMinutes(exchange, at.date);
+  // The latest session of the exchange that has closed and settled at `now`.
+  function latestSettledSession(exchange, now) {
     const nowLocal = local(now, EXCHANGES[exchange].zone);
-    const settled = nowLocal.date > at.date || (nowLocal.date === at.date && nowLocal.minutes >= scheduled + SETTLE_MINUTES);
-    if (!settled) return 'the ' + at.date + ' session has not closed yet';
-    if (at.minutes < scheduled - FINAL_SLACK_MINUTES) return 'the price was last updated before the ' + at.date + ' close';
+    const closedToday = isSession(exchange, nowLocal.date) && nowLocal.minutes >= closeMinutes(exchange, nowLocal.date) + SETTLE_MINUTES;
+    return closedToday ? nowLocal.date : previousSession(exchange, nowLocal.date);
+  }
+  // Why a quote stamped `at` cannot be the final close of the exchange's latest session at `now`, or ''.
+  function timingProblem(exchange, at, now) {
+    if (!covered(exchange, at.date)) return 'no holiday table for ' + at.date.slice(0, 4);
+    if (!isSession(exchange, at.date)) return 'the price is dated ' + at.date + ', not a trading session';
+    if (!covered(exchange, local(now, EXCHANGES[exchange].zone).date)) return 'no holiday table for the year of the run';
+    const latest = latestSettledSession(exchange, now);
+    if (at.date > latest) return 'the ' + at.date + ' session has not closed yet';
+    // Every closing print seen in production is stamped at or after the bell (15:00:24 Shanghai,
+    // 16:09 Hong Kong, 16:26 or later New York). An earlier stamp is a feed that stopped before the close.
+    if (at.minutes < closeMinutes(exchange, at.date)) return 'the price was last updated before the ' + at.date + ' close';
+    if (at.date < latest) return 'the price is from ' + at.date + ', and the latest closed session is ' + latest;
     return '';
   }
   // The bars by day. An empty bar adds nothing; two different closes for one day leave the series unusable.
@@ -157,6 +170,7 @@ const MP_SESSIONS = (() => {
     const series = problem || seriesProblem(byDate, at.date, price);
     if (series) return {...out, reason: series};
     out.prevSession = previousSession(exchange, at.date);
+    if (!isSession(exchange, out.prevSession)) return {...out, prevSession: null, reason: 'no holiday table for the previous session'};
     const base = baseProblem(exchange, byDate, at.date, out.prevSession, price);
     if (base) return {...out, reason: base};
     const prevClose = byDate.get(out.prevSession);
@@ -169,5 +183,5 @@ const MP_SESSIONS = (() => {
     prevClose: result.ok ? result.prevClose : null, status: result.ok ? 'ok' : 'unavailable', reason: result.reason, source});
   const flag = (field, result) => ({field, check: 'session', value: 'N/A', bound: 0, reason: String(result.reason || 'not confirmed').slice(0, 160)});
 
-  return {HOLIDAYS, EARLY, EXCHANGES, isSession, previousSession, yahooBars, csiBars, pair, evidence, flag};
+  return {HOLIDAYS, EARLY, EXCHANGES, isSession, previousSession, latestSettledSession, yahooBars, csiBars, pair, evidence, flag};
 })();
