@@ -37,6 +37,20 @@ const fmtRange = function (a, b) {
 };
 
 const inWindow = function (d) { return d && d >= startISO && d <= endISO; };
+const shortDate = function (isoDate) { return MP_PHASE.dateLabel(isoDate).replace(/, \d{4}$/, ''); };
+// A figure corrected after publication (W39) is shown with its correction and the original, dated.
+// The stored figure and grade stay as published; the correction is restated, never written back.
+const movedText = function (edition, t) {
+  const fix = MP_CORRECTIONS.forGrade(edition, t);
+  if (!fix) return esc(t.actualChange);
+  return esc(fix.corrected) + ' <i>(corrected ' + shortDate(fix.correctedOn) + ': first published as ' + esc(fix.published) +
+    ', measured from the ' + shortDate(fix.baseUsed) + ' close instead of the ' + shortDate(fix.baseCorrect) + ' close; ' +
+    (fix.gradeChanged ? 'the published grade stays on the record, and the corrected figure would grade it differently' : 'the grade is unchanged') + ')</i>';
+};
+const changeOf = function (edition, t) {
+  const fix = MP_CORRECTIONS.forGrade(edition, t);
+  return Number.parseFloat(fix ? fix.corrected : t.actualChange);
+};
 
 const sections = [];
 const editions = [
@@ -77,7 +91,7 @@ for (const ed of editions) {
     for (const t of scored) {
       const mark = t.result === 'hit' ? '✅ hit' : t.result === 'flat' ? '⚪ too flat to judge' : '❌ miss';
       const gap = t.gapDays && t.gapDays > 1 ? ' (' + t.gapDays + '-day gap)' : '';
-      lines.push(mark + ' — ' + dayName(t.priorDate) + ' ' + t.priorDate.slice(5) + ' called ' + esc(t.priorSentiment) + ', market moved ' + esc(t.actualChange) + gap);
+      lines.push(mark + ' — ' + dayName(t.priorDate) + ' ' + t.priorDate.slice(5) + ' called ' + esc(t.priorSentiment) + ', market moved ' + movedText(ed.key, t) + gap);
     }
     // Denominators are the DECIDED counts, matching the numerators above. Using the raw
   // totals here would silently count every flat day as a miss.
@@ -85,7 +99,7 @@ for (const ed of editions) {
   lines.push('Week: <b>' + weekHits + '/' + weekDecided.length + '</b> · Since ' + since + ': <b>' + recordHits + '/' + recordDecided.length + '</b>'
     + (flatWeek ? ' · <i>' + flatWeek + ' day' + (flatWeek === 1 ? '' : 's') + ' too flat to judge</i>' : ''));
   // W4: the base rate on the same judged days, so a call that rarely changes is not flattered.
-  const fellOn = function (list) { return list.filter(function (t) { return Number.parseFloat(t.actualChange) < 0; }).length; };
+  const fellOn = function (list) { return list.filter(function (t) { return changeOf(ed.key, t) < 0; }).length; };
   if (recordDecided.length) {
     const recordFell = fellOn(recordDecided) + ' of ' + recordDecided.length;
     lines.push('<i>For comparison, the market fell on ' + (weekDecided.length
