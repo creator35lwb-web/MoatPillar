@@ -4,24 +4,49 @@ MoatPillar corrects published figures in the open. The original briefs, the dail
 record stay exactly as they were published. Each correction says what was wrong, what is right, where the
 right figure comes from, and when the correction was made.
 
+## 18 December 2026, addendum: the China brief of Friday 18 December
+
+The [China brief of Fri 18 Dec](https://t.me/MoatPillar/807) was published before the fix below was running.
+Three of its four index changes were measured from Wednesday's close instead of Thursday's. It is outside the
+106 changes counted below.
+
+| Index | Published | Correct | Closes used for the correct change |
+|---|---|---|---|
+| Shanghai Composite | -0.07% | **+0.10%** (wrong direction) | 3,619.74 on Fri 18 Dec, 3,616.04 on Thu 17 Dec |
+| Shenzhen Component | -0.77% | -0.84% | 10,722.55 on Fri 18 Dec, 10,813.23 on Thu 17 Dec |
+| Hang Seng | +0.23% | +0.61% | 22,006.64 on Fri 18 Dec, 21,872.67 on Thu 17 Dec |
+| CSI 300 | -0.05% | -0.05% (right) | 3,990.70 on Fri 18 Dec, 3,992.54 on Thu 17 Dec |
+
+Shanghai closed at 3,622.14 on Wednesday, 3,616.04 on Thursday and 3,619.74 on Friday. Against Wednesday,
+Friday looks lower. Against Thursday, the day before, it rose.
+
+- **AI commentary.** One sentence cited these figures: "Mainland benchmark equities closed lower with notable
+  weakness across the growth-oriented Shenzhen exchange, while offshore equities in Hong Kong registered modest
+  gains." Shanghai rose, so "closed lower" is too broad. Shenzhen's fall and Hong Kong's gain hold.
+- **Track record.** No grade changes. China's call was graded on the CSI 300's -0.05%, which is right.
+- **Sources.** Shanghai Stock Exchange, Shenzhen Stock Exchange and China Securities Index daily data, read on
+  18 December. The Hang Seng's Thursday close is from HKEX's daily quotations. Its Friday close is the level
+  in our brief; HKEX's report for that day was not yet published when this was written.
+
 ## 18 December 2026: index changes measured from the wrong close
 
-**What was wrong.** Of the 106 daily index changes we published from 21 November to 17 December 2026, 40 were
-measured from an older close than the previous trading session's. Eleven of them showed the wrong direction.
-The index levels were right: all 40 match the official closes. Only the percentage changes were wrong. Our
-price source's "previous close" was not always the previous trading session's close, and our code did not
-check its date.
+**What was wrong.** We checked 106 comparable daily index changes across six indices, published from
+21 November to 17 December 2026. Forty were measured from an older close than the previous trading session's.
+Eleven of them showed the wrong direction. The index levels agreed with the official closes to within 0.01
+index point. Only the percentage changes were wrong. Our price source's "previous close" was not always the
+previous trading session's close, and our code did not check its date.
 
 - US edition: 2 of 34 changes (S&P 500 and Dow Jones, 17 each).
 - China edition: 38 of 72 changes, in 13 briefs. Shanghai Composite 12 of 18, Shenzhen Component 13 of 18,
   Hang Seng 13 of 18. The CSI 300 was right in all 18.
 
 We checked the briefs from 21 November onward. Earlier briefs used the same method and may hold the same kind
-of error. We are checking them next and will add what we find here.
+of error. We plan to check them and will add what we find here.
 
-**What we changed.** The fix ([PR #175](https://github.com/creator35lwb-web/MoatPillar/pull/175)) measures
-every index change from the previous trading session's close and checks both dates against that exchange's
-own calendar. A change that cannot be confirmed reads N/A with a data-check note. It is not given to the AI
+**What we changed.** The fix ([PR #175](https://github.com/creator35lwb-web/MoatPillar/pull/175) and
+[PR #178](https://github.com/creator35lwb-web/MoatPillar/pull/178)) measures every index change from the
+previous trading session's close and checks both dates against that exchange's own calendar. The price must
+be the final one of the exchange's latest closed session. A change that cannot be confirmed reads N/A with a data-check note. It is not given to the AI
 commentary, and no call is graded on it.
 
 **Track record.** In the period checked, one grade used a wrong figure. The US call of Tue 15 Dec (Cautiously
@@ -30,12 +55,13 @@ was a hit either way, so the grade stands. From the Weekly of 20 December, the W
 figure beside the original. China's calls are graded on the CSI 300, whose changes were all correct.
 
 **AI commentary.** In 13 of these briefs, the approved AI commentary cited at least one wrong figure, in 14
-sentences. Read against the correct figures, 5 of those sentences are wrong and 1 overstates a move. The other
-8 still describe the direction correctly.
+sentences. Read against the correct figures, 5 of those sentences are wrong, 1 overstates a move and 1 is too
+broad. The table lists these seven. We reviewed only sentences that cited an affected figure.
 
 | Brief | Sentence | With the correct figures |
 |---|---|---|
 | [CN, Thu 26 Nov](https://t.me/MoatPillar/766) | "Mainland equity indices experienced pronounced selling pressure, led by steep declines in broad domestic composite and component benchmarks." | Wrong. Shanghai +0.01% and Shenzhen -0.02%: both flat. |
+| [CN, Wed 2 Dec](https://t.me/MoatPillar/777) | "Mainland Chinese equity benchmarks and Hong Kong shares extended losses alongside weak manufacturing purchasing managers index data." | Too broad. The CSI 300 and the Hang Seng fell, but Shanghai +0.40% and Shenzhen +0.55% rose. |
 | [CN, Thu 3 Dec](https://t.me/MoatPillar/779) | "Mainland index slipped while Shanghai and Shenzhen composites posted modest gains." | Wrong. Shanghai -0.10% and Shenzhen -0.25%: both fell. |
 | [CN, Wed 9 Dec](https://t.me/MoatPillar/790) | "The blue-chip index retreated while broader mainland bourses recorded mild gains." | Wrong. Shanghai -0.12% and Shenzhen -0.94%: both fell. |
 | [CN, Fri 11 Dec](https://t.me/MoatPillar/794) | "Onshore benchmark indices and Hong Kong equities softened, while mainland growth shares showed mild divergence." | Wrong. Shenzhen fell 1.03%, more than the others. |
