@@ -7,8 +7,8 @@
     "reasonCodes": []
   },
   "edition": "US",
-  "generatedAt": "2026-12-19T13:03:04.039Z",
-  "dateLabel": "Saturday, December 19, 2026",
+  "generatedAt": "2026-12-20T13:01:28.364Z",
+  "dateLabel": "Sunday, December 20, 2026",
   "asOf": {
     "label": "Prices as of the Fri, Dec 18 close",
     "session": "2026-12-18",
@@ -161,8 +161,8 @@
     "oilChange": "-0.27%",
     "dxy": "106.44",
     "dxyChange": "+0.14%",
-    "btc": "$47,172",
-    "btcChange": "+3.21%",
+    "btc": "$46,466",
+    "btcChange": "-1.22%",
     "gdpValue": "+4.3% (QoQ annualized)",
     "cpiValue": "3.73%",
     "unemploymentValue": "4%",
@@ -221,8 +221,8 @@
     {
       "label": "Bitcoin",
       "factKey": "btcChange",
-      "value": "$47,172",
-      "change": "+3.21%"
+      "value": "$46,466",
+      "change": "-1.22%"
     }
   ],
   "economic": [
@@ -417,7 +417,7 @@
     "confidence": "Medium",
     "claims": [
       {
-        "text": "Broad equity benchmarks recorded solid daily gains alongside a substantial decline in market volatility measures.",
+        "text": "Broad equity benchmarks advanced firmly while market volatility dropped sharply.",
         "basedOn": [
           "sp500Change",
           "dowJonesChange",
@@ -426,7 +426,7 @@
         "direction": "supports_bullish"
       },
       {
-        "text": "The equity benchmark continues to trade beneath its long term moving trend average.",
+        "text": "The core equity benchmark remains positioned beneath its long term moving trendline.",
         "basedOn": [
           "sp500VsMa200",
           "maSignal"
@@ -434,31 +434,31 @@
         "direction": "supports_bearish"
       },
       {
-        "text": "Sentiment indicators continue to register caution and unease among market participants.",
+        "text": "Broader market sentiment continues to hover in fearful territory despite the daily rally.",
         "basedOn": [
           "fearGreedValue"
         ],
         "direction": "supports_bearish"
       }
     ],
-    "interpretation": "While rich structural valuations demand cautious selectivity over the long horizon, short term momentum presents mixed signals across equity tape action and technical boundaries. Relative to the prior assessment, the neutral posture holds steady because robust equity gains and retreating volatility are tempered by technical resistance beneath the moving trend line. Market participants continue to exhibit hesitation even as daily equity advances lift watchlist holdings across multiple sectors.",
-    "wisdom": "Benjamin Graham observed that the intelligent investor seeks satisfaction in the business results of an enterprise rather than in the shifting moods of Mr Market."
+    "interpretation": "While the broader historical backdrop reflects subdued long term value, short term trading shows a classic tug between daily optimism and persistent caution. Strong index gains and falling volatility pushed against fearful sentiment and depressed moving trends, leaving the overall stance held steady at neutral from the prior evaluation. This ongoing tension illustrates that brief market surges can occur even while broader structural headwinds linger.",
+    "wisdom": "Price fluctuations reflect the mood swings of market participants rather than fundamental business worth, rewarding patient observers who demand a margin of safety before committing capital."
   },
   "news": [
     {
       "factKey": "headline_1",
-      "title": "Democrats will soon take control of Congress. Here are 3 stocks that could benefit.",
-      "url": "https://www.marketwatch.com/story/democrats-will-soon-take-control-of-congress-here-are-3-stocks-that-could-benefit-f4363692?mod=mw_rss_topstories"
+      "title": "My son will receive a $300,000 settlement from a lawsuit. How do we protect it from the IRS?",
+      "url": "https://www.marketwatch.com/story/we-want-to-avoid-any-costly-mistakes-my-son-will-receive-300-000-from-a-lawsuit-how-can-he-minimize-his-taxes-13852aef?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_2",
-      "title": "I retired at 45 with $5 million and no debt. Why can I only justify splurging on business-class travel?",
-      "url": "https://www.marketwatch.com/story/i-cannot-get-my-head-around-spending-i-retired-at-45-with-5-million-and-no-kids-yet-i-only-splurge-on-business-class-flights-06fc8d3b?mod=mw_rss_topstories"
+      "title": "'My wife thinks I'd be foolish to give him money': My brother needs $2,000 to buy his kids Christmas gifts. Do I say yes?",
+      "url": "https://www.marketwatch.com/story/i-can-afford-it-my-brother-asked-me-for-2-000-to-buy-his-children-christmas-gifts-do-i-say-yes-1b8d78e5?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_3",
-      "title": "'My wife thinks I'd be foolish to give him money': My brother needs $2,000 to buy his kids Christmas gifts. Do I say yes?",
-      "url": "https://www.marketwatch.com/story/i-can-afford-it-my-brother-asked-me-for-2-000-to-buy-his-children-christmas-gifts-do-i-say-yes-1b8d78e5?mod=mw_rss_topstories"
+      "title": "My brother is broke. My parents are selling him their $850,000 house at a discount. Am I selfish to object?",
+      "url": "https://www.marketwatch.com/story/my-brother-is-broke-my-parents-are-selling-him-their-850-000-house-at-a-discount-am-i-selfish-to-object-463404b8?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_4",
@@ -467,23 +467,23 @@
     },
     {
       "factKey": "headline_5",
-      "title": "Anthropic is now in rarefied air as stock surge pushes valuation above $2 trillion",
-      "url": "https://www.marketwatch.com/story/anthropic-is-now-in-rarefied-air-as-stock-surge-pushes-valuation-above-2-trillion-1bdc0dda?mod=mw_rss_topstories"
+      "title": "I retired at 45 with $5 million and no debt. Why can I only justify splurging on business-class travel?",
+      "url": "https://www.marketwatch.com/story/i-cannot-get-my-head-around-spending-i-retired-at-45-with-5-million-and-no-kids-yet-i-only-splurge-on-business-class-flights-06fc8d3b?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_6",
+      "title": "My late mother promised me her $20,000 jewelry collection 10 years ago. Now my sister wants proof it's mine.",
+      "url": "https://www.marketwatch.com/story/my-mother-left-me-her-jewelry-10-years-ago-my-sister-now-wants-proof-its-mine-how-can-i-fight-back-b8d83d04?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_7",
       "title": "Why cybersecurity stocks are a 'contra-AI trade' built to win in almost any scenario, according to BofA",
       "url": "https://www.marketwatch.com/story/why-cybersecurity-stocks-are-a-contra-ai-trade-built-to-win-in-almost-any-scenario-according-to-bofa-3e4ebaee?mod=mw_rss_topstories"
     },
     {
-      "factKey": "headline_7",
-      "title": "How Nvidia's stock faded from the market's hottest AI trade to one of its biggest laggards",
-      "url": "https://www.marketwatch.com/story/how-nvidias-stock-faded-from-the-markets-hottest-ai-trade-to-one-of-its-biggest-laggards-120e2d34?mod=mw_rss_topstories"
-    },
-    {
       "factKey": "headline_8",
-      "title": "Marijuana stocks slide after judge recommends against rescheduling for recreational weed",
-      "url": "https://www.marketwatch.com/story/marijuana-stocks-plunge-after-judge-recommends-against-rescheduling-for-recreational-weed-4737e6f1?mod=mw_rss_topstories"
+      "title": "Wired headphones and digital cameras are topping wish lists again. Why the 'retro tech' comeback is just beginning.",
+      "url": "https://www.marketwatch.com/story/wired-headphones-and-digital-cameras-are-topping-wish-lists-again-why-the-retro-tech-comeback-is-just-beginning-5d2bd736?mod=mw_rss_topstories"
     }
   ],
   "sources": [
