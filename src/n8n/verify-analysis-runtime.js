@@ -60,6 +60,13 @@ function MP_VERIFY(EDITION, {$input, $, $getWorkflowStaticData, Date: RuntimeDat
           approved = editorial.analysis;
           notes = editorial.notes;
         }
+        // Advice that names its audience is gone; a bare command to the reader still has to go.
+        if (approved) {
+          const plain = MP_READER.apply(approved);
+          reasons = plain.reasonCodes;
+          approved = plain.analysis;
+          notes = [...new Set([...notes, ...plain.notes])];
+        }
       }
     }
   } catch (_) {

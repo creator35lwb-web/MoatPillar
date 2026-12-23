@@ -90,10 +90,11 @@ export function validateDashboardData(data, { edition, now = Date.now() } = {}) 
     }
     if (!Object.keys(facts).length) fail('facts', 'must contain available facts');
   }
+  const undated = new Set();
   for (const flag of Array.isArray(data.health?.suspect) ? data.health.suspect : []) {
-    if (flag?.check === 'session' && typeof flag.field === 'string' && Object.hasOwn(facts, flag.field)) {
-      fail(`facts.${flag.field}`, 'must be unavailable when its session pair is unconfirmed');
-    }
+    if (flag?.check !== 'session' || typeof flag.field !== 'string') continue;
+    undated.add(flag.field);
+    if (Object.hasOwn(facts, flag.field)) fail(`facts.${flag.field}`, 'must be unavailable when its session pair is unconfirmed');
   }
   if (object(data.dashboard, 'dashboard')) {
     for (const [key, card] of Object.entries(data.dashboard)) {
@@ -112,10 +113,12 @@ export function validateDashboardData(data, { edition, now = Date.now() } = {}) 
       const path = `${name}[${i}]`;
       if (!object(row, path)) return;
       text(row.label, `${path}.label`, 200);
-      if (!validKey(row.factKey) || !Object.hasOwn(facts, row.factKey)) fail(`${path}.factKey`, 'must resolve to an available fact');
+      // An index row keeps its confirmed level when its change is withheld: it reads N/A, and only under a session flag.
+      const withheld = name === 'screener' && row.change === 'N/A' && undated.has(row.factKey);
+      if (!validKey(row.factKey) || !(withheld || Object.hasOwn(facts, row.factKey))) fail(`${path}.factKey`, 'must resolve to an available fact');
       if (!policy.isUsableFact(row.value, row.factKey)) fail(`${path}.value`, 'must be available and finite');
       const value = name === 'screener' ? row.change : row.value;
-      if (!Object.hasOwn(facts, row.factKey) || facts[row.factKey] !== value) fail(path, 'displayed value must agree with facts');
+      if (!withheld && (!Object.hasOwn(facts, row.factKey) || facts[row.factKey] !== value)) fail(path, 'displayed value must agree with facts');
       if (name === 'screener') {
         const valueKey = typeof row.factKey === 'string' && row.factKey.endsWith('Change') ? row.factKey.slice(0, -6) : null;
         if (!valueKey || !Object.hasOwn(facts, valueKey) || facts[valueKey] !== row.value) fail(`${path}.value`, 'market level must equal its available base fact');

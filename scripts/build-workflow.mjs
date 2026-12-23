@@ -11,12 +11,15 @@ const sources = JSON.parse(read('scripts/node-sources.json'));
 const sourceHashes = {};
 const contract = read('scripts/analysis-contract.txt').replace(/\r\n/g, '\n').trimEnd();
 sourceHashes['scripts/analysis-contract.txt'] = hash(contract);
+// The backup model gets the same prompt and contract as the primary one, plus the points it needs spelled out.
+const backupStyle = read('scripts/analysis-contract-backup.txt').trimEnd();
+sourceHashes['scripts/analysis-contract-backup.txt'] = hash(backupStyle);
 const analystNames = ['Basic LLM Chain','China Market LLM Chain','Groq Analyst','Groq Analyst1'];
 for (const name of analystNames) {
   const node = template.nodes.find(n => n.name === name);
   if (!node || typeof node.parameters.text !== 'string') throw new Error('Missing analyst prompt: ' + name);
   const original = node.parameters.text.split('\n\n== PUBLICATION CONTRACT v1 ==')[0];
-  node.parameters.text = original.trimEnd() + '\n\n' + contract;
+  node.parameters.text = original.trimEnd() + '\n\n' + contract + (name.startsWith('Groq') ? '\n\n' + backupStyle : '');
 }
 const seen = new Set();
 for (const node of template.nodes) {

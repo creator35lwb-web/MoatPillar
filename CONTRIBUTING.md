@@ -82,6 +82,7 @@ Read the [architecture](docs/ARCHITECTURE.md) before you change the publication 
 | Code-node mapping and ordered shared-source includes | `scripts/node-sources.json` |
 | Shared source resolution for builds and tests | `scripts/node-source.mjs` |
 | Shared analyst output constraints | `scripts/analysis-contract.txt` |
+| Extra style points for the backup analyst | `scripts/analysis-contract-backup.txt` |
 | Publication validation and monitoring | `.github/scripts/` and `.github/workflows/` |
 
 Do not hand-edit only `marketpulse-workflow-CURRENT.json` or its manifest. Rebuild them from source and include the generated changes in your pull request.
