@@ -7,11 +7,11 @@
     "reasonCodes": []
   },
   "edition": "US",
-  "generatedAt": "2026-12-22T13:05:02.048Z",
-  "dateLabel": "Tuesday, December 22, 2026",
+  "generatedAt": "2026-12-23T13:01:30.220Z",
+  "dateLabel": "Wednesday, December 23, 2026",
   "asOf": {
-    "label": "Prices as of the Mon, Dec 21 close",
-    "session": "2026-12-21",
+    "label": "Prices as of the Tue, Dec 22 close",
+    "session": "2026-12-22",
     "closed": false,
     "intraday": false
   },
@@ -31,7 +31,7 @@
     "measures": {
       "shillerPE": {
         "label": "Shiller CAPE",
-        "value": "38.0",
+        "value": "37.9",
         "level": 5,
         "levelLabel": "Very expensive"
       },
@@ -45,20 +45,23 @@
     "stocksVsBonds": {
       "earningsYield": 2.6,
       "realYield10Y": 1.3,
-      "gap": 1.4,
+      "gap": 1.3,
       "label": "Thin"
     },
     "mood": {
-      "score": 42,
-      "label": "Fear",
-      "change1d": "+2",
-      "change1w": "+18"
+      "score": 50,
+      "label": "Neutral",
+      "change1d": "+5",
+      "change1w": "+21"
     },
     "trend": {
-      "value": "-0.5%",
+      "value": "-0.9%",
       "above": false
     },
-    "rates": null,
+    "rates": {
+      "curve": "+0.16%",
+      "label": "Flat"
+    },
     "changes": [
       {
         "kind": "valuation",
@@ -70,7 +73,7 @@
             "label": "Shiller CAPE",
             "threshold": 35,
             "unit": "",
-            "value": 38,
+            "value": 37.9,
             "direction": "down",
             "movePct": 8,
             "met": false
@@ -88,16 +91,29 @@
         ]
       },
       {
+        "kind": "rates",
+        "current": "Flat",
+        "boundaries": [
+          {
+            "label": "Normal",
+            "at": 0.5,
+            "direction": "up"
+          },
+          {
+            "label": "Inverted",
+            "at": 0,
+            "direction": "down"
+          }
+        ]
+      },
+      {
         "kind": "mood"
       }
     ]
   },
   "health": {
-    "status": "DEGRADED",
-    "missing": [
-      "2Y Treasury",
-      "GDP"
-    ],
+    "status": "OK",
+    "missing": [],
     "suspect": []
   },
   "dashboard": {
@@ -109,98 +125,113 @@
     },
     "shillerPE": {
       "title": "Shiller P/E (CAPE)",
-      "value": "38.0",
+      "value": "37.9",
       "status": "Strongly Overvalued",
       "emoji": "🔴"
     },
+    "yieldCurve": {
+      "title": "Yield Curve (10Y-2Y)",
+      "value": "+0.16%",
+      "status": "Flat (Caution)",
+      "emoji": "🟡"
+    },
     "sp500VsMa200": {
       "title": "S&P 500 vs 200D-MA",
-      "value": "-0.5%",
+      "value": "-0.9%",
       "status": "Caution (Golden Cross)",
       "emoji": "🟡"
     }
   },
   "facts": {
     "buffettIndicator": "233%",
-    "shillerPE": "38.0",
-    "sp500VsMa200": "-0.5%",
+    "shillerPE": "37.9",
+    "yieldCurve": "+0.16%",
+    "sp500VsMa200": "-0.9%",
     "maSignal": "Golden Cross",
-    "fearGreedValue": 42,
-    "sp500": "7349.16",
-    "sp500Change": "+0.66%",
-    "dowJones": "49799.80",
-    "dowJonesChange": "+0.45%",
-    "vix": "17.70",
-    "vixChange": "+1.78%",
-    "gold": "$3593.90",
-    "goldChange": "-1.16%",
-    "oil": "$83.29",
-    "oilChange": "+1.98%",
-    "dxy": "106.17",
-    "dxyChange": "+0.01%",
-    "btc": "$45,183",
-    "btcChange": "+0.44%",
+    "fearGreedValue": 50,
+    "sp500": "7318.07",
+    "sp500Change": "-0.42%",
+    "dowJones": "49781.23",
+    "dowJonesChange": "-0.04%",
+    "vix": "17.17",
+    "vixChange": "-1.04%",
+    "gold": "$3615.90",
+    "goldChange": "+0.24%",
+    "oil": "$82.03",
+    "oilChange": "-2.74%",
+    "dxy": "106.31",
+    "dxyChange": "+0.19%",
+    "btc": "$47,191",
+    "btcChange": "-1.63%",
+    "gdpValue": "+4.3% (QoQ annualized)",
     "cpiValue": "3.73%",
     "unemploymentValue": "4%",
     "fedRateValue": "4.25%",
-    "treasury10Y": "4.98%",
-    "googlChange": "+2.72%",
-    "babaChange": "+1.29%",
-    "adbeChange": "-1.21%",
-    "sofiChange": "-0.53%",
-    "asmlChange": "-1.80%"
+    "treasury10Y": "5.02%",
+    "treasury2Y": "4.86%",
+    "googlChange": "-0.08%",
+    "babaChange": "-0.08%",
+    "adbeChange": "+1.62%",
+    "sofiChange": "-0.61%",
+    "asmlChange": "-4.16%"
   },
   "fearGreed": {
-    "score": 42,
-    "classification": "Fear",
-    "change1d": "+2",
-    "change1w": "+18"
+    "score": 50,
+    "classification": "Neutral",
+    "change1d": "+5",
+    "change1w": "+21"
   },
   "screener": [
     {
       "label": "S&P 500",
       "factKey": "sp500Change",
-      "value": "7349.16",
-      "change": "+0.66%"
+      "value": "7318.07",
+      "change": "-0.42%"
     },
     {
       "label": "Dow Jones",
       "factKey": "dowJonesChange",
-      "value": "49799.80",
-      "change": "+0.45%"
+      "value": "49781.23",
+      "change": "-0.04%"
     },
     {
       "label": "VIX",
       "factKey": "vixChange",
-      "value": "17.70",
-      "change": "+1.78%"
+      "value": "17.17",
+      "change": "-1.04%"
     },
     {
       "label": "Gold",
       "factKey": "goldChange",
-      "value": "$3593.90",
-      "change": "-1.16%"
+      "value": "$3615.90",
+      "change": "+0.24%"
     },
     {
       "label": "Oil (WTI)",
       "factKey": "oilChange",
-      "value": "$83.29",
-      "change": "+1.98%"
+      "value": "$82.03",
+      "change": "-2.74%"
     },
     {
       "label": "US Dollar",
       "factKey": "dxyChange",
-      "value": "106.17",
-      "change": "+0.01%"
+      "value": "106.31",
+      "change": "+0.19%"
     },
     {
       "label": "Bitcoin",
       "factKey": "btcChange",
-      "value": "$45,183",
-      "change": "+0.44%"
+      "value": "$47,191",
+      "change": "-1.63%"
     }
   ],
   "economic": [
+    {
+      "label": "GDP Growth",
+      "period": "Jul 2026",
+      "factKey": "gdpValue",
+      "value": "+4.3% (QoQ annualized)"
+    },
     {
       "label": "Inflation/CPI",
       "period": "Nov 2026",
@@ -221,14 +252,19 @@
     {
       "label": "10Y Treasury",
       "factKey": "treasury10Y",
-      "value": "4.98%"
+      "value": "5.02%"
+    },
+    {
+      "label": "2Y Treasury",
+      "factKey": "treasury2Y",
+      "value": "4.86%"
     }
   ],
-  "watchlist": "  GOOGL: $290.16 (+2.72%)\n  BABA: $84.72 (+1.29%)\n  ADBE: $202.61 (-1.21%)\n  SOFI: $13.06 (-0.53%)\n  ASML: $1408.56 (-1.80%)",
+  "watchlist": "  GOOGL: $289.92 (-0.08%)\n  BABA: $84.65 (-0.08%)\n  ADBE: $205.89 (+1.62%)\n  SOFI: $12.98 (-0.61%)\n  ASML: $1350.00 (-4.16%)",
   "trackRecord": {
-    "accuracy": "6/16 (38%) · 3 too flat to judge",
-    "last": "Neutral (2026-12-19) → market moved +0.66% → Miss",
-    "baseline": "the market fell on 6 of those 16 days",
+    "accuracy": "6/17 (35%) · 3 too flat to judge",
+    "last": "Cautiously Bullish (2026-12-22) → market moved -0.42% → Miss",
+    "baseline": "the market fell on 7 of those 17 days",
     "phase": "beta",
     "since": "2026-11-21"
   },
@@ -377,6 +413,13 @@
       "date": "2026-12-22",
       "sentiment": "Cautiously Bullish",
       "verdict": "PASS",
+      "result": "miss",
+      "actualChange": "-0.42%"
+    },
+    {
+      "date": "2026-12-23",
+      "sentiment": "Neutral",
+      "verdict": "PASS",
       "result": null,
       "actualChange": null
     }
@@ -384,83 +427,81 @@
   "analysisModel": "openai/gpt-oss-120b",
   "analysisProvider": "Groq",
   "analysis": {
-    "sentiment": "Cautiously Bullish",
+    "sentiment": "Neutral",
     "confidence": "Medium",
     "claims": [
       {
-        "text": "Broad equities posted modest gains today.",
+        "text": "Broad equities slipped modestly today.",
         "basedOn": [
-          "sp500Change",
-          "dowJonesChange"
+          "sp500Change"
+        ],
+        "direction": "supports_bearish"
+      },
+      {
+        "text": "Market volatility eased, indicating reduced short‑term uncertainty.",
+        "basedOn": [
+          "vixChange"
         ],
         "direction": "supports_bullish"
       },
       {
-        "text": "Market volatility increased, signaling heightened uncertainty.",
+        "text": "The main index stays just under its long‑term moving average, suggesting lingering weakness.",
         "basedOn": [
-          "vixChange"
+          "sp500VsMa200"
         ],
         "direction": "supports_bearish"
       },
       {
-        "text": "The main index remains slightly under its long‑term trend, indicating caution.",
+        "text": "Grid operator missed its power target again as AI demand outpaces new supply.",
         "basedOn": [
-          "sp500VsMa200",
-          "maSignal"
-        ],
-        "direction": "supports_bearish"
-      },
-      {
-        "text": "Investor sentiment leans toward fear according to the fear‑and‑greed gauge.",
-        "basedOn": [
-          "fearGreedValue"
+          "headline_6"
         ],
         "direction": "supports_bearish"
       }
     ],
-    "interpretation": "While the long‑term metrics suggest a highly stretched market, today's modest equity gains and lingering caution paint a more nuanced picture. Equities edged higher but remain below their long‑term moving average, volatility has ticked up and fear sentiment remains elevated. The mix of upbeat headlines and sector‑specific setbacks adds to the mixed tone.",
-    "wisdom": "When the market is fearful, opportunities may arise for disciplined value investors."
+    "interpretation": "Today's session showed a slight pullback in equities while volatility moved lower, leaving the market tone balanced. The index remains below its longer‑term trend and supply‑side concerns in the power sector add a note of caution. Overall the picture is mixed, keeping a value‑focused investor on the sidelines.",
+    "wisdom": "When markets are neutral or fearful, look for quality businesses at prices below their long‑term worth."
   },
   "news": [
     {
       "factKey": "headline_1",
-      "title": "Why four trading days could put 8,500 in play for the S&P 500 by mid-2027",
-      "url": "https://www.marketwatch.com/story/why-four-trading-days-could-put-8-500-in-play-for-the-s-p-500-by-mid-2027-bef6274c?mod=mw_rss_topstories"
-    },
-    {
-      "factKey": "headline_2",
-      "title": "Medicare Advantage's biggest winner in 2026? Humana's stock.",
+      "title": "Humana's stock is surging thanks to Medicare Advantage. Here's what could test it next year.",
       "url": "https://www.marketwatch.com/story/medicare-advantages-biggest-winner-in-2026-humanas-stock-930c862f?mod=mw_rss_topstories"
     },
     {
+      "factKey": "headline_2",
+      "title": "Moderna is leading the S&P 500 this year. Here's what next for its personalized cancer vaccine.",
+      "url": "https://www.marketwatch.com/story/moderna-is-this-years-top-stock-heres-what-next-for-its-personalized-cancer-vaccine-08fabd3c?mod=mw_rss_topstories"
+    },
+    {
       "factKey": "headline_3",
-      "title": "Investors are bullish on AI returns  -  even as 73% think spending peaks in two years",
-      "url": "https://www.marketwatch.com/story/investors-are-bullish-on-artificial-intelligence-returns-even-as-73-think-spending-peaks-in-two-years-f6be1957?mod=mw_rss_topstories"
+      "title": "Elon Musk's SpaceX is reportedly buying $250 billion of Nvidia chips. Wall Street isn't celebrating yet.",
+      "url": "https://www.marketwatch.com/story/elon-musks-spacex-is-reportedly-buying-250-billion-of-nvidia-chips-wall-street-isnt-celebrating-yet-72a75639?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_4",
-      "title": "Why history suggests the S&P 500 can reach 8,500 by May, according to Tom Lee",
-      "url": "https://www.marketwatch.com/story/why-history-suggests-the-s-p-500-can-reach-8-500-by-may-according-to-tom-lee-8bc9ed12?mod=mw_rss_topstories"
-    },
-    {
-      "factKey": "headline_5",
-      "title": "Nvidia and ASML's stocks fall after Congress passes the Match Act. Why Beijing may hold its fire.",
-      "url": "https://www.marketwatch.com/story/nvidia-and-asml-stock-fall-after-congress-passes-the-match-act-why-beijing-may-hold-its-fire-e17ea024?mod=mw_rss_topstories"
-    },
-    {
-      "factKey": "headline_6",
-      "title": "Goldman's economics team got more right than wrong  -  except the part that mattered most to your wallet",
-      "url": "https://www.marketwatch.com/story/goldmans-economics-team-got-more-right-than-wrong-except-the-part-that-mattered-most-to-your-wallet-026dc1c2?mod=mw_rss_topstories"
-    },
-    {
-      "factKey": "headline_7",
-      "title": "My friend of 35 years is obsessed with other people's mortgages and house values. Is it time to end the friendship?",
+      "title": "My friend of 35 years is obsessed with other people's mortgages and homes. Should I end the friendship?",
       "url": "https://www.marketwatch.com/story/my-friend-of-35-years-is-obsessed-with-other-peoples-mortgages-and-house-values-is-it-time-to-end-the-friendship-403157cf?mod=mw_rss_topstories"
     },
     {
+      "factKey": "headline_5",
+      "title": "The S&P 500 winning streak was snapped. Here's why 309 stocks tell a different story.",
+      "url": "https://www.marketwatch.com/story/the-s-p-500-winning-streak-was-snapped-heres-why-309-stocks-tell-a-different-story-152b2b96?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_6",
+      "title": "Largest U.S. grid operator misses power target again as AI demand outpaces new supply 2-to-1",
+      "url": "https://www.marketwatch.com/story/largest-u-s-grid-operator-misses-power-target-again-as-ai-demand-outpaces-new-supply-2-to-1-e491d5d5?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_7",
+      "title": "Trump warns a unanimous chip-export bill could spark a 'large-scale trade war.' Here's how he could still derail it.",
+      "url": "https://www.marketwatch.com/story/trump-warns-a-unanimous-chip-export-bill-could-spark-a-large-scale-trade-war-heres-how-he-could-still-derail-it-a6cd43d8?mod=mw_rss_topstories"
+    },
+    {
       "factKey": "headline_8",
-      "title": "Why Citi says stocks have room to breathe right now, yet are missing a crucial spark",
-      "url": "https://www.marketwatch.com/story/why-citi-says-stocks-have-room-to-breathe-right-now-yet-are-missing-a-crucial-spark-9c095461?mod=mw_rss_topstories"
+      "title": "Excluding Fed decision days, the S&P 500 would be 55% lower  -  and that's just one of Goldman Sachs's wildest market stats",
+      "url": "https://www.marketwatch.com/story/the-s-p-500-would-be-trading-at-3-290-if-you-take-out-all-fed-decision-days-e3fc11cc?mod=mw_rss_topstories"
     }
   ],
   "sources": [
