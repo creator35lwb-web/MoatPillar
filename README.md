@@ -78,6 +78,7 @@ Importing a workflow does not configure credentials, deploy Pages, or prove deli
 | `scripts/node-sources.json` | Workflow-node mapping and ordered shared-source includes |
 | `scripts/node-source.mjs` | Source resolver used by the builder and offline node tests |
 | `scripts/analysis-contract.txt` | Shared constraints appended to all four analyst prompts |
+| `scripts/analysis-contract-backup.txt` | Extra style points appended to the two backup analyst prompts |
 | `scripts/build-workflow.mjs` | Reproducible export and source-hash manifest |
 | `docs/` | Static dashboard, data, and architecture documentation |
 | `.github/` | Publication validator, Pages workflow, and freshness monitor |

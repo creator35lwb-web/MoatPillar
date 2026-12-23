@@ -40,7 +40,7 @@ export function groundTruth(edition) {
 }
 export function validAnalysis(edition) {
   return {sentiment:'Bearish',confidence:'High',claims:[{claim:'Equities face pressure.',basedOn:[edition === 'CN' ? 'csi300Change' : 'sp500Change'],direction:'supports_bearish'}],
-    interpretation:'Conditions remain uncertain.',wisdom:'Keep a margin of safety.'};
+    interpretation:'Conditions remain uncertain.',wisdom:'Price is what you pay; value is what you get.'};
 }
 export function pipeline(edition, candidate, {data = groundTruth(edition),state = {},context = {}} = {}) {
   const suffix = suffixFor(edition);
@@ -88,6 +88,6 @@ export function publishedSourceFixture(edition) {
   const keys = [...Object.keys(facts),'headline_1'];
   const claims = [];
   for (let i = 0; i < keys.length; i += 12) claims.push({claim:'Available readings warrant a measured assessment.',basedOn:keys.slice(i,i+12),direction:'neutral'});
-  const analysis = {sentiment:'Neutral',confidence:'Medium',claims,interpretation:'The source readings provide context for a cautious assessment.',wisdom:'Keep a margin of safety.'};
+  const analysis = {sentiment:'Neutral',confidence:'Medium',claims,interpretation:'The source readings provide context for a cautious assessment.',wisdom:'Price is what you pay; value is what you get.'};
   return {facts,data,analysis};
 }

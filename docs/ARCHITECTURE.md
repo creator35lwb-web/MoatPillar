@@ -8,7 +8,7 @@ The generated export contains 46 nodes spanning US and China digests, fallback a
 
 The graph and node configuration live in [workflow-template.json](../scripts/workflow-template.json). [node-sources.json](../scripts/node-sources.json) maps Code nodes to editable files under [src/n8n](../src/n8n/) and declares ordered shared-source includes. [node-source.mjs](../scripts/node-source.mjs) resolves those bodies for both the builder and offline node tests. Shared runtimes hold combining, verification, and rendering behavior; shared fetching helpers handle common provider operations. Edition wrappers supply edition-specific configuration.
 
-The builder embeds the shared policy in each verifier and output producer, appends [analysis-contract.txt](../scripts/analysis-contract.txt) to the four analyst prompts, checks node syntax without execution, and writes the export and manifest. The manifest hashes every included source file.
+The builder embeds the shared policy in each verifier and output producer, appends [analysis-contract.txt](../scripts/analysis-contract.txt) to the four analyst prompts and [analysis-contract-backup.txt](../scripts/analysis-contract-backup.txt) to the two backup ones, checks node syntax without execution, and writes the export and manifest. The manifest hashes every included source file.
 
 Edit those sources and rebuild. Editing only the generated JSON creates drift that `--check` rejects. Public exports are inactive and contain credential/destination placeholders, without runtime ledger state.
 
@@ -52,6 +52,8 @@ The verifier constructs `approvedAnalysis` and versioned `_verification` metadat
 
 This is a **schema and attribution check**, not semantic fact checking. A claim can cite an available value while drawing an unsupported conclusion. Numerical wording outside the covered lexicon can escape its text filter, while benign text containing words such as “one” may be withheld. The product must disclose these limits.
 
+Approved commentary then passes two editorial rules. `analysis-policy.js` removes sentences that advise a named audience ("investors should"), and `reader-instructions.js` removes sentences that command the reader ("Buy…", "When markets are fearful, look for…"). Both leave the sentence out of the paragraph or the optional closing line; in a claim, either one withholds the commentary, because a claim cannot be edited away from its evidence. Text is never reworded. These are word rules: an instruction phrased in a way they don't list can still pass.
+
 Headline references retain their original `headline_N` identity when earlier items are missing. A reference must resolve to an actual bounded title. A source URL may be null; supplied links must use HTTP(S), and the dashboard labels unavailable links. Title existence does not validate the underlying story or the model's interpretation.
 
 ## Dashboard contract
@@ -71,7 +73,7 @@ Each new edition file uses `schemaVersion: 2` and is stored at `docs/data/latest
 
 For approved commentary, `checkedClaims` equals the complete published claim count and rejection reasons are empty. Withheld commentary uses sentiment `Unavailable`, empty confidence/interpretation/wisdom, no claims, and at least one reason code. Withheld output does not credit a model with published analysis.
 
-Prepare skips dashboard publication for an outage or when no usable price-and-change market row exists. A degraded run with usable market rows can publish available data, with commentary independently approved or withheld. Missing watchlist prior closes produce `N/A`, rather than a fabricated flat return; genuine unchanged prices retain a zero return.
+Prepare skips dashboard publication for an outage or when no usable price-and-change market row exists. An index whose daily change was withheld, because its two closes could not be dated as consecutive sessions, keeps its row: the confirmed level is shown and the change reads `N/A`. The validator accepts such a row only under a matching `session` flag in `health.suspect`. A degraded run with usable market rows can publish available data, with commentary independently approved or withheld. Missing watchlist prior closes produce `N/A`, rather than a fabricated flat return; genuine unchanged prices retain a zero return.
 
 ## Historical data and publication
 

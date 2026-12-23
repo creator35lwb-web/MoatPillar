@@ -95,9 +95,20 @@ function MP_PREPARE(EDITION, {$input, $getWorkflowStaticData, Date: RuntimeDate,
   }
   const fresh = MP_LTR.freshness(EDITION, isUS ? d.sp500MarketTime : d.csi300MarketTime, now);
   const asOf = {label:fresh.label,session:fresh.session || null,closed:!!fresh.closed,intraday:!!fresh.intraday};
-  const availableScreener = screener.filter(row => MP_POLICY.own(facts, row.factKey) && MP_POLICY.own(facts, row.factKey.replace(/Change$/, '')));
-  if (Object.keys(facts).length === 0 || availableScreener.length === 0 || !health || !['OK','DEGRADED'].includes(health.status)) {
-    console.error('[MarketPulse][PUBLISH-GUARD] dashboard publish SKIPPED (facts=' + Object.keys(facts).length + ', marketRows=' + availableScreener.length + ', health=' + (health ? health.status : 'none') + ') - retaining the last published payload without usable market quotes.');
+  // A row needs its level and its change. When the session rule withheld the change (W38), the level is still
+  // confirmed: the row stays and reads N/A, as the Telegram post does and as the page's notice says.
+  const suspect = Array.isArray(health?.suspect) ? health.suspect : [];
+  const withheld = new Set(suspect.filter(flag => flag?.check === 'session').map(flag => flag.field));
+  const changeShown = row => {
+    if (MP_POLICY.own(facts, row.factKey)) return row.change;
+    return withheld.has(row.factKey) ? 'N/A' : null;
+  };
+  const availableScreener = screener.filter(row => MP_POLICY.own(facts, row.factKey.replace(/Change$/, '')))
+    .map(row => ({...row,change:changeShown(row)})).filter(row => row.change !== null);
+  // A row that reads N/A is no proof that prices loaded: publishing still needs one row with its change.
+  const pricedRows = availableScreener.filter(row => MP_POLICY.own(facts, row.factKey));
+  if (Object.keys(facts).length === 0 || pricedRows.length === 0 || !health || !['OK','DEGRADED'].includes(health.status)) {
+    console.error('[MarketPulse][PUBLISH-GUARD] dashboard publish SKIPPED (facts=' + Object.keys(facts).length + ', marketRows=' + pricedRows.length + ', health=' + (health ? health.status : 'none') + ') - retaining the last published payload without usable market quotes.');
     return [];
   }
   // China publishes the reading once its sources are live: a reading, or a flagged input; the US always did.

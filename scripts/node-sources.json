@@ -54,12 +54,12 @@
   },
   "Verify AI Analysis": {
     "file": "verify-ai-analysis.js",
-    "includes": ["record-phase.js", "verify-analysis-runtime.js"],
+    "includes": ["record-phase.js", "reader-instructions.js", "verify-analysis-runtime.js"],
     "policy": true
   },
   "Verify AI Analysis1": {
     "file": "verify-ai-analysis1.js",
-    "includes": ["record-phase.js", "verify-analysis-runtime.js"],
+    "includes": ["record-phase.js", "reader-instructions.js", "verify-analysis-runtime.js"],
     "policy": true
   },
   "Prepare Dashboard Data": {
