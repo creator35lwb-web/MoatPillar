@@ -27,16 +27,30 @@ const DESCRIPTIONS = [
   'Price is what you pay; value is what you get, so requiring a clear margin of safety protects capital when markets are expensive.',
   'When the market is fearful, disciplined investors look for quality businesses that can be bought at a discount.',
   'When investors are fearful, quality businesses at reasonable prices become more appealing.',
-  'Warren Buffett reminds us to buy wonderful businesses only when their price offers a margin of safety, regardless of short‑term market optimism.',
-  'Benjamin Graham observed that the intelligent investor seeks satisfaction in the business results of an enterprise rather than in the shifting moods of Mr Market.',
   'Focusing on durable business franchises with stable cash flows helps preserve capital during sharp thematic downturns.',
   'Patience and focus on underlying earnings power serve disciplined allocators well when prices trade below historical moving averages.',
   'Value investors focus on intrinsic business durability and cash generation rather than reacting to short term market momentum or macroeconomic headlines.',
+];
+// Sayings put in an investor's mouth. All of them were published; no source was held for any.
+const ATTRIBUTED = [
+  'Buffett advises to purchase businesses with durable advantages at prices that do not require excessive leverage.',
+  'Warren Buffett reminds us to buy wonderful businesses only when their price offers a margin of safety, regardless of short‑term market optimism.',
+  'Benjamin Graham observed that the intelligent investor seeks satisfaction in the business results of an enterprise rather than in the shifting moods of Mr Market.',
+  'Graham taught that a wide earnings yield relative to bonds provides a margin of safety against valuation risk.',
+  'Buffett’s rule to be greedy only when others are fearful applies when the market shows extreme fear.',
 ];
 
 test('a closing line that commands the reader is recognized, and one that describes is not', () => {
   for (const sentence of COMMANDS) assert.equal(reader.instructs(sentence, true), true, sentence);
   for (const sentence of DESCRIPTIONS) assert.equal(reader.instructs(sentence, true), false, sentence);
+});
+
+test('a saying attributed to an investor is recognized; the Buffett Indicator and look-alike names are not', () => {
+  for (const sentence of ATTRIBUTED) assert.equal(reader.namesInvestor(sentence), true, sentence);
+  for (const sentence of [...DESCRIPTIONS, 'The Buffett Indicator sits in its top band.', 'The Buffett‑Indicator stayed high.', 'The Buffett gauge stayed high.',
+    'Merrill Lynch cut its view.', 'The index marks a new high.', '', undefined]) assert.equal(reader.namesInvestor(sentence), false, String(sentence));
+  assert.equal(reader.instructs('Purchase businesses with durable advantages.', true), true);
+  assert.equal(reader.instructs('Purchase orders rose.'), false, 'a description in a claim or a paragraph');
 });
 
 test('words that only look like commands are left alone', () => {
@@ -69,10 +83,23 @@ for (const edition of ['US', 'CN']) {
   });
 
   test(`${edition}: a describing closing line is still published`, () => {
-    const run = pipeline(edition, {...validAnalysis(edition), wisdom: DESCRIPTIONS[5]});
-    assert.equal(run.payload.analysis.wisdom, DESCRIPTIONS[5]);
-    assert.ok(run.message.includes('💬 <i>' + DESCRIPTIONS[5] + '</i>'));
+    const run = pipeline(edition, {...validAnalysis(edition), wisdom: DESCRIPTIONS[4]});
+    assert.equal(run.payload.analysis.wisdom, DESCRIPTIONS[4]);
+    assert.ok(run.message.includes('💬 <i>' + DESCRIPTIONS[4] + '</i>'));
     assert.equal(run.state.mpLedger[edition].at(-1).adviceTrimmed, undefined);
+  });
+
+  test(`${edition}: a closing line that names an investor is left out, and the receipt says why`, () => {
+    for (const wisdom of [...ATTRIBUTED, 'Price is what you pay. Buffett said so. It still holds.']) {
+      const analysis = {...validAnalysis(edition), wisdom};
+      const run = pipeline(edition, analysis);
+      assert.equal(run.data._verification.status, 'PASS', wisdom);
+      assert.deepEqual([...run.data._verification.notes], ['ATTRIBUTION_TRIMMED']);
+      assert.equal(run.payload.analysis.wisdom, '');
+      assert.doesNotMatch(run.message, /💬/);
+      assert.equal(run.payload.analysis.interpretation, analysis.interpretation);
+      assert.equal(run.state.mpLedger[edition].at(-1).adviceTrimmed, undefined, 'no advice was found, so none is recorded');
+    }
   });
 
   test(`${edition}: a command in the paragraph is left out; one in a claim withholds the commentary`, () => {
@@ -99,4 +126,17 @@ test('only the backup analyst gets the extra style points, after the shared cont
   }
   for (const name of ['Basic LLM Chain', 'China Market LLM Chain']) assert.ok(!prompt(name).includes('STYLE FOR THE BACKUP ANALYST'), name);
   assert.match(style, /Never write today, tonight, yesterday or tomorrow/);
+  // An example is an instruction: the first one named Graham, and the next China brief did too.
+  assert.equal(reader.namesInvestor(style), false);
+});
+
+test('every prompt asks for a closing line that names no person, and the page does not quote the AI', () => {
+  const workflow = JSON.parse(readFileSync(new URL('../MarketPulse-Secure/workflows/marketpulse-workflow-CURRENT.json', import.meta.url), 'utf8'));
+  for (const name of ['Basic LLM Chain', 'China Market LLM Chain', 'Groq Analyst', 'Groq Analyst1']) {
+    const prompt = workflow.nodes.find(node => node.name === name).parameters.text;
+    assert.match(prompt, /"wisdom": "one value-investing principle [^"]*Name no person\./, name);
+  }
+  const app = readFileSync(new URL('../docs/app.js', import.meta.url), 'utf8');
+  assert.match(app, /wisdom\.textContent = analysis\.wisdom;/);
+  assert.doesNotMatch(readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8'), /<blockquote/);
 });
