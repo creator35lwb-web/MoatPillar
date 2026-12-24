@@ -7,11 +7,11 @@
     "reasonCodes": []
   },
   "edition": "US",
-  "generatedAt": "2026-12-23T13:01:30.220Z",
-  "dateLabel": "Wednesday, December 23, 2026",
+  "generatedAt": "2026-12-24T13:01:53.964Z",
+  "dateLabel": "Thursday, December 24, 2026",
   "asOf": {
-    "label": "Prices as of the Tue, Dec 22 close",
-    "session": "2026-12-22",
+    "label": "Prices as of the Wed, Dec 23 close",
+    "session": "2026-12-23",
     "closed": false,
     "intraday": false
   },
@@ -31,13 +31,13 @@
     "measures": {
       "shillerPE": {
         "label": "Shiller CAPE",
-        "value": "37.9",
+        "value": "38.2",
         "level": 5,
         "levelLabel": "Very expensive"
       },
       "buffettIndicator": {
         "label": "Buffett Indicator",
-        "value": "233%",
+        "value": "234%",
         "level": 5,
         "levelLabel": "Very expensive"
       }
@@ -49,17 +49,17 @@
       "label": "Thin"
     },
     "mood": {
-      "score": 50,
+      "score": 53,
       "label": "Neutral",
-      "change1d": "+5",
-      "change1w": "+21"
+      "change1d": "+4",
+      "change1w": "+15"
     },
     "trend": {
-      "value": "-0.9%",
+      "value": "-0.1%",
       "above": false
     },
     "rates": {
-      "curve": "+0.16%",
+      "curve": "+0.17%",
       "label": "Flat"
     },
     "changes": [
@@ -73,7 +73,7 @@
             "label": "Shiller CAPE",
             "threshold": 35,
             "unit": "",
-            "value": 37.9,
+            "value": 38.2,
             "direction": "down",
             "movePct": 8,
             "met": false
@@ -83,9 +83,9 @@
             "label": "Buffett Indicator",
             "threshold": 200,
             "unit": "%",
-            "value": 233,
+            "value": 234,
             "direction": "down",
-            "movePct": 14,
+            "movePct": 15,
             "met": false
           }
         ]
@@ -119,110 +119,110 @@
   "dashboard": {
     "buffettIndicator": {
       "title": "Buffett Indicator",
-      "value": "233%",
+      "value": "234%",
       "status": "Strongly Overvalued",
       "emoji": "🔴"
     },
     "shillerPE": {
       "title": "Shiller P/E (CAPE)",
-      "value": "37.9",
+      "value": "38.2",
       "status": "Strongly Overvalued",
       "emoji": "🔴"
     },
     "yieldCurve": {
       "title": "Yield Curve (10Y-2Y)",
-      "value": "+0.16%",
+      "value": "+0.17%",
       "status": "Flat (Caution)",
       "emoji": "🟡"
     },
     "sp500VsMa200": {
       "title": "S&P 500 vs 200D-MA",
-      "value": "-0.9%",
+      "value": "-0.1%",
       "status": "Caution (Golden Cross)",
       "emoji": "🟡"
     }
   },
   "facts": {
-    "buffettIndicator": "233%",
-    "shillerPE": "37.9",
-    "yieldCurve": "+0.16%",
-    "sp500VsMa200": "-0.9%",
+    "buffettIndicator": "234%",
+    "shillerPE": "38.2",
+    "yieldCurve": "+0.17%",
+    "sp500VsMa200": "-0.1%",
     "maSignal": "Golden Cross",
-    "fearGreedValue": 50,
-    "sp500": "7318.07",
-    "sp500Change": "-0.42%",
-    "dowJones": "49781.23",
-    "dowJonesChange": "-0.04%",
-    "vix": "17.17",
-    "vixChange": "-1.04%",
-    "gold": "$3615.90",
-    "goldChange": "+0.24%",
-    "oil": "$82.03",
-    "oilChange": "-2.74%",
-    "dxy": "106.31",
-    "dxyChange": "+0.19%",
-    "btc": "$47,191",
-    "btcChange": "-1.63%",
+    "fearGreedValue": 53,
+    "sp500": "7378.44",
+    "sp500Change": "+0.82%",
+    "dowJones": "50106.46",
+    "dowJonesChange": "+0.65%",
+    "vix": "15.58",
+    "vixChange": "-0.64%",
+    "gold": "$3652.10",
+    "goldChange": "+0.93%",
+    "oil": "$80.69",
+    "oilChange": "-0.74%",
+    "dxy": "106.22",
+    "dxyChange": "-0.14%",
+    "btc": "$48,450",
+    "btcChange": "+3.08%",
     "gdpValue": "+4.3% (QoQ annualized)",
     "cpiValue": "3.73%",
     "unemploymentValue": "4%",
     "fedRateValue": "4.25%",
     "treasury10Y": "5.02%",
-    "treasury2Y": "4.86%",
-    "googlChange": "-0.08%",
-    "babaChange": "-0.08%",
-    "adbeChange": "+1.62%",
-    "sofiChange": "-0.61%",
-    "asmlChange": "-4.16%"
+    "treasury2Y": "4.85%",
+    "googlChange": "-0.17%",
+    "babaChange": "+0.56%",
+    "adbeChange": "-0.40%",
+    "sofiChange": "+2.50%",
+    "asmlChange": "+1.11%"
   },
   "fearGreed": {
-    "score": 50,
+    "score": 53,
     "classification": "Neutral",
-    "change1d": "+5",
-    "change1w": "+21"
+    "change1d": "+4",
+    "change1w": "+15"
   },
   "screener": [
     {
       "label": "S&P 500",
       "factKey": "sp500Change",
-      "value": "7318.07",
-      "change": "-0.42%"
+      "value": "7378.44",
+      "change": "+0.82%"
     },
     {
       "label": "Dow Jones",
       "factKey": "dowJonesChange",
-      "value": "49781.23",
-      "change": "-0.04%"
+      "value": "50106.46",
+      "change": "+0.65%"
     },
     {
       "label": "VIX",
       "factKey": "vixChange",
-      "value": "17.17",
-      "change": "-1.04%"
+      "value": "15.58",
+      "change": "-0.64%"
     },
     {
       "label": "Gold",
       "factKey": "goldChange",
-      "value": "$3615.90",
-      "change": "+0.24%"
+      "value": "$3652.10",
+      "change": "+0.93%"
     },
     {
       "label": "Oil (WTI)",
       "factKey": "oilChange",
-      "value": "$82.03",
-      "change": "-2.74%"
+      "value": "$80.69",
+      "change": "-0.74%"
     },
     {
       "label": "US Dollar",
       "factKey": "dxyChange",
-      "value": "106.31",
-      "change": "+0.19%"
+      "value": "106.22",
+      "change": "-0.14%"
     },
     {
       "label": "Bitcoin",
       "factKey": "btcChange",
-      "value": "$47,191",
-      "change": "-1.63%"
+      "value": "$48,450",
+      "change": "+3.08%"
     }
   ],
   "economic": [
@@ -257,14 +257,14 @@
     {
       "label": "2Y Treasury",
       "factKey": "treasury2Y",
-      "value": "4.86%"
+      "value": "4.85%"
     }
   ],
-  "watchlist": "  GOOGL: $289.92 (-0.08%)\n  BABA: $84.65 (-0.08%)\n  ADBE: $205.89 (+1.62%)\n  SOFI: $12.98 (-0.61%)\n  ASML: $1350.00 (-4.16%)",
+  "watchlist": "  GOOGL: $289.42 (-0.17%)\n  BABA: $85.12 (+0.56%)\n  ADBE: $205.06 (-0.40%)\n  SOFI: $13.30 (+2.50%)\n  ASML: $1365.01 (+1.11%)",
   "trackRecord": {
-    "accuracy": "6/17 (35%) · 3 too flat to judge",
-    "last": "Cautiously Bullish (2026-12-22) → market moved -0.42% → Miss",
-    "baseline": "the market fell on 7 of those 17 days",
+    "accuracy": "6/18 (33%) · 3 too flat to judge",
+    "last": "Neutral (2026-12-23) → market moved +0.82% → Miss",
+    "baseline": "the market fell on 7 of those 18 days",
     "phase": "beta",
     "since": "2026-11-21"
   },
@@ -420,6 +420,13 @@
       "date": "2026-12-23",
       "sentiment": "Neutral",
       "verdict": "PASS",
+      "result": "miss",
+      "actualChange": "+0.82%"
+    },
+    {
+      "date": "2026-12-24",
+      "sentiment": "Cautiously Bullish",
+      "verdict": "PASS",
       "result": null,
       "actualChange": null
     }
@@ -427,81 +434,82 @@
   "analysisModel": "openai/gpt-oss-120b",
   "analysisProvider": "Groq",
   "analysis": {
-    "sentiment": "Neutral",
+    "sentiment": "Cautiously Bullish",
     "confidence": "Medium",
     "claims": [
       {
-        "text": "Broad equities slipped modestly today.",
+        "text": "Broad equities posted modest gains.",
         "basedOn": [
-          "sp500Change"
+          "sp500Change",
+          "dowJonesChange"
         ],
-        "direction": "supports_bearish"
+        "direction": "supports_bullish"
       },
       {
-        "text": "Market volatility eased, indicating reduced short‑term uncertainty.",
+        "text": "Market volatility eased as VIX fell.",
         "basedOn": [
           "vixChange"
         ],
         "direction": "supports_bullish"
       },
       {
-        "text": "The main index stays just under its long‑term moving average, suggesting lingering weakness.",
+        "text": "Yield curve remains flat, indicating limited directional bias.",
+        "basedOn": [
+          "yieldCurve"
+        ],
+        "direction": "neutral"
+      },
+      {
+        "text": "S&P stays just below its long‑term moving average, hinting at lingering weakness.",
         "basedOn": [
           "sp500VsMa200"
         ],
         "direction": "supports_bearish"
-      },
-      {
-        "text": "Grid operator missed its power target again as AI demand outpaces new supply.",
-        "basedOn": [
-          "headline_6"
-        ],
-        "direction": "supports_bearish"
       }
     ],
-    "interpretation": "Today's session showed a slight pullback in equities while volatility moved lower, leaving the market tone balanced. The index remains below its longer‑term trend and supply‑side concerns in the power sector add a note of caution. Overall the picture is mixed, keeping a value‑focused investor on the sidelines.",
-    "wisdom": "When markets are neutral or fearful, look for quality businesses at prices below their long‑term worth."
+    "interpretation": "Equities are advancing while volatility retreats, creating a mildly positive backdrop. Yet the main index hovers just under its long‑term trend line and the yield curve offers little guidance, tempering enthusiasm. Overall the market shows cautious optimism for a value‑focused observer.",
+    "wisdom": "Buffett advises to purchase businesses with durable advantages at prices that do not require excessive leverage."
   },
   "news": [
     {
       "factKey": "headline_1",
-      "title": "Humana's stock is surging thanks to Medicare Advantage. Here's what could test it next year.",
-      "url": "https://www.marketwatch.com/story/medicare-advantages-biggest-winner-in-2026-humanas-stock-930c862f?mod=mw_rss_topstories"
+      "title": "How Nvidia tumbled from its perch as America's most valuable company  -  in one chart",
+      "url": "https://www.marketwatch.com/story/how-nvidia-tumbled-from-its-perch-as-americas-most-valuable-company-in-one-chart-b2a3c8ad?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_2",
-      "title": "Moderna is leading the S&P 500 this year. Here's what next for its personalized cancer vaccine.",
-      "url": "https://www.marketwatch.com/story/moderna-is-this-years-top-stock-heres-what-next-for-its-personalized-cancer-vaccine-08fabd3c?mod=mw_rss_topstories"
+      "title": "You could have over $400 in unused perks hiding in your subscriptions",
+      "url": "https://www.marketwatch.com/story/you-could-have-over-400-in-unused-perks-hiding-in-your-subscriptions-0ad86fa0?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_3",
-      "title": "Elon Musk's SpaceX is reportedly buying $250 billion of Nvidia chips. Wall Street isn't celebrating yet.",
-      "url": "https://www.marketwatch.com/story/elon-musks-spacex-is-reportedly-buying-250-billion-of-nvidia-chips-wall-street-isnt-celebrating-yet-72a75639?mod=mw_rss_topstories"
+      "title": "I don't want to exchange holiday gifts with my friends anymore. How can I get out of it?",
+      "url": "https://www.marketwatch.com/story/i-dont-want-to-exchange-holiday-gifts-with-my-friends-anymore-how-can-i-get-out-of-it-cf36030a?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_4",
-      "title": "My friend of 35 years is obsessed with other people's mortgages and homes. Should I end the friendship?",
-      "url": "https://www.marketwatch.com/story/my-friend-of-35-years-is-obsessed-with-other-peoples-mortgages-and-house-values-is-it-time-to-end-the-friendship-403157cf?mod=mw_rss_topstories"
+      "title": "My daughter, 39, earns $115,000, lives rent-free  -  and has $30,000 for retirement. Is it too late to catch up?",
+      "url": "https://www.marketwatch.com/story/she-has-no-plans-for-marriage-my-daughter-39-earns-115-000-lives-rent-free-but-only-has-30-000-for-retirement-what-should-she-do-923c358a?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_5",
-      "title": "The S&P 500 winning streak was snapped. Here's why 309 stocks tell a different story.",
-      "url": "https://www.marketwatch.com/story/the-s-p-500-winning-streak-was-snapped-heres-why-309-stocks-tell-a-different-story-152b2b96?mod=mw_rss_topstories"
+      "title": "The Santa Claus rally starts today. Can it snap a historic S&P 500 holiday losing streak?",
+      "url": "https://www.marketwatch.com/story/the-santa-claus-rally-starts-today-can-it-snap-a-historic-s-p-500-holiday-losing-streak-38235367?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_6",
-      "title": "Largest U.S. grid operator misses power target again as AI demand outpaces new supply 2-to-1",
-      "url": "https://www.marketwatch.com/story/largest-u-s-grid-operator-misses-power-target-again-as-ai-demand-outpaces-new-supply-2-to-1-e491d5d5?mod=mw_rss_topstories"
+      "title": "Does the stock market close early today for Christmas Eve? What's open on Christmas Day?",
+      "url": "https://www.marketwatch.com/story/does-the-stock-market-close-early-tomorrow-for-christmas-eve-whats-open-on-christmas-day-cb31faa4?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_7",
-      "title": "Trump warns a unanimous chip-export bill could spark a 'large-scale trade war.' Here's how he could still derail it.",
-      "url": "https://www.marketwatch.com/story/trump-warns-a-unanimous-chip-export-bill-could-spark-a-large-scale-trade-war-heres-how-he-could-still-derail-it-a6cd43d8?mod=mw_rss_topstories"
+      "title": "A record $64 billion flowed into derivative-income ETFs this year. Now investors are getting a reality check.",
+      "url": "https://www.marketwatch.com/story/a-record-64-billion-flowed-into-derivative-income-etfs-this-year-now-investors-are-getting-a-reality-check-8923e604?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_8",
-      "title": "Excluding Fed decision days, the S&P 500 would be 55% lower  -  and that's just one of Goldman Sachs's wildest market stats",
-      "url": "https://www.marketwatch.com/story/the-s-p-500-would-be-trading-at-3-290-if-you-take-out-all-fed-decision-days-e3fc11cc?mod=mw_rss_topstories"
+      "title": "Davidoff maker warms to fifth offer from Marlboro owner and partner. Here's what changed their minds.",
+      "url": "https://www.marketwatch.com/story/davidoff-maker-warms-to-fifth-offer-from-marlboro-owner-and-partner-heres-what-changed-their-minds-4d42a5ed?mod=mw_rss_topstories"
     }
   ],
   "sources": [
