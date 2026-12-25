@@ -31,8 +31,9 @@ const MP_READER = (() => {
   const SCENE = new Set(['after', 'amid', 'as', 'at', 'before', 'despite', 'during', 'even', 'for', 'given', 'if', 'in', 'since',
     'through', 'when', 'whenever', 'where', 'while', 'with']);
 
-  const INVESTOR = /\b(?:buffett(?![\s\u2010-\u2015-]+indicator\b)|graham|munger|bogle|templeton|klarman|dalio|soros|peter\s+lynch|philip\s+fisher|howard\s+marks)\b/i;
-  const namesInvestor = text => typeof text === 'string' && INVESTOR.test(text);
+  const METRIC = /\bbuffett[\s\u2010-\u2015-]+indicator\b/gi;
+  const INVESTOR = /\b(?:buffett|graham|munger|bogle|templeton|klarman|dalio|soros|peter lynch|philip fisher|howard marks)\b/i;
+  const namesInvestor = text => typeof text === 'string' && INVESTOR.test(text.replaceAll(METRIC, ' ').replaceAll(/\s+/g, ' '));
 
   const wordsOf = text => text.toLowerCase().replaceAll('’', "'").replaceAll('‑', '-').split(/[^a-z'-]+/).filter(Boolean);
   const opensWithCommand = (clause, closing) => {
