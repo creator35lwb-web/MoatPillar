@@ -11,7 +11,9 @@
 //     the closing line, which is optional: leaving one out costs the reader nothing.
 // A closing line that names an investor is left out as well (2026-12-24). We hold no source for such sayings, and
 // advice passes inside them: "Buffett advises to purchase businesses with durable advantages…" closed the US
-// brief of 2026-12-24. The Buffett Indicator is a measure we publish, not a saying.
+// brief of 2026-12-24. The list of names is short, so an investor who is not on it still passes; the prompts ask for no
+// names at all. The Buffett Indicator is a measure we publish, not a saying, and only that full name is exempt:
+// "Buffett measures risk by…" is a saying.
 // Published text is never reworded. A sentence is kept as written or left out, and a claim that gives an
 // instruction withholds the analysis, as advice in a claim already does.
 const MP_READER = (() => {
@@ -29,7 +31,7 @@ const MP_READER = (() => {
   const SCENE = new Set(['after', 'amid', 'as', 'at', 'before', 'despite', 'during', 'even', 'for', 'given', 'if', 'in', 'since',
     'through', 'when', 'whenever', 'where', 'while', 'with']);
 
-  const INVESTOR = /\b(?:buffett|graham|munger|bogle|templeton|klarman|dalio|soros|peter lynch|philip fisher|howard marks)\b(?![\s\u2010-\u2015-]+(?:indicator|gauge|measure|ratio))/i;
+  const INVESTOR = /\b(?:buffett(?![\s\u2010-\u2015-]+indicator\b)|graham|munger|bogle|templeton|klarman|dalio|soros|peter\s+lynch|philip\s+fisher|howard\s+marks)\b/i;
   const namesInvestor = text => typeof text === 'string' && INVESTOR.test(text);
 
   const wordsOf = text => text.toLowerCase().replaceAll('’', "'").replaceAll('‑', '-').split(/[^a-z'-]+/).filter(Boolean);

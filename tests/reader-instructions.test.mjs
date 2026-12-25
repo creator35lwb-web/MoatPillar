@@ -39,6 +39,17 @@ const ATTRIBUTED = [
   'Graham taught that a wide earnings yield relative to bonds provides a margin of safety against valuation risk.',
   'Buffett’s rule to be greedy only when others are fearful applies when the market shows extreme fear.',
 ];
+// Written for the test, not published: a verb that begins like a metric, spacing inside a name, and a saying beside the metric.
+const ATTRIBUTED_PROBES = [
+  'Buffett measures risk by permanent loss.',
+  'Buffett gauges a business by its owner earnings.',
+  'Buffett indicators of quality include steady returns.',
+  'The Graham ratio of price to value was a guide for patient investors.',
+  'Peter  Lynch preferred businesses that are easy to understand.',
+  'Howard\nMarks wrote about cycles.',
+  'Philip\u00a0Fisher valued patience.',
+  'The Buffett Indicator is high, and Buffett waits for better prices.',
+];
 
 test('a closing line that commands the reader is recognized, and one that describes is not', () => {
   for (const sentence of COMMANDS) assert.equal(reader.instructs(sentence, true), true, sentence);
@@ -46,8 +57,8 @@ test('a closing line that commands the reader is recognized, and one that descri
 });
 
 test('a saying attributed to an investor is recognized; the Buffett Indicator and look-alike names are not', () => {
-  for (const sentence of ATTRIBUTED) assert.equal(reader.namesInvestor(sentence), true, sentence);
-  for (const sentence of [...DESCRIPTIONS, 'The Buffett Indicator sits in its top band.', 'The Buffett‑Indicator stayed high.', 'The Buffett gauge stayed high.',
+  for (const sentence of [...ATTRIBUTED, ...ATTRIBUTED_PROBES]) assert.equal(reader.namesInvestor(sentence), true, sentence);
+  for (const sentence of [...DESCRIPTIONS, 'The Buffett Indicator sits in its top band.', 'The Buffett‑Indicator stayed high.', 'The Buffett  indicator, near its high, stayed there.',
     'Merrill Lynch cut its view.', 'The index marks a new high.', '', undefined]) assert.equal(reader.namesInvestor(sentence), false, String(sentence));
   assert.equal(reader.instructs('Purchase businesses with durable advantages.', true), true);
   assert.equal(reader.instructs('Purchase orders rose.'), false, 'a description in a claim or a paragraph');
@@ -90,7 +101,7 @@ for (const edition of ['US', 'CN']) {
   });
 
   test(`${edition}: a closing line that names an investor is left out, and the receipt says why`, () => {
-    for (const wisdom of [...ATTRIBUTED, 'Price is what you pay. Buffett said so. It still holds.']) {
+    for (const wisdom of [...ATTRIBUTED, ATTRIBUTED_PROBES[0], ATTRIBUTED_PROBES[4], 'Price is what you pay. Buffett said so. It still holds.']) {
       const analysis = {...validAnalysis(edition), wisdom};
       const run = pipeline(edition, analysis);
       assert.equal(run.data._verification.status, 'PASS', wisdom);
@@ -130,11 +141,13 @@ test('only the backup analyst gets the extra style points, after the shared cont
   assert.equal(reader.namesInvestor(style), false);
 });
 
-test('every prompt asks for a closing line that names no person, and the page does not quote the AI', () => {
+test('every prompt asks for a closing line that names no person, no prompt names an investor, and the page does not quote the AI', () => {
   const workflow = JSON.parse(readFileSync(new URL('../MarketPulse-Secure/workflows/marketpulse-workflow-CURRENT.json', import.meta.url), 'utf8'));
   for (const name of ['Basic LLM Chain', 'China Market LLM Chain', 'Groq Analyst', 'Groq Analyst1']) {
     const prompt = workflow.nodes.find(node => node.name === name).parameters.text;
-    assert.match(prompt, /"wisdom": "one value-investing principle [^"]*Name no person\./, name);
+    assert.match(prompt, /"wisdom": "Describe one value-investing principle relevant to the reported market session in your own words\. Do not name or quote a person, recommend an action, use numbers or imply a forecast\."/, name);
+    // A persona is an instruction too. Only the metric's name may stay.
+    assert.equal(reader.namesInvestor(prompt), false, name);
   }
   const app = readFileSync(new URL('../docs/app.js', import.meta.url), 'utf8');
   assert.match(app, /wisdom\.textContent = analysis\.wisdom;/);
