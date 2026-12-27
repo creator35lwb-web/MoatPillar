@@ -97,6 +97,7 @@ function withheldNotice(verification) {
   }
   if (has(['NUMERIC_MODEL_TEXT'])) return '🚫 AI commentary withheld: its text triggered the numerical-language filter.' + shown;
   if (has(['ADVICE_IN_CLAIM', 'ADVICE_ONLY_TEXT'])) return '🚫 AI commentary withheld: it told readers what to do with their money, which this brief never publishes.' + shown;
+  if (has(['FORECAST_IN_CLAIM', 'FORECAST_ONLY_TEXT'])) return '🚫 AI commentary withheld: it said where prices may go next, which this brief never publishes.' + shown;
   if (has(['LONG_TERM_DIRECTION'])) return '🚫 AI commentary withheld: it used long-term valuation as short-term evidence.' + shown;
   return '🚫 AI commentary withheld: the response failed the required format or consistency checks.' + shown;
 }
@@ -328,7 +329,7 @@ const trackRecord = '🎯 <b>TRACK RECORD</b> <code>' + d.trackRecordAccuracy + 
   (d.trackRecordBaseline ? '\n<i>For comparison, ' + d.trackRecordBaseline + '.</i>' : '') +
   (d.trackRecordLast ? '\n<i>Last: ' + d.trackRecordLast + '</i>' : '') +
   '\n<i>' + (recordSince ? MP_PHASE.LABEL + ' record since ' + recordSince + '.' : 'The ' + MP_PHASE.LABEL.toLowerCase() + ' record starts once its first call is graded.') +
-  ' Short-term reads are graded automatically against what the market did next, never predicted.</i>';
+  ' AI writes the short-term view. We compare eligible calls with the next benchmark move.</i>';
 
 // The closing section opens with a header like every other section, not a drawn rule: a line of
 // box-drawing characters wraps or stops short on narrow screens and reads as decoration.
@@ -346,7 +347,7 @@ const body = (carriesReading ? longTermSection(ltr) + '\n\n' : '') + (context ? 
   '💹 <b>MARKETS</b>\n' + table(marketRows) + cnyNote +
   '\n\n🏛️ <b>ECONOMY</b>\n' + economy +
   '\n\n👁️ <b>WATCHLIST</b>\n' + watchlist + '\n\n';
-const ANALYSIS = '📍 <b>SHORT-TERM READ</b> · <i>AI, graded daily</i>\n';
+const ANALYSIS = '📍 <b>AI SHORT-TERM VIEW</b> · <i>checked against the next session</i>\n';
 let message = header + healthBanner + body + ANALYSIS + analysisBlock + '\n\n' + trackRecord + '\n\n' + footer;
 // Keep commentary and its evidence together. Removing individual trailing lines
 // could leave a claim on Telegram after removing the evidence immediately below it.

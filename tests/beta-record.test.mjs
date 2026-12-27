@@ -44,7 +44,7 @@ test('deploy replay: the beta ignores the calls before it, then grades its own f
   const first = pipeline('US', validAnalysis('US'), {data: combined, state, context: {Date: clockAt('2026-10-12T13:00:10Z')}});
   assert.equal(state.mpLedger.US.at(-1).date, '2026-10-12');
   assert.equal(state.mpLedger.US.at(-1).phase, 'beta', 'the first beta call carries the phase');
-  assert.match(first.message, /<i>The beta record starts once its first call is graded\. Short-term reads/);
+  assert.match(first.message, /<i>The beta record starts once its first call is graded\. AI writes the short-term view\. We compare eligible calls with the next benchmark move/);
   assert.deepEqual(first.payload.history, [{date: '2026-10-12', sentiment: 'Bearish', verdict: 'PASS', result: null, actualChange: null}]);
   assert.equal(first.payload.trackRecord.phase, 'beta');
   assert.equal(first.payload.trackRecord.since, '');
@@ -61,7 +61,7 @@ test('deploy replay: the beta ignores the calls before it, then grades its own f
   assert.match(next.previousAnalysis, /^On 2026-10-12 your sentiment was Bearish/);
   const second = pipeline('US', validAnalysis('US'), {data: next, state, context: {Date: clockAt('2026-10-13T13:00:10Z')}});
   assert.match(second.message, /🎯 <b>TRACK RECORD<\/b> <code>1\/1 \(100%\)<\/code>/);
-  assert.match(second.message, /<i>Beta record since Oct 12, 2026\. Short-term reads are graded automatically/);
+  assert.match(second.message, /<i>Beta record since Oct 12, 2026\. AI writes the short-term view\./);
   assert.equal(second.payload.trackRecord.since, '2026-10-12');
   assert.deepEqual(second.payload.history.map(h => [h.date, h.result]), [['2026-10-12', 'hit'], ['2026-10-13', null]]);
   assert.equal(validateDashboardData(second.payload, {edition: 'US', now: Date.parse('2026-10-13T13:05:00Z')}).ok, true);

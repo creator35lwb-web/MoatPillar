@@ -98,6 +98,9 @@ export function verificationPresentation(data, state = presentationState(data)) 
   if (reasons.some(code => ['ADVICE_IN_CLAIM', 'ADVICE_ONLY_TEXT'].includes(code))) {
     return {tone: 'withheld', message: 'AI commentary withheld: it told readers what to do with their money, which this brief never publishes. The available source data is shown separately.'};
   }
+  if (reasons.some(code => ['FORECAST_IN_CLAIM', 'FORECAST_ONLY_TEXT'].includes(code))) {
+    return {tone: 'withheld', message: 'AI commentary withheld: it said where prices may go next, which this brief never publishes. The available source data is shown separately.'};
+  }
   if (reasons.includes('LONG_TERM_DIRECTION')) {
     return {tone: 'withheld', message: 'AI commentary withheld: it used long-term valuation as short-term evidence. The available source data is shown separately.'};
   }
