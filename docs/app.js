@@ -435,7 +435,8 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
     });
     node.querySelector('.interpretation').textContent = analysis.interpretation || '';
     var wisdom = node.querySelector('.wisdom');
-    if (analysis.wisdom) wisdom.textContent = '“' + analysis.wisdom + '”'; else wisdom.hidden = true;
+    // The AI's own words, so no quotation marks: they would read as somebody's saying.
+    if (analysis.wisdom) wisdom.textContent = analysis.wisdom; else wisdom.hidden = true;
     var verifiedStrip = node.querySelector('.verified-strip');
     verifiedStrip.textContent = verification.message + (data.analysisModel ? ' Written by ' + data.analysisModel + (data.analysisProvider ? ' (' + data.analysisProvider + ')' : '') + '.' : '');
     verifiedStrip.dataset.status = verification.tone;

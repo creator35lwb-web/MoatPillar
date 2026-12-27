@@ -9,13 +9,18 @@
 //   - CLEAR verbs open a command and hardly ever a description. They count in every field.
 //   - CLOSING verbs can also open a description ("Focus on policy lifted sentiment"). They count only in
 //     the closing line, which is optional: leaving one out costs the reader nothing.
+// A closing line that names an investor is left out as well (2026-12-24). We hold no source for such sayings, and
+// advice passes inside them: "Buffett advises to purchase businesses with durable advantages…" closed the US
+// brief of 2026-12-24. The list of names is short, so an investor who is not on it still passes; the prompts ask for no
+// names at all. The Buffett Indicator is a measure we publish, not a saying, and only that full name is exempt:
+// "Buffett measures risk by…" is a saying.
 // Published text is never reworded. A sentence is kept as written or left out, and a claim that gives an
 // instruction withholds the analysis, as advice in a claim already does.
 const MP_READER = (() => {
   const CLEAR = new Set(['accumulate', 'avoid', 'be', 'buy', 'choose', 'invest', 'maintain', 'pick', 'prioritise', 'prioritize',
     'remain', 'seek', 'sell', 'stay']);
   const CLEAR_PAIRS = new Set(['do not', "don't", 'insist on', 'look for', 'stick to', 'stick with', 'wait for']);
-  const CLOSING = new Set(['consider', 'embrace', 'favor', 'favour', 'hold', 'ignore', 'keep', 'own', 'pay', 'prefer', 'resist']);
+  const CLOSING = new Set(['acquire', 'consider', 'embrace', 'favor', 'favour', 'hold', 'ignore', 'keep', 'own', 'pay', 'prefer', 'purchase', 'resist']);
   const CLOSING_PAIRS = new Set(['concentrate on', 'demand a', 'demand an', 'demand the', 'focus on', 'look to']);
   // "Sell pressure eased" and "Be it policy or mood" open with the same words and describe.
   const DESCRIBES = new Set(['buy orders', 'buy signals', 'hold ratings', 'sell orders', 'sell pressure', 'sell signals', 'be it', 'be that', 'be they']);
@@ -25,6 +30,10 @@ const MP_READER = (() => {
   // A sentence may set the scene before its command: "When markets are fearful, look for quality businesses."
   const SCENE = new Set(['after', 'amid', 'as', 'at', 'before', 'despite', 'during', 'even', 'for', 'given', 'if', 'in', 'since',
     'through', 'when', 'whenever', 'where', 'while', 'with']);
+
+  const METRIC = /\bbuffett[\s\u2010-\u2015-]+indicator\b/gi;
+  const INVESTOR = /\b(?:buffett|graham|munger|bogle|templeton|klarman|dalio|soros|peter lynch|philip fisher|howard marks)\b/i;
+  const namesInvestor = text => typeof text === 'string' && INVESTOR.test(text.replaceAll(METRIC, ' ').replaceAll(/\s+/g, ' '));
 
   const wordsOf = text => text.toLowerCase().replaceAll('’', "'").replaceAll('‑', '-').split(/[^a-z'-]+/).filter(Boolean);
   const opensWithCommand = (clause, closing) => {
@@ -52,16 +61,18 @@ const MP_READER = (() => {
   // Same result shape as MP_POLICY.applyEditorialRules, which runs first.
   function apply(analysis) {
     const interpretation = keepDescriptions(analysis.interpretation, false);
-    const wisdom = keepDescriptions(analysis.wisdom, true);
+    // The whole closing line goes, not one sentence of it: what follows a saying usually leans on it.
+    const attributed = namesInvestor(analysis.wisdom);
+    const wisdom = attributed ? {text: '', trimmed: false} : keepDescriptions(analysis.wisdom, true);
     const reasonCodes = [];
     if (analysis.claims.some(claim => instructs(claim.claim))) reasonCodes.push('ADVICE_IN_CLAIM');
     if (!interpretation.text) reasonCodes.push('ADVICE_ONLY_TEXT');
     return {
       reasonCodes,
-      notes: interpretation.trimmed || wisdom.trimmed ? ['ADVICE_TRIMMED'] : [],
+      notes: [...(interpretation.trimmed || wisdom.trimmed ? ['ADVICE_TRIMMED'] : []), ...(attributed ? ['ATTRIBUTION_TRIMMED'] : [])],
       analysis: reasonCodes.length ? null : {...analysis, interpretation: interpretation.text, wisdom: wisdom.text},
     };
   }
-  return {instructs, apply};
+  return {instructs, namesInvestor, apply};
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = MP_READER;

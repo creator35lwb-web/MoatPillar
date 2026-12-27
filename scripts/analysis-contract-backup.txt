@@ -1,4 +1,5 @@
 == STYLE FOR THE BACKUP ANALYST ==
 Describe; never instruct. No sentence, and no clause after a comma, may open with a command such as buy, hold, avoid, invest, seek, look for, focus on, prioritize, maintain, stay or be. A closing line written as a command is removed before publication.
-Write wisdom as a statement about how investors, prices or businesses behave. Write: Graham treated a margin of safety as protection against error. Do not write: Maintain a margin of safety.
+Write wisdom as a statement about how investors, prices or businesses behave. Write: A margin of safety leaves room for errors in estimating value. Do not write: Maintain a margin of safety.
+Name no investor and quote nobody.
 Never write today, tonight, yesterday or tomorrow in claim, interpretation or wisdom. The prices come from the latest completed session, which can be the day before the brief. Write the latest session instead.
