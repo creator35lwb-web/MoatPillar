@@ -11,9 +11,10 @@
 // Text is never reworded. A sentence is kept as written or left out. A claim goes out whole, together with its
 // evidence; when too little is left to support the short-term view, the commentary is withheld.
 const MP_FORECAST = (() => {
-  const MARKET = /\b(?:markets?|equit(?:y|ies)|stocks?|shares?|ind(?:ex|exes|ices)|benchmarks?|prices?|rall(?:y|ies)|rebounds?|chipmakers?|upside|downside)\b/i;
-  const SWING = String.raw`(?:upside|downside|gains|losses|advances?|declines?|drops?|falls?|rall(?:y|ies)|rebounds?|recover(?:y|ies)|bounce|breakout|pullbacks?|corrections?|downturns?|sell-?offs?|crash)`;
-  const TREND = String.raw`(?:upside|downside|gains|losses|advances?|declines?|rall(?:y|ies)|rebounds?|recovery|weakness|strength|momentum|pressure|sell-?offs?)`;
+  const MARKET = new Set(['market', 'markets', 'equity', 'equities', 'stock', 'stocks', 'share', 'shares', 'index', 'indexes', 'indices',
+    'benchmark', 'benchmarks', 'price', 'prices', 'rally', 'rallies', 'rebound', 'rebounds', 'chipmaker', 'chipmakers', 'upside', 'downside']);
+  const SWING = '(?:upside|downside|gains|losses|advances?|declines?|drops?|falls?|rall(?:y|ies)|rebounds?|recover(?:y|ies)|bounce|breakout|pullbacks?|corrections?|downturns?|sell-?offs?|crash)';
+  const TREND = '(?:upside|downside|gains|losses|advances?|declines?|rall(?:y|ies)|rebounds?|recovery|weakness|strength|momentum|pressure|sell-?offs?)';
   const MORE = 'continued|further|additional|more';
   const MOVE = '(?:rise|climb|gain|advance|rally|rebound|recover|bounce|extend|increase|fall|drop|decline|slip|slide|retreat|weaken|strengthen|correct|crash|lift|buoy|boost|weigh|pressure|push|pull|drag|continue|persist|stabili[sz]e|outperform|underperform|impact|affect|hurt|hit|lead to|come under)';
   const upTo = count => String.raw`(?:[\w'-]+,?\s+){0,${count}}`;
@@ -40,7 +41,7 @@ const MP_FORECAST = (() => {
   const predicts = sentence => {
     if (typeof sentence !== 'string') return false;
     const text = plain(sentence);
-    return MARKET.test(text) && PATTERNS.some(pattern => pattern.test(text));
+    return text.toLowerCase().split(/[^a-z]+/).some(word => MARKET.has(word)) && PATTERNS.some(pattern => pattern.test(text));
   };
 
   const keepDescriptions = text => {
