@@ -71,13 +71,13 @@ function formatPct(price, prevClose) {
 // exchange (market-sessions.js, W38/W39), computed in section 2a below. Yahoo's chartPreviousClose
 // on a one-day chart was often two or three sessions old for Shanghai, Shenzhen and Hong Kong:
 // 38 of 54 of their published changes from 2026-11-24 to 12-17 used an older base, 10 with the
-// wrong sign. Gold and the yuan keep their earlier rule until their own review.
+// wrong sign. Gold is a US market and has its own step below. The yuan keeps its earlier rule until it has
+// a dated source: Yahoo's daily history for it repeated one value from 2026-12-18 to 12-24 (W69).
 const indices = [
   { symbol: '000300.SS', namePrice: 'csi300', nameChange: 'csi300Change', label: 'CSI 300', exchange: 'CN', range: '1mo' },
   { symbol: '000001.SS', namePrice: 'sseComposite', nameChange: 'sseCompositeChange', label: 'SSE Composite', exchange: 'CN', range: '1mo' },
   { symbol: '399001.SZ', namePrice: 'szseComponent', nameChange: 'szseComponentChange', label: 'SZSE Component', exchange: 'CN', range: '1mo' },
   { symbol: '^HSI', namePrice: 'hangSeng', nameChange: 'hangSengChange', label: 'Hang Seng', exchange: 'HK', range: '1mo' },
-  { symbol: 'GC=F', namePrice: 'gold', nameChange: 'goldChange', label: 'Gold', prefix: '$' },
   { symbol: 'CNY=X', namePrice: 'usdCny', nameChange: 'usdCnyChange', label: 'USD/CNY' }
 ];
 const indexCharts = [];
@@ -94,7 +94,7 @@ for (const idx of indices) {
       if (price) {
         const formatted = idx.symbol === 'CNY=X' ? price.toFixed(4)
           : price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        results[idx.namePrice] = (idx.prefix || '') + formatted;
+        results[idx.namePrice] = formatted;
       }
       if (idx.exchange) indexCharts.push({ idx, result });
       else {
@@ -134,6 +134,12 @@ try {
 // immediately preceding session of the same exchange: Shanghai and Shenzhen on the mainland
 // calendar, the Hang Seng on Hong Kong's. Anything unproven reads N/A and is flagged, with the reason.
 results.indexSessions = {};
+// Gold: the latest closed US session's level and change, the same figures as the US edition's (W69).
+try {
+  await publishDatedCloses({ symbol: 'GC=F', future: { root: 'GC', venue: 'CMX' }, namePrice: 'gold', nameChange: 'goldChange',
+    format: close => '$' + close.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
+  { results, health, request: safeFetch, now: Date.now() });
+} catch (e) { fail('Gold', e); }
 for (const { idx, result } of indexCharts) {
   const meta = result.meta;
   const fromCsi = idx.symbol === '000300.SS';

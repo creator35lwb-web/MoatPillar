@@ -97,15 +97,19 @@ try {
 // (market-sessions.js, W38). On 2026-12-16 the S&P 500 change was measured from Friday's close
 // (a missing latest bar moved "the second-to-last close" back a session), and on 2026-12-17 the
 // Dow's from Monday's (chartPreviousClose). Their levels were right; only the base was old.
-// The other quotes keep their earlier rule until their own review.
 const indices = [
   { symbol: '^GSPC', namePrice: 'sp500', nameChange: 'sp500Change', label: 'S&P 500', exchange: 'US', range: '1y' },
-  { symbol: '^DJI', namePrice: 'dowJones', nameChange: 'dowJonesChange', label: 'Dow Jones', exchange: 'US', range: '1mo' },
-  { symbol: '^VIX', namePrice: 'vix', nameChange: 'vixChange', label: 'VIX' },
-  { symbol: 'GC=F', namePrice: 'gold', nameChange: 'goldChange', label: 'Gold', prefix: '$' },
-  { symbol: 'CL=F', namePrice: 'oil', nameChange: 'oilChange', label: 'Oil (WTI)', prefix: '$' },
-  { symbol: 'DX-Y.NYB', namePrice: 'dxy', nameChange: 'dxyChange', label: 'US Dollar (DXY)' },
-  { symbol: 'BTC-USD', namePrice: 'btc', nameChange: 'btcChange', label: 'Bitcoin', prefix: '$' }
+  { symbol: '^DJI', namePrice: 'dowJones', nameChange: 'dowJonesChange', label: 'Dow Jones', exchange: 'US', range: '1mo' }
+];
+// VIX, gold, oil, the dollar and Bitcoin: level and change from the closes of the same two US sessions (W69).
+const points = close => close.toFixed(2), dollars = close => '$' + close.toFixed(2);
+const datedQuotes = [
+  { symbol: '^VIX', namePrice: 'vix', nameChange: 'vixChange', label: 'VIX', format: points },
+  { symbol: 'GC=F', future: { root: 'GC', venue: 'CMX' }, namePrice: 'gold', nameChange: 'goldChange', label: 'Gold', format: dollars },
+  { symbol: 'CL=F', future: { root: 'CL', venue: 'NYM' }, namePrice: 'oil', nameChange: 'oilChange', label: 'Oil (WTI)', format: dollars },
+  { symbol: 'DX-Y.NYB', namePrice: 'dxy', nameChange: 'dxyChange', label: 'US Dollar (DXY)', format: points },
+  { symbol: 'BTC-USD', namePrice: 'btc', nameChange: 'btcChange', label: 'Bitcoin', zone: 'UTC',
+    format: close => '$' + close.toLocaleString('en-US', { maximumFractionDigits: 0 }) }
 ];
 
 let sp500Price = 0;
@@ -115,8 +119,7 @@ results.indexSessions = {};
 
 for (const idx of indices) {
   try {
-    const range = idx.range || '1d';
-    const data = await safeFetch(yahooChartRequest(idx.symbol, range));
+    const data = await safeFetch(yahooChartRequest(idx.symbol, idx.range));
     const result = yahooChartResult(data);
     if (result) {
       const meta = result.meta;
@@ -125,37 +128,15 @@ for (const idx of indices) {
       // "has the market actually traded since the previous call?" — it closes
       // weekends, market holidays, and duplicate same-day runs in one signal.
       if (idx.symbol === '^GSPC' && meta.regularMarketTime) { results.sp500MarketTime = meta.regularMarketTime; }
-      if (price) {
-        const prefix = idx.prefix || '';
-        if (idx.symbol === 'BTC-USD') {
-          results[idx.namePrice] = prefix + price.toLocaleString('en-US', {maximumFractionDigits: 0});
-        } else {
-          results[idx.namePrice] = prefix + price.toFixed(2);
-        }
-      }
-      if (idx.exchange) {
-        const dated = MP_SESSIONS.pair({ exchange: idx.exchange, price, marketTime: meta.regularMarketTime,
-          bars: MP_SESSIONS.yahooBars(result, idx.exchange), now: Date.now() });
-        results.indexSessions[idx.namePrice] = MP_SESSIONS.evidence(dated, 'Yahoo Finance ' + idx.symbol + ' daily bars');
-        if (price && dated.ok) results[idx.nameChange] = dated.change;
-        else if (price) {
-          health.suspect = health.suspect || [];
-          health.suspect.push(MP_SESSIONS.flag(idx.nameChange, dated));
-          console.error('🟠 [MarketPulse][SESSION] ' + idx.nameChange + ' unavailable: ' + dated.reason);
-        }
-      } else {
-        // Yahoo meta.chartPreviousClose = the close BEFORE the chart range starts. These quotes use
-        // range=1d, so the series holds only today's candle and the meta fields give the prior close.
-        const seriesCloses = ((result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].close) || [])
-          .filter(function (c) { return c !== null && c !== undefined; });
-        const prevClose = (seriesCloses.length >= 2)
-          ? seriesCloses[seriesCloses.length - 2]
-          : (meta.chartPreviousClose || meta.previousClose);
-        if (price && prevClose && prevClose > 0) {
-          const changePct = ((price - prevClose) / prevClose) * 100;
-          const sign = changePct >= 0 ? '+' : '';
-          results[idx.nameChange] = sign + changePct.toFixed(2) + '%';
-        }
+      if (price) results[idx.namePrice] = price.toFixed(2);
+      const dated = MP_SESSIONS.pair({ exchange: idx.exchange, price, marketTime: meta.regularMarketTime,
+        bars: MP_SESSIONS.yahooBars(result, idx.exchange), now: Date.now() });
+      results.indexSessions[idx.namePrice] = MP_SESSIONS.evidence(dated, 'Yahoo Finance ' + idx.symbol + ' daily bars');
+      if (price && dated.ok) results[idx.nameChange] = dated.change;
+      else if (price) {
+        health.suspect = health.suspect || [];
+        health.suspect.push(MP_SESSIONS.flag(idx.nameChange, dated));
+        console.error('🟠 [MarketPulse][SESSION] ' + idx.nameChange + ' unavailable: ' + dated.reason);
       }
       if (idx.symbol === '^GSPC') {
         sp500Price = price;
@@ -165,6 +146,12 @@ for (const idx of indices) {
     }
     await fetchDelay(500);
   } catch (e) { fail(idx.label, e); }
+}
+for (const quote of datedQuotes) {
+  try {
+    await publishDatedCloses(quote, { results, health, request: safeFetch, now: Date.now() });
+    await fetchDelay(500);
+  } catch (e) { fail(quote.label, e); }
 }
 
 // ---- 3. S&P 500 vs 200-DAY MOVING AVERAGE ----

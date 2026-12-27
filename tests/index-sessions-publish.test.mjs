@@ -126,6 +126,6 @@ test('the dashboard banner says an undated change reads N/A, whatever the editio
   assert.equal(dashboardBanner({status: 'OK', missing: [], suspect: [sessionFlag('sp500Change'), sessionFlag('dowJonesChange')]}),
     'Data check. S&P 500 change, Dow change read N/A: the previous session\'s close could not be confirmed, and no change is measured from another day.');
   assert.equal(dashboardBanner({status: 'OK', missing: [], suspect: [{field: 'goldChange', value: '+12.00%', bound: 10}, sessionFlag('hangSengChange')]}),
-    'Data check. goldChange (+12.00%) moved unusually. Treat these readings with care until confirmed. Hang Seng change reads N/A: the previous session\'s close could not be confirmed, and no change is measured from another day.');
+    'Data check. Gold change (+12.00%) moved unusually. Treat these readings with care until confirmed. Hang Seng change reads N/A: the previous session\'s close could not be confirmed, and no change is measured from another day.');
   assert.equal(dashboardBanner({status: 'OK', missing: [], suspect: []}), null);
 });

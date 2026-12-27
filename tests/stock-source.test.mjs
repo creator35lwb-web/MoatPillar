@@ -49,14 +49,22 @@ const CN_FIXTURES = [
 // Yahoo as a scheduled run finds it (W38): an exchange index has daily bars, its previous session
 // closing at 100, and a quote of 105 stamped at the close of the last settled session; its undated
 // meta fields hold other values, which the dated rule ignores. Yahoo keeps one bar for the CSI 300,
-// whose quote matches the official close where the CSI fixture has that session. Other quotes keep
-// the one-day shape and October's rule.
+// whose quote matches the official close where the CSI fixture has that session. The five lines of W69
+// have daily bars too, on the US sessions; gold's October contract closed at 90 before, a 16.67% move
+// that the plausibility check flags. The yuan keeps the one-day shape and October's rule.
 const CSI_FIXTURE_CLOSE = Object.fromEntries(JSON.parse(readFileSync('tests/fixtures/cn/csi-perf-october.json', 'utf8')).data
   .map(row => [String(row.tradeDate).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3'), row.close]));
 const symbolOf = url => decodeURIComponent(url.split('/chart/')[1].split('?')[0]);
+const CONTRACT_NAME = { 'GC=F': 'Gold Oct 26', 'CL=F': 'Crude Oil Oct 26' };
+function datedQuote(symbol, now, undated = {}) {
+  const session = lastClosedSession('US', now), previous = sessionsTo('US', session, 2)[0];
+  return yahooChart({ exchange: 'US', bars: [[previous, symbol.startsWith('GC') ? 90 : 100], [session, 105]], price: 111, marketTime: now / 1000,
+    meta: { ...undated, shortName: CONTRACT_NAME[symbol] } });
+}
 function yahooResponse(url, now) {
   const symbol = symbolOf(url), exchange = EXCHANGE_OF[symbol];
   const undated = { chartPreviousClose: 80, previousClose: 90 };
+  if (!exchange && symbol !== 'CNY=X') return datedQuote(symbol, now, undated);
   if (!exchange) return { chart: { result: [{ meta: { regularMarketPrice: 105, regularMarketTime: now / 1000, ...undated }, indicators: { quote: [{ close: [105] }] } }] } };
   const session = lastClosedSession(exchange, now);
   const days = sessionsTo(exchange, session, { '^GSPC': 201, '000300.SS': 1 }[symbol] || 21);
@@ -73,11 +81,11 @@ function marketResponse({ url }, rss = sourceRss, now = FETCH_NOW) {
   return rss;
 }
 
-// CN: six Yahoo quotes, CSI, ChinaBond, NIFC, three World Bank series, the NBS listing and the RSS feed; the
+// US: seven Yahoo quotes and the two contracts behind gold and oil. CN: six Yahoo quotes and gold's contract, CSI, ChinaBond, NIFC, three World Bank series, the NBS listing and the RSS feed; the
 // PMI page is requested only when the listing links one (W32). The China run is clocked after the close of
 // the CSI fixture's last session (2026-10-13), whose official closes date the CSI 300's change.
 const OCT13_RUN = Date.parse('2026-10-13T09:00:00Z');
-for (const [edition, name, expectedRequests] of [['US', 'Fetch All Market Data', 18], ['CN', 'Fetch All China Market Data', 15]]) {
+for (const [edition, name, expectedRequests] of [['US', 'Fetch All Market Data', 20], ['CN', 'Fetch All China Market Data', 16]]) {
   test(`${edition}: shared market helpers retain source requests, RSS evidence, and health signals`, async () => {
     const now = edition === 'CN' ? OCT13_RUN : FETCH_NOW;
     const { data, requested } = await runFetchingNode(name, options => marketResponse(options, sourceRss, now), undefined, now);
@@ -97,7 +105,10 @@ for (const [edition, name, expectedRequests] of [['US', 'Fetch All Market Data',
       assert.equal(data.sp500MarketTime, closeTime('US', '2026-09-09'));
       assert.deepEqual(data.indexSessions.sp500, { session: '2026-09-09', close: 105, prevSession: '2026-09-08', prevClose: 100,
         status: 'ok', reason: '', source: 'Yahoo Finance ^GSPC daily bars' });
-      assert.equal(data.vixChange, '+31.25%', 'the other quotes keep their earlier rule');
+      // W69: the dated closes, neither the live quote (111) nor the undated prior closes (80 and 90).
+      assert.deepEqual([data.vix, data.vixChange, data.gold, data.goldChange, data.oil, data.oilChange, data.dxy, data.dxyChange, data.btc, data.btcChange],
+        ['105.00', '+5.00%', '$105.00', '+16.67%', '$105.00', '+5.00%', '105.00', '+5.00%', '$105', '+5.00%']);
+      assert.deepEqual(requested.map(request => request.url).filter(url => /\.(CMX|NYM)\?/.test(url)).map(symbolOf), ['GCV26.CMX', 'CLV26.NYM']);
       assert.ok(requested.some(request => request.url.includes('%5EGSPC?interval=1d&range=1y')));
       assert.match(data.gdpValue, /QoQ annualized/);
       assert.deepEqual([data.cpiValue, data.cpiYear], ['10.00%', 'Jul 2026']);
@@ -125,8 +136,8 @@ for (const [edition, name, expectedRequests] of [['US', 'Fetch All Market Data',
   });
   test(`${edition}: source failures retain outage, failure codes, and missing fields`, async () => {
     const { data, requested } = await runFetchingNode(name, () => { throw Object.assign(new Error('HTTP 503'), { code: 'UPSTREAM' }); });
-    // Each edition skips one dependent request when its source fails: the US 200-day history, the China PMI page.
-    assert.equal(requested.length, expectedRequests - 1);
+    // Each edition skips the requests that depend on a failed one: the US 200-day history and both contracts, the China PMI page and gold's contract.
+    assert.equal(requested.length, expectedRequests - (edition === 'US' ? 3 : 2));
     assert.equal(data._health.status, 'OUTAGE');
     assert.ok(data._health.missing.length >= 8);
     assert.ok(data._health.failed.every(failure => failure.code === 'UPSTREAM'));
@@ -173,7 +184,7 @@ test('US: the backup is not requested while multpl.com answers', async () => {
 // W38: the China indices change only against the dated close of the previous session. On 2026-10-09 Yahoo
 // gave SSE and SZSE a prior close of 0.0002050505 and the China post printed +1859927722.66%; October's
 // half-to-double guard (W27) now applies to that dated close, and Yahoo's undated prior-close fields are
-// not read for the indices. Gold and the yuan keep October's rule on the undated fields.
+// not read for the indices. The yuan keeps October's rule on the undated fields.
 // The run is the fixture clock, 03:00 on Friday Sep 11 in Shanghai: the last settled session is Sep 10.
 function chinaResponse({ previous = {}, meta = {}, drop = [] } = {}) {
   return options => {
@@ -181,6 +192,7 @@ function chinaResponse({ previous = {}, meta = {}, drop = [] } = {}) {
     if (options.url.includes('csindex.com.cn')) return csiPerf([[older, 100], [before, previous['000300.SS'] ?? 100], [session, 105]]);
     if (!options.url.includes('finance.yahoo.com')) return marketResponse(options);
     const symbol = symbolOf(options.url), exchange = EXCHANGE_OF[symbol];
+    if (/^GC/.test(symbol)) return yahooChart({ exchange: 'US', bars: [[older, 100], [before, 105]], price: 111, marketTime: FETCH_NOW / 1000, meta: { shortName: CONTRACT_NAME[symbol] } });
     if (!exchange) return { chart: { result: [{ meta: { regularMarketPrice: 105, chartPreviousClose: 100, regularMarketTime: FETCH_NOW / 1000, ...meta[symbol] },
       indicators: { quote: [{ close: [105] }] } }] } };
     const bars = symbol === '000300.SS' ? [[session, 105]]
@@ -195,7 +207,7 @@ test('CN: each index is measured from its exchange\'s previous session, with Yah
   const { data } = await fetchChina();
   assert.deepEqual([data.csi300Change, data.sseCompositeChange, data.szseComponentChange, data.hangSengChange], ['+5.00%', '+5.00%', '+5.00%', '+5.00%']);
   assert.deepEqual(Object.values(data.indexSessions).map(s => [s.session, s.prevSession, s.status]),
-    Array(4).fill(['2026-09-10', '2026-09-09', 'ok']));
+    [['2026-09-09', '2026-09-08', 'ok'], ...Array(4).fill(['2026-09-10', '2026-09-09', 'ok'])], 'gold on the US session, the indices on their own');
   assert.equal(data._health.status, 'OK');
   assert.deepEqual(data._health.suspect || [], []);
 });
@@ -246,9 +258,8 @@ test('CN: the CSI 300 change waits for China Securities Index\'s dated close and
   assert.equal(data.sseCompositeChange, '+5.00%', 'the other indices do not depend on it');
 });
 
-test('CN: gold and the yuan keep October\'s guard on the undated prior close', async () => {
-  const { data } = await fetchChina({ meta: { 'GC=F': { chartPreviousClose: 0.0002050505, previousClose: null }, 'CNY=X': { chartPreviousClose: 0.0002050505, previousClose: 100 } } });
-  assert.equal(data.goldChange, 'N/A');
+test('CN: the yuan keeps October\'s guard on the undated prior close', async () => {
+  const { data } = await fetchChina({ meta: { 'CNY=X': { chartPreviousClose: 0.0002050505, previousClose: 100 } } });
   assert.equal(data.usdCnyChange, '+5.00%', 'a usable alternate prior close replaces a broken chart close');
 });
 

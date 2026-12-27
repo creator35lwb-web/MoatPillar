@@ -77,12 +77,13 @@ const MP_SESSIONS = (() => {
   const positive = value => typeof value === 'number' && Number.isFinite(value) && value > 0;
   const usableTime = seconds => positive(seconds) && seconds < 4102444800;   // epoch seconds before 2100
 
-  // Daily bars of a Yahoo chart, each dated in the exchange's own calendar.
-  function yahooBars(result, exchange) {
+  // Daily bars of a Yahoo chart, each dated in the exchange's own calendar (or in `zone`, for a series
+  // that keeps other days: Bitcoin's run from midnight to midnight UTC).
+  function yahooBars(result, exchange, zone = EXCHANGES[exchange].zone) {
     const stamps = Array.isArray(result?.timestamp) ? result.timestamp : [];
     const quotes = result?.indicators?.quote;
     const closes = Array.isArray(quotes) && Array.isArray(quotes[0]?.close) ? quotes[0].close : [];
-    return stamps.map((t, i) => ({date: usableTime(t) ? local(t * 1000, EXCHANGES[exchange].zone).date : null, close: closes[i]}));
+    return stamps.map((t, i) => ({date: usableTime(t) ? local(t * 1000, zone).date : null, close: closes[i]}));
   }
   // Daily rows of China Securities Index's index-perf answer. A holiday row repeats the previous
   // session's figures, and the first row can repeat the next session's under the request's start date,
@@ -97,8 +98,9 @@ const MP_SESSIONS = (() => {
 
   // The change of `price` (dated by `marketTime`, epoch seconds) against the previous session's close.
   // Returns {ok, change, pct, session, close, prevSession, prevClose, reason}; never throws.
-  function pair(args) {
-    try { return pairOf(args || {}); } catch (e) {
+  const pair = args => guarded(pairOf, args);
+  function guarded(rule, args) {
+    try { return rule(args || {}); } catch (e) {
       return {ok: false, change: 'N/A', pct: null, session: null, close: null, prevSession: null, prevClose: null,
         reason: 'the sessions could not be read (' + String(e?.message || e).slice(0, 80) + ')'};
     }
@@ -174,8 +176,38 @@ const MP_SESSIONS = (() => {
     const base = baseProblem(exchange, byDate, at.date, out.prevSession, price);
     if (base) return {...out, reason: base};
     const prevClose = byDate.get(out.prevSession);
-    const pct = (price / prevClose - 1) * 100;
-    return {...out, ok: true, pct, prevClose, change: (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%'};
+    return {...out, ok: true, prevClose, ...changeOf(price, prevClose)};
+  }
+  function changeOf(close, prevClose) {
+    const pct = (close / prevClose - 1) * 100;
+    return {pct, change: (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%'};
+  }
+
+  // VIX, gold, oil, the dollar and Bitcoin beside the indices (W69, 2026-12-27). Their quotes run on past
+  // the New York close, so a brief that says "prices as of the Thursday close" takes both the level and the
+  // change from dated daily closes: the latest closed US session's and the US session's before it, the same
+  // two days as the S&P 500. On 2026-12-25 and 12-26 the undated prior close was the same session's own
+  // close, and VIX, down 5.48% that day, was published as +0.00%.
+  // Bitcoin's day ends at midnight UTC, so no close counts before the session's date has ended there.
+  // The guard is wider than the indices' half to double: VIX has more than doubled in a day (2018-02-05).
+  const closes = args => guarded(closesOf, args);
+  function closesOf({bars, now}) {
+    const session = latestSettledSession('US', now);
+    const out = {ok: false, change: 'N/A', pct: null, session, close: null, prevSession: null, prevClose: null, reason: ''};
+    if (!covered('US', local(now, EXCHANGES.US.zone).date)) return {...out, session: null, reason: 'no holiday table for the year of the run'};
+    if (!isSession('US', session)) return {...out, session: null, reason: 'no holiday table for the latest session'};
+    if (now < Date.parse(session + 'T00:00:00Z') + 86400000) return {...out, reason: 'the ' + session + ' day has not ended yet'};
+    out.prevSession = previousSession('US', session);
+    if (!isSession('US', out.prevSession)) return {...out, prevSession: null, reason: 'no holiday table for the previous session'};
+    // Only the two days matter: a live bar for today, or an empty one between them, says nothing about either.
+    const {byDate, problem} = barsByDate((Array.isArray(bars) ? bars : []).filter(bar => [session, out.prevSession].includes(bar?.date)));
+    if (problem) return {...out, reason: problem};
+    const close = byDate.get(session), prevClose = byDate.get(out.prevSession);
+    if (!positive(close)) return {...out, reason: 'the ' + session + ' close is missing'};
+    out.close = close;
+    if (!positive(prevClose)) return {...out, reason: 'the ' + out.prevSession + ' close is missing'};
+    if (!(prevClose > close / 4 && prevClose < close * 4)) return {...out, reason: 'the ' + out.prevSession + ' close is implausible'};
+    return {...out, ok: true, prevClose, ...changeOf(close, prevClose)};
   }
 
   // Evidence kept with the edition and the suspect flag for an unavailable change.
@@ -183,5 +215,5 @@ const MP_SESSIONS = (() => {
     prevClose: result.ok ? result.prevClose : null, status: result.ok ? 'ok' : 'unavailable', reason: result.reason, source});
   const flag = (field, result) => ({field, check: 'session', value: 'N/A', bound: 0, reason: String(result.reason || 'not confirmed').slice(0, 160)});
 
-  return {HOLIDAYS, EARLY, EXCHANGES, isSession, previousSession, latestSettledSession, yahooBars, csiBars, pair, evidence, flag};
+  return {HOLIDAYS, EARLY, EXCHANGES, isSession, previousSession, latestSettledSession, yahooBars, csiBars, pair, closes, evidence, flag};
 })();

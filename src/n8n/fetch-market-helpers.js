@@ -41,6 +41,29 @@ function publishMarketHealth(results, health, critical) {
   }
 }
 
+// A quote published from two dated closes (W69; the rule is MP_SESSIONS.closes). Gold and oil are futures:
+// Yahoo's GC=F and CL=F move on to the next contract, and their daily history changes contract with them.
+// On 2026-11-30 the two closes in GC=F read +0.72% across that switch, while the February contract had
+// slipped 0.07%. So the contract Yahoo names ("Gold Feb 27") is read under its own symbol (GCG27.CMX),
+// and both closes are that contract's. A name that cannot be read gives no figure.
+const FUTURES_MONTHS = { Jan: 'F', Feb: 'G', Mar: 'H', Apr: 'J', May: 'K', Jun: 'M', Jul: 'N', Aug: 'Q', Sep: 'U', Oct: 'V', Nov: 'X', Dec: 'Z' };
+function futuresContract(name, { root, venue }) {
+  const [, month, year] = /\s([A-Z][a-z]{2})\s(\d{2})$/.exec(String(name ?? '')) || [];
+  if (!Object.hasOwn(FUTURES_MONTHS, month ?? '')) throw new Error('the contract behind ' + root + '=F could not be read');
+  return root + FUTURES_MONTHS[month] + year + '.' + venue;
+}
+async function publishDatedCloses(quote, { results, health, request, now }) {
+  const chart = async (symbol, range) => yahooChartResult(await request(yahooChartRequest(symbol, range)));
+  const symbol = quote.future ? futuresContract((await chart(quote.symbol, '1d'))?.meta?.shortName, quote.future) : quote.symbol;
+  const dated = MP_SESSIONS.closes({ bars: MP_SESSIONS.yahooBars(await chart(symbol, '1mo'), 'US', quote.zone), now });
+  results.indexSessions[quote.namePrice] = MP_SESSIONS.evidence(dated, 'Yahoo Finance ' + symbol + ' daily bars');
+  if (dated.close !== null) results[quote.namePrice] = quote.format(dated.close);
+  if (dated.ok) { results[quote.nameChange] = dated.change; return; }
+  health.suspect = health.suspect || [];
+  health.suspect.push(MP_SESSIONS.flag(quote.nameChange, dated));
+  console.error('🟠 [MarketPulse][SESSION] ' + quote.nameChange + ' unavailable: ' + dated.reason);
+}
+
 // Year-over-year change of a monthly FRED series, from the newest month whose same month a year
 // earlier has a value. FRED marks a month that was never published with "." (CPIAUCSL has no
 // October 2025: the BLS published no index for it during the 2025 shutdown), and the old fixed
