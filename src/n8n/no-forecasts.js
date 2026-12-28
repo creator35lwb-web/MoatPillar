@@ -70,7 +70,7 @@ const MP_FORECAST = (() => {
     String.raw`(?:vulnerable|prone|exposed|open)\s+to\s+${upTo(4)}${SWING}\b`, String.raw`prospects?\s+(?:of|for)\s+${upTo(4)}${SWING}\b`,
     // "further gains are likely", "a correction looks overdue", "a pullback cannot be ruled out"
     String.raw`${TREND}\s+${upTo(3)}(?:is|are|looks?|seems?|remains?|appears?)\s+${upTo(1)}(?:likely|possible|probable|expected|due|coming|imminent|overdue|inevitable)\b`,
-    String.raw`(?:cannot|can't|can not) be (?:ruled out|excluded)`,
+    "(?:cannot|can't|can not) be (?:ruled out|excluded)",
     // "gains tomorrow", "more losses ahead"; not "gains ahead of the holiday" or "next week's data"
     String.raw`(?:higher|lower|volatility|turbulence|${TREND})\s+${upTo(1)}(?:tomorrow|ahead(?!\s+of)|next (?:session|week|month|year)(?!')|in the (?:coming|next)|by year[- ]end)\b`,
     String.raw`(?:sessions|days|weeks|months)\s+(?:to come|ahead)\b`, 'going forward', 'next move', 'bodes? (?:well|ill|poorly)', 'path of least resistance', 'on the verge of', 'floor under',
@@ -80,10 +80,11 @@ const MP_FORECAST = (() => {
   ].map(say);
 
   // The economy is not a price the brief quotes: these are set aside before a sentence is read.
-  const NOT_THE_MARKET = /\b(?:(?:consumer|producer|factory-gate|import|export|house|housing|home|food) prices?(?: index)?|price pressures?|(?:jobs?|labou?r|housing|property) (?:markets?|gains|losses))\b/g;
+  const NOT_THE_MARKET = [/\b(?:consumer|producer|factory-gate|import|export|house|housing|home|food) prices?(?: index)?\b/g,
+    /\bprice pressures?\b/g, /\b(?:jobs?|labou?r|housing|property) (?:markets?|gains|losses)\b/g];
   // Lower case throughout, once the month of May can no longer be read as a verb.
-  const plain = text => text.replaceAll(/[\u2010-\u2015]/g, '-').replaceAll('’', "'").replaceAll(/\bMay\b/g, 'that month')
-    .replaceAll(/\s+/g, ' ').toLowerCase().replaceAll(NOT_THE_MARKET, 'the economy').replaceAll("'ll ", ' will ');
+  const plain = text => NOT_THE_MARKET.reduce((rest, phrase) => rest.replaceAll(phrase, 'the economy'), text.replaceAll(/[\u2010-\u2015]/g, '-').replaceAll('’', "'").replaceAll(/\bMay\b/g, 'that month')
+    .replaceAll(/\s+/g, ' ').toLowerCase().replaceAll("'ll ", ' will '));
   // "Prices rose. They could fall next session." speaks of the sentence before it, unless that one also holds something else it could mean.
   const REFERENTS = [
     {word: /\bthey\b/, market: say(String.raw`${MANY}\b`), other: /\b(?:exports|imports|earnings|profits|sales|wages|jobs|rates|costs|tariffs)\b/, means: 'stocks'},

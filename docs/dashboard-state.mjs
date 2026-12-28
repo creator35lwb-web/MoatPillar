@@ -71,6 +71,13 @@ export function presentationState(data, now = new Date()) {
   return {stale, legacy, approved, validTime, expectedDate, publicationDate, offSchedule};
 }
 
+// The first match is the reason a reader sees; the brief gives the same reasons in the same order.
+const WITHHELD_BECAUSE = [
+  [['FORECAST_IN_CLAIM', 'FORECAST_ONLY_TEXT'], ' because it included a price forecast'],
+  [['LONG_TERM_DIRECTION'], ': it used long-term valuation as short-term evidence'],
+  [['VIEW_UNSUPPORTED'], ': none of its claims supported its view'],
+];
+
 export function verificationPresentation(data, state = presentationState(data)) {
   if (state.legacy) return {tone: 'historical', message: 'Historical commentary. It predates the current verification checks and carries no current approval.'};
   if (state.approved) {
@@ -98,16 +105,8 @@ export function verificationPresentation(data, state = presentationState(data)) 
   if (reasons.some(code => ['ADVICE_IN_CLAIM', 'ADVICE_ONLY_TEXT'].includes(code))) {
     return {tone: 'withheld', message: 'AI commentary withheld: it told readers what to do with their money, which this brief never publishes. The available source data is shown separately.'};
   }
-  if (reasons.some(code => ['FORECAST_IN_CLAIM', 'FORECAST_ONLY_TEXT'].includes(code))) {
-    return {tone: 'withheld', message: 'AI commentary withheld because it included a price forecast. The available source data is shown separately.'};
-  }
-  if (reasons.includes('VIEW_UNSUPPORTED')) {
-    return {tone: 'withheld', message: 'AI commentary withheld: none of its claims supported its view. The available source data is shown separately.'};
-  }
-  if (reasons.includes('LONG_TERM_DIRECTION')) {
-    return {tone: 'withheld', message: 'AI commentary withheld: it used long-term valuation as short-term evidence. The available source data is shown separately.'};
-  }
-  return {tone: 'withheld', message: 'AI commentary withheld: the response failed the required format or consistency checks. The available source data is shown separately.'};
+  const reason = WITHHELD_BECAUSE.find(([codes]) => codes.some(code => reasons.includes(code)))?.[1] ?? ': the response failed the required format or consistency checks';
+  return {tone: 'withheld', message: 'AI commentary withheld' + reason + '. The available source data is shown separately.'};
 }
 
 // ---- Scheduled releases (W31) ----

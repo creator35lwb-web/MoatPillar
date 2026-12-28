@@ -119,14 +119,22 @@ const MP_POLICY = (() => {
   // So a piece of fewer than two words never stands alone, and an abbreviation ends a sentence only before a word
   // that opens one.
   const wordsIn = value => (value.match(/\p{L}{2,}/gu) || []).length;
-  const ABBREVIATION = /(?:^|[\s("'“])(?:(?:[a-z]\.)+|(?:inc|corp|co|ltd|plc|vs|mr|mrs|ms|dr|st|jr|sr|approx|etc|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\.)$/i;
-  const OPENS = /^(?:The|An?|This|That|These|Those|They|It|Its|Our|We|Such|Both|While|But|However|Yet|Still|Although|Though|Meanwhile|Overall|In|On|At|As|With|Despite|After|Before|When|If|Stocks|Equities|Shares|Markets|Prices|Investors)\s/;
+  const ABBREVIATIONS = new Set(['inc', 'corp', 'co', 'ltd', 'plc', 'vs', 'mr', 'mrs', 'ms', 'dr', 'st', 'jr', 'sr', 'approx', 'etc',
+    'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec']);
+  const OPENERS = new Set(['The', 'A', 'An', 'This', 'That', 'These', 'Those', 'They', 'It', 'Its', 'Our', 'We', 'Such', 'Both', 'While', 'But', 'However',
+    'Yet', 'Still', 'Although', 'Though', 'Meanwhile', 'Overall', 'In', 'On', 'At', 'As', 'With', 'Despite', 'After', 'Before', 'When', 'If',
+    'Stocks', 'Equities', 'Shares', 'Markets', 'Prices', 'Investors']);
+  // "U.S.", "i.e.", an initial, or one of the shortened words above, at the end of a piece.
+  const endsAbbreviated = piece => {
+    const word = piece.split(/[\s("'“]/).at(-1);
+    return /^(?:[a-z]\.)+$/i.test(word) || (word.endsWith('.') && ABBREVIATIONS.has(word.slice(0, -1).toLowerCase()));
+  };
   const sentencesOf = value => {
     const sentences = [];
     let start = 0;
     for (const gap of value.matchAll(/(?<=[.!?]["'”’)]?)\s+/g)) {
       const sentence = value.slice(start, gap.index), next = gap.index + gap[0].length;
-      if (wordsIn(sentence) < 2 || (ABBREVIATION.test(sentence) && !OPENS.test(value.slice(next)))) continue;
+      if (wordsIn(sentence) < 2 || (endsAbbreviated(sentence) && !OPENERS.has(value.slice(next).split(/\s/, 1)[0]))) continue;
       sentences.push(sentence);
       start = next;
     }
