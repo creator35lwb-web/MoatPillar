@@ -146,6 +146,16 @@ export function validateDashboardData(data, { edition, now = Date.now() } = {}) 
     });
   }
   strings(data.sources, 'sources', 1);
+  // Optional since W76: whether the news source answered. The outcome, the headlines and the source list must agree.
+  if (data.newsCoverage !== undefined && object(data.newsCoverage, 'newsCoverage')) {
+    const {source, status} = data.newsCoverage;
+    keys(data.newsCoverage, ['source', 'status'], 'newsCoverage');
+    text(source, 'newsCoverage.source', 100);
+    if (!['delivered', 'empty', 'filtered', 'failed', 'unknown'].includes(status)) fail('newsCoverage.status', 'must be a known outcome');
+    const delivered = status === 'delivered';
+    if (delivered !== (Array.isArray(data.news) && data.news.length > 0)) fail('newsCoverage', 'must be delivered exactly when headlines are published');
+    if (delivered !== (Array.isArray(data.sources) && data.sources.includes(source))) fail('sources', 'must credit the news source exactly when it delivered headlines');
+  }
 
   const hasVerification = object(data.verification, 'verification');
   if (hasVerification) {

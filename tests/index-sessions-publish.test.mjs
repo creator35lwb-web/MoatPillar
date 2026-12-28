@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {execFileSync} from 'node:child_process';
 import {readFileSync, readdirSync} from 'node:fs';
+import {newsPresentation} from '../docs/dashboard-state.mjs';
 import {validateDashboardData} from '../.github/scripts/validate-dashboard-data.mjs';
 import {groundTruth, validAnalysis, pipeline} from './helpers/n8n.mjs';
 
@@ -110,10 +111,10 @@ test('the validator accepts an N/A row only under its session flag and with its 
 const app = readFileSync('docs/app.js', 'utf8').replace(/\r\n/g, '\n');
 const FIELD_SOURCE = /var FIELD = (\{[\s\S]*?\});/.exec(app)[1];
 const BANNER_SOURCE = /\n {2}function undatedNotice\(suspect\) \{[\s\S]*?\n {2}\}\n\n {2}function healthBanner\(node, data\) \{[\s\S]*?\n {2}\}\n/.exec(app)[0];
-function dashboardBanner(health) {
+function dashboardBanner(health, news = {news: [{title: 'A headline'}]}) {
   const banner = {hidden: true, text: [], set textContent(value) { this.text = value ? [value] : []; }, appendChild(child) { this.text.push(child.text); }};
   vm.runInNewContext(BANNER_SOURCE + '\nhealthBanner(node, data);', {
-    node: {querySelector: () => banner}, data: {health}, FIELD: vm.runInNewContext('(' + FIELD_SOURCE + ')'),
+    node: {querySelector: () => banner}, data: {health, ...news}, newsPresentation, FIELD: vm.runInNewContext('(' + FIELD_SOURCE + ')'),
     el: (tag, cls, text) => ({text}), document: {createTextNode: text => ({text})},
   });
   return banner.hidden ? null : banner.text.join('');
@@ -128,4 +129,15 @@ test('the dashboard banner says an undated change reads N/A, whatever the editio
   assert.equal(dashboardBanner({status: 'OK', missing: [], suspect: [{field: 'goldChange', value: '+12.00%', bound: 10}, sessionFlag('hangSengChange')]}),
     'Data check. Gold change (+12.00%) moved unusually. Treat these readings with care until confirmed. Hang Seng change reads N/A: the previous session\'s close could not be confirmed, and no change is measured from another day.');
   assert.equal(dashboardBanner({status: 'OK', missing: [], suspect: []}), null);
+});
+
+test('the dashboard banner reports a news source that could not be read, beside any other notice (W76)', () => {
+  const missed = {news: [], newsCoverage: {source: 'Google News', status: 'failed'}};
+  const why = 'Google News could not be read for this brief, so it has no headlines.';
+  assert.equal(dashboardBanner({status: 'OK', missing: [], suspect: []}, missed), 'News unavailable. ' + why);
+  assert.equal(dashboardBanner({status: 'DEGRADED', missing: ['GDP'], suspect: []}, missed), 'Partial data. Some sources were unavailable this run. ' + why);
+  assert.equal(dashboardBanner({status: 'OK', missing: [], suspect: [sessionFlag('hangSengChange')]}, missed),
+    'Data check. Hang Seng change reads N/A: the previous session\'s close could not be confirmed, and no change is measured from another day. ' + why);
+  // A quiet day is told in the headlines section, not in the banner.
+  assert.equal(dashboardBanner({status: 'OK', missing: [], suspect: []}, {news: [], newsCoverage: {source: 'Google News', status: 'empty'}}), null);
 });

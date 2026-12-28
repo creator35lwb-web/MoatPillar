@@ -71,10 +71,26 @@ if (_health && _health.suspect && _health.suspect.length) {
     ' N/A: the previous session\'s close could not be confirmed, and no change is measured from another day.\n\n';
 }
 
+const boundaryData = Object.assign({}, ...items.map(item => item.json || {}));
+
+// A brief without headlines says why (W76). The news has its own notice: the one above counts readings.
+function newsNotice({source, status}) {
+  const none = '📰 <b>NO HEADLINES</b> - ';
+  switch (status) {
+    case 'delivered': return '';
+    case 'failed': return '⚠️ <b>NEWS UNAVAILABLE</b> - ' + source + ' could not be read today, so this brief has no headlines.\n\n';
+    case 'empty': return none + source + ' answered, but listed none.\n\n';
+    case 'filtered': return none + source + ' answered, but none of its entries could be used.\n\n';
+    // In a full outage the notice above already says that nothing loaded.
+    default: return _health?.status === 'OUTAGE' ? '' : none + 'the reason was not recorded.\n\n';
+  }
+}
+const newsNote = newsNotice(MP_SOURCES.newsCoverage(boundaryData, EDITION));
+healthBanner += newsNote;
+
 // Only the explicitly approved analysis can supply commentary. Raw fields are ignored.
 let _analysisModel = null, _analysisProvider = null;
 for (const item of items) { if (item.json && item.json._analysisModel) { _analysisModel = item.json._analysisModel; _analysisProvider = item.json._analysisProvider; } }
-const boundaryData = Object.assign({}, ...items.map(item => item.json || {}));
 const approval = MP_POLICY.readApproval(boundaryData, EDITION);
 const _structured = approval.ok ? approval.analysis : null;
 const evidenceFacts = MP_POLICY.collectFacts(boundaryData, EDITION);
@@ -332,9 +348,10 @@ const trackRecord = '🎯 <b>TRACK RECORD</b> <code>' + d.trackRecordAccuracy + 
 
 // The closing section opens with a header like every other section, not a drawn rule: a line of
 // box-drawing characters wraps or stops short on narrow screens and reads as decoration.
+const creditLine = MP_SOURCES.credited(boundaryData, EDITION).map(source => esc(source.short)).join(' · ') || 'No source answered this run.';
 const footer = 'ℹ️ <b>ABOUT THIS BRIEF</b>' +
   (checkedLine ? '\n' + checkedLine : '') +
-  '\n📎 <i>' + (isUS ? 'CNN Fear &amp; Greed · FRED · MarketWatch · Yahoo Finance · ' + esc(d.shillerSource || 'multpl.com') : 'Yahoo Finance · CSI · ChinaBond · NIFC · NBS · World Bank · Google News') + '</i>' +
+  '\n📎 <i>' + creditLine + '</i>' +
   '\n🔗 <a href="' + MP_LINKS.DASHBOARD + '">Dashboard</a> · <a href="' + MP_LINKS.REPOSITORY + '">Open source</a>' +
   '\n<i>Information only, not financial advice. AI commentary is checked for sources, not for correctness.</i>';
 
@@ -360,7 +377,7 @@ if (telegramLength(message) > 4096) {
       '\n<b>Source health:</b> ' + sourceStatus +
       '\n' + (isUS ? 'S&amp;P 500' : 'CSI 300') + ': <code>' + sourceValue(isUS ? 'sp500' : 'csi300') + '</code> (' + sourceValue(isUS ? 'sp500Change' : 'csi300Change') + ')' +
       '\nGold: <code>' + sourceValue('gold') + '</code> (' + sourceValue('goldChange') + ')' +
-      '\n\n' + compactAnalysis +
+      '\n\n' + newsNote + compactAnalysis +
       '\n\n<i>Digest shortened to fit Telegram. AI commentary is informational only, not financial advice.</i>' +
       '\n<a href="' + MP_LINKS.DASHBOARD + '">Open Dashboard</a>';
   }

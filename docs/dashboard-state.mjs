@@ -104,6 +104,20 @@ export function verificationPresentation(data, state = presentationState(data)) 
   return {tone: 'withheld', message: 'AI commentary withheld: the response failed the required format or consistency checks. The available source data is shown separately.'};
 }
 
+// Why a brief has no headlines (W76), or null when it has some. Briefs published before the outcome was
+// recorded say only that.
+export function newsPresentation(data) {
+  if (Array.isArray(data.news) && data.news.length) return null;
+  const {source, status} = data.newsCoverage || {};
+  const WHY = {
+    failed: ' could not be read for this brief, so it has no headlines.',
+    empty: ' answered, but listed no headlines for this brief.',
+    filtered: ' answered, but none of its entries could be used, so this brief has no headlines.',
+  };
+  if (text(source) && own(WHY, status)) return {status, message: source + WHY[status]};
+  return {status: 'unknown', message: 'This brief has no headlines. It does not record whether its news source answered.'};
+}
+
 // ---- Scheduled releases (W31) ----
 // docs/data/calendar.json is copied by hand from the official release calendars (BLS, BEA, the Federal
 // Reserve, NBS, the St. Louis Fed's FRED calendar), each entry with its source. The dashboard shows the
