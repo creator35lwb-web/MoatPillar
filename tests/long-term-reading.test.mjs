@@ -152,7 +152,7 @@ test('editorial rules: a recommended stance is advice, while describing a stance
     assert.equal(policy.advises(sentence), false, sentence);
   }
   const facts = {buffettIndicator:'251%', shillerPE:'41.9'};
-  const analysis = {sentiment:'Cautiously Bearish', confidence:'High', wisdom:'',
+  const analysis = {sentiment:'Neutral', confidence:'High', wisdom:'',
     interpretation:'Equity valuations are still far above what earnings and GDP would justify. Consequently, a cautious stance that leans bearish is appropriate.',
     claims:[{claim:'Valuations remain far above historical norms.', basedOn:['buffettIndicator','shillerPE'], direction:'neutral'}]};
   const trimmed = policy.applyEditorialRules(policy.validateAnalysis(analysis, {facts}).analysis);

@@ -100,6 +100,7 @@ const MP_POLICY = (() => {
   //    Advising sentences are removed from interpretation and wisdom; an advising claim
   //    withholds the analysis, because a claim cannot be edited away from its evidence.
   //    A recommended stance counts as advice too ("a defensive stance is warranted").
+  // 3. A bullish or bearish view with no claim that points its way is withheld (2026-12-28).
   const LONG_TERM_KEYS = new Set(['buffettIndicator', 'shillerPE', 'csi300PE']);
   const ADVICE = [
     /\b(?:you|investors?|value investors?|readers?|one)\s+(?:should|must|need to|ought to|may want to|might consider)\b/i,
@@ -113,19 +114,43 @@ const MP_POLICY = (() => {
   const STANCE_VERDICT = /\b(?:is|remains|seems|would be|may be)\s+(?:appropriate|warranted|advisable|prudent|justified|sensible|wise)\b/i;
   const advises = value => typeof value === 'string' &&
     (ADVICE.some(pattern => pattern.test(value)) || (STANCE.test(value) && STANCE_VERDICT.test(value)));
-  const trimAdvice = value => {
-    const sentences = value.split(/(?<=[.!?])\s+/);
-    const kept = sentences.filter(sentence => !advises(sentence));
-    return {text:kept.join(' ').trim(), trimmed:kept.length !== sentences.length};
+  // Sentences, for the rules that leave one out. "U.S. stocks could rise tomorrow." is one sentence: cut after the
+  // abbreviation, its forecast went and "U.S." alone was published as the paragraph (found in review, 2026-12-28).
+  // So a piece of fewer than two words never stands alone, and an abbreviation ends a sentence only before a word
+  // that opens one.
+  const wordsIn = value => (value.match(/\p{L}{2,}/gu) || []).length;
+  const ABBREVIATION = /(?:^|[\s("'“])(?:(?:[a-z]\.)+|(?:inc|corp|co|ltd|plc|vs|mr|mrs|ms|dr|st|jr|sr|approx|etc|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\.)$/i;
+  const OPENS = /^(?:The|An?|This|That|These|Those|They|It|Its|Our|We|Such|Both|While|But|However|Yet|Still|Although|Though|Meanwhile|Overall|In|On|At|As|With|Despite|After|Before|When|If|Stocks|Equities|Shares|Markets|Prices|Investors)\s/;
+  const sentencesOf = value => {
+    const sentences = [];
+    let start = 0;
+    for (const gap of value.matchAll(/(?<=[.!?]["'”’)]?)\s+/g)) {
+      const sentence = value.slice(start, gap.index), next = gap.index + gap[0].length;
+      if (wordsIn(sentence) < 2 || (ABBREVIATION.test(sentence) && !OPENS.test(value.slice(next)))) continue;
+      sentences.push(sentence);
+      start = next;
+    }
+    return [...sentences, value.slice(start)];
   };
+  // Leaves out the sentences a rule rejects. A remainder without one whole sentence counts as nothing left.
+  const keepSentences = (value, reject) => {
+    const sentences = sentencesOf(value);
+    const kept = sentences.filter((sentence, index) => !reject(sentence, sentences[index - 1]));
+    const trimmed = kept.length !== sentences.length;
+    return {text:trimmed && !kept.some(sentence => wordsIn(sentence) > 1) ? '' : kept.join(' ').trim(), trimmed};
+  };
+  // A view that leans one way needs a claim that points that way.
+  const viewSupported = analysis => analysis.sentiment === 'Neutral' ||
+    analysis.claims.some(claim => claim.direction === (/Bullish/.test(analysis.sentiment) ? 'supports_bullish' : 'supports_bearish'));
   const applyEditorialRules = analysis => {
     const reasons = new Set(), notes = [];
     for (const claim of analysis.claims) {
       if (advises(claim.claim)) reasons.add('ADVICE_IN_CLAIM');
       if (claim.basedOn.length && claim.basedOn.every(key => LONG_TERM_KEYS.has(key)) && claim.direction !== 'neutral') reasons.add('LONG_TERM_DIRECTION');
     }
-    const interpretation = trimAdvice(analysis.interpretation);
-    const wisdom = trimAdvice(analysis.wisdom);
+    if (!viewSupported(analysis)) reasons.add('VIEW_UNSUPPORTED');
+    const interpretation = keepSentences(analysis.interpretation, advises);
+    const wisdom = keepSentences(analysis.wisdom, advises);
     if (!interpretation.text) reasons.add('ADVICE_ONLY_TEXT');
     if (interpretation.trimmed || wisdom.trimmed) notes.push('ADVICE_TRIMMED');
     const reasonCodes = [...reasons];
@@ -158,6 +183,6 @@ const MP_POLICY = (() => {
     return {version:1,status:approval.ok ? 'approved' : 'withheld',checkedClaims:approval.ok ? approval.analysis.claims.length : 0,
       reasonCodes:approval.ok ? [] : reasonCodes.length ? reasonCodes : ['APPROVAL_INVALID']};
   };
-  return {own,record,exactKeys,sentiments,confidences,directions,hasNumericText,isUsableFact,isUsableHeadline,factKeysFor,collectFacts,validateAnalysis,applyEditorialRules,advises,readApproval,safeHttpUrl,verificationFor};
+  return {own,record,exactKeys,sentiments,confidences,directions,hasNumericText,isUsableFact,isUsableHeadline,factKeysFor,collectFacts,validateAnalysis,sentencesOf,keepSentences,applyEditorialRules,advises,readApproval,safeHttpUrl,verificationFor};
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = MP_POLICY;
