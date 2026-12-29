@@ -8,21 +8,22 @@ import {groundTruth, pipeline, validAnalysis} from './helpers/n8n.mjs';
 // page. On 29 December 2026 all three stood on the second page, and the brief printed the 2025 inflation figure in
 // place of November's, without PPI, PMI or a word about it.
 const LISTING = 'https://www.stats.gov.cn/sj/zxfb/';
-const RUN = epochAt('CN', '2026-12-29', '16:30') * 1000;
 const CPI = {title: '2026年11月份居民消费价格同比上涨0.6%', id: 't20261209_1966050'};
 const PPI = {title: '2026年11月份工业生产者出厂价格同比上涨5.3% 环比下降0.3%', id: 't20261209_1966049'};
-const PMI = {title: '2026年11月中国采购经理指数运行情况', id: 't20261130_1965900'};
+const PMI = {title: '2026年11月中国采购经理指数运行情况', id: 't20261130_1965955'};
 const other = n => ({title: '2026年' + n + '月下旬流通领域重要生产资料市场价格变动情况', id: 't20261224_19700' + n});
 
 // One page of the list as the bureau writes it: each release twice, once for wide screens and once for narrow ones.
 const page = (...releases) => '<ul>' + releases.map(({title, id}) => '<li>' + ['fl pc_1600', 'fl mhide pc1200']
-  .map(cls => `\n\t<a class="${cls}" href="./202612/${id}.html" target="_blank" title='${title}'>\n\t\t${title}\n\t</a>`).join('') + '\n<span>\n2026-12-09\n</span></li>').join('') + '</ul>';
-const RELEASES = {[PMI.id]: '<p>11月份，制造业采购经理指数（PMI）为49.4%，比上月上升0.1个百分点。</p><p>非制造业商务活动指数为50.3%。</p>'};
+  .map(cls => `\n\t<a class="${cls}" href="./${id.slice(1, 7)}/${id}.html" target="_blank" title='${title}'>\n\t\t${title}\n\t</a>`).join('') + '\n<span>\n2026-12-09\n</span></li>').join('') + '</ul>';
+// The bureau's own sentences of 30 November 2026.
+const RELEASES = {[PMI.id]: '<p>11 月份，制造业采购经理指数（ PMI ）为 49.4% ，比上月上升 0.1 个百分点，制造业景气水平略有回升。</p><p>11 月份，非制造业商务活动指数为 49.7% ，与上月持平。</p>'};
 
 // The China fetch with every other source answering, on the given list pages. A page given as an Error is refused.
-async function chinaWith(pages, {prices = true, releases = {}} = {}) {
+async function chinaWith(pages, {prices = true, releases = {}, day = '2026-12-29'} = {}) {
+  const [before] = sessionsTo('CN', day, 2);
   const {data, requested} = await runFetchingNode('Fetch All China Market Data', ({url}) => {
-    if (url.startsWith(LISTING + '2026')) return {...RELEASES, ...releases}[/(t\d+_\d+)\.html$/.exec(url)[1]];
+    if (url.startsWith(LISTING + '20')) return {...RELEASES, ...releases}[/(t\d+_\d+)\.html$/.exec(url)[1]];
     if (url.startsWith(LISTING)) {
       const answer = pages[url === LISTING ? 0 : Number(/index_(\d+)\.html$/.exec(url)[1])];
       if (answer instanceof Error) throw answer;
@@ -30,17 +31,17 @@ async function chinaWith(pages, {prices = true, releases = {}} = {}) {
     }
     if (url.includes('worldbank.org')) return [{}, [{value: 0.0634, date: '2025'}]];
     if (!prices) throw new Error('HTTP 503');
-    if (url.includes('csindex.com.cn')) return csiPerf([['2026-12-28', 100], ['2026-12-29', 105]]);
-    if (url.includes('CNY%3DX')) return yuanChart([['2026-12-28', 6.6825], ['2026-12-29', 6.6722]]);
+    if (url.includes('csindex.com.cn')) return csiPerf([[before, 100], [day, 105]]);
+    if (url.includes('CNY%3DX')) return yuanChart([[before, 6.6825], [day, 6.6722]]);
     const symbol = url.includes('/chart/') && decodeURIComponent(url.split('/chart/')[1].split('?')[0]);
     if (!EXCHANGE_OF[symbol]) throw new Error('not part of this test');
-    return yahooChart({exchange: EXCHANGE_OF[symbol], bars: sessionsTo(EXCHANGE_OF[symbol], '2026-12-29', 2).map((day, i) => [day, [100, 105][i]]),
-      price: 105, marketTime: closeTime(EXCHANGE_OF[symbol], '2026-12-29')});
-  }, undefined, RUN);
-  return {data, listed: requested.map(({url}) => url).filter(url => url.startsWith(LISTING) && !url.startsWith(LISTING + '2026'))};
+    return yahooChart({exchange: EXCHANGE_OF[symbol], bars: sessionsTo(EXCHANGE_OF[symbol], day, 2).map((date, i) => [date, [100, 105][i]]),
+      price: 105, marketTime: closeTime(EXCHANGE_OF[symbol], day)});
+  }, undefined, epochAt('CN', day, '16:30') * 1000);
+  return {data, listed: requested.map(({url}) => url).filter(url => url.startsWith(LISTING) && !url.startsWith(LISTING + '20'))};
 }
 const monthly = data => [data.cpiValue, data.cpiYear, data.ppiValue, data.ppiMonth, data.pmiValue, data.pmiNonMfg, data.pmiMonth];
-const NOVEMBER = ['+0.6%', 'Nov 2026', '+5.3%', 'Nov 2026', '49.4', '50.3', 'Nov 2026'];
+const NOVEMBER = ['+0.6%', 'Nov 2026', '+5.3%', 'Nov 2026', '49.4', '49.7', 'Nov 2026'];
 const health = ({_health}) => [_health.status, _health.missing];
 
 test('29 December: all three figures are found on the second page', async () => {
@@ -79,6 +80,22 @@ test('the newer page stands: last month\'s release further down never replaces t
   const {data} = await chinaWith([page(CPI), page(PMI, ...october), page(PPI)]);
   assert.deepEqual([data.cpiValue, data.cpiYear, data.pmiMonth], ['+0.6%', 'Nov 2026', 'Nov 2026']);
   assert.deepEqual([data.ppiValue, data.ppiMonth], ['+5.7%', 'Oct 2026'], 'the newest one listed on the pages read');
+});
+
+// On the last day of a month its PMI is out, and its CPI and PPI follow about ten days later. Made-up December figures.
+test('31 December: December\'s PMI stands beside November\'s CPI and PPI, each with its own month', async () => {
+  const december = {title: '2026年12月中国采购经理指数运行情况', id: 't20261231_1966300'};
+  const releases = {[december.id]: '<p>12 月份，制造业采购经理指数（ PMI ）为 50.2% 。</p><p>12 月份，非制造业商务活动指数为 50.4% 。</p>'};
+  const both = await chinaWith([page(december, other(1)), page(CPI, PPI, PMI)], {releases, day: '2026-12-31'});
+  assert.deepEqual(monthly(both.data), ['+0.6%', 'Nov 2026', '+5.3%', 'Nov 2026', '50.2', '50.4', 'Dec 2026']);
+  assert.deepEqual(health(both.data), ['OK', []]);
+  const shown = pipeline('CN', validAnalysis('CN'), {data: {...groundTruth('CN'), ...both.data}});
+  assert.match(shown.message, /CPI <code>\+0\.6%<\/code> \(Nov 2026\)[^\n]* · PPI <code>\+5\.3%<\/code> \(Nov 2026\) · PMI <code>50\.2<\/code> \(Dec 2026\)/);
+  assert.deepEqual(shown.payload.economic.filter(row => ['cpiValue', 'ppiValue', 'pmiValue'].includes(row.factKey)).map(row => row.period), ['Nov 2026', 'Nov 2026', 'Dec 2026']);
+  // The page with November's prices is refused: the PMI stays, and the annual inflation figure is named as a stand-in.
+  const half = await chinaWith([page(december, other(1)), new Error('HTTP 503')], {releases, day: '2026-12-31'});
+  assert.deepEqual(monthly(half.data), ['0.06%', '2025', 'N/A', 'N/A', '50.2', '50.4', 'Dec 2026']);
+  assert.deepEqual(health(half.data), ['DEGRADED', ['monthly CPI', 'PPI']]);
 });
 
 // The bureau's own sentences, from the release pages of December 2025 to April 2026.
