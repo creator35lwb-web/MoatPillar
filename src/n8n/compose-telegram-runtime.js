@@ -323,7 +323,8 @@ function usContext(r) {
 function cnContext() {
   const signal = isNA(d.maSignal) ? '' : ' · ' + d.maSignal;
   const trend = isNA(d.csi300VsMa200) ? '' : '📈 <b>TREND</b> CSI 300 <code>' + d.csi300VsMa200 + '</code> vs its 200-day average' + signal;
-  const rates = isNA(d.cgb10Y) ? '' : '🏦 <b>RATES</b> 10Y bond <code>' + d.cgb10Y + '</code>' + (isNA(d.cgb10YDate) ? '' : ' <i>(' + d.cgb10YDate + ')</i>');
+  const bondDay = isNA(d.cgb10YDate) ? '' : ' <i>(' + d.cgb10YDate + ')</i>';
+  const rates = isNA(d.cgb10Y) ? '' : '🏦 <b>RATES</b> 10Y bond <code>' + d.cgb10Y + '</code>' + bondDay;
   const turnover = isNA(d.csi300Turnover) ? '' : '💱 <b>TURNOVER</b> CSI 300 <code>¥' + d.csi300Turnover + 'bn</code>';
   return [trend, rates, turnover].filter(Boolean).join('\n');
 }
