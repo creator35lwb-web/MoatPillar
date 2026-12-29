@@ -56,7 +56,18 @@ Approved commentary then passes two editorial rules. `analysis-policy.js` remove
 
 Headline references retain their original `headline_N` identity when earlier items are missing. A reference must resolve to an actual bounded title. A source URL may be null; supplied links must use HTTP(S), and the dashboard labels unavailable links. Title existence does not validate the underlying story or the model's interpretation.
 
-A brief without headlines says why. The fetch records whether the news source delivered headlines, answered with an empty list, answered with entries that had no usable title, or failed (refused, timed out, or returned something that is not a feed). The post and the dashboard show that outcome apart from the notice about missing readings. `source-credits.js` then credits a source only when something in the brief came from it, so a source that failed, or answered with nothing usable, is not listed. When no source supplied anything, the post's source line reads "No usable data for this brief".
+No brief since W77 has headlines: the place for them in the prompts reads "None" every day, and a claim that cites one is refused.
+
+`source-credits.js` credits a source only when something in the brief came from it, so a source that failed, or answered with nothing usable, is not listed. When no source supplied anything, the post's source line reads "No usable data for this brief".
+
+## Selected official releases
+
+Since W77 each brief lists what the Federal Reserve, BLS (through FRED), BEA and the Census Bureau, or China's National Bureau of Statistics, published since the brief before. The list covers main statistics and Federal Reserve decisions, not company or policy news. It is for readers only: no prompt contains it, and no reading, grade or ledger entry uses it.
+
+- **Wording.** US releases are quoted from the publisher's feed. For China a fixed English sentence carries the figure. A change is called one from a year earlier only where the bureau says so, in the title or in the release itself. Without a usable figure the release is named, with its link.
+- **Dates.** Each line carries its publisher and its day. A release after the close that the brief reports says so, and one that should have been in an earlier brief is marked as missed. A release without a readable date is named below the list and tried again.
+- **Outcome.** `delivered` lists something. `quiet` means every publisher was read and had nothing new. `partial` means nothing was found, and something could not be read or dated. `failed` means nobody could be read, and stands apart from the notice about missing readings.
+- **Record.** Each published brief carries what the last 45 days of briefs listed, and the next brief reads it from the repository, or from the website. So each release is listed once, and one that was missed still follows. When the record is out of reach the brief says that a release may be missing or repeated; when a brief in between published no file, an older release says that it may repeat an earlier post.
 
 ## Dashboard contract
 
@@ -68,8 +79,9 @@ Each new edition file uses `schemaVersion: 2` and is stored at `docs/data/latest
 | `health` | Typed source-health status, missing sources, and quality flags |
 | `facts` | Usable source values keyed by stable fact identifiers |
 | `dashboard`, `screener`, `economic` | Displayed values agree with their published facts |
-| `news` | Explicit stable headline keys, actual titles, and nullable source links |
-| `newsCoverage` | Optional: the news source and its outcome (`delivered`, `empty`, `filtered`, `failed`, `unknown`); must agree with `news` and `sources` |
+| `officialReleases` | Since W77: the outcome (`delivered`, `quiet`, `partial`, `failed`), who was read, the lines under the list, each release with its period, publisher, day, text and link, and the record the next brief reads |
+| `news` | Explicit stable headline keys, actual titles, and nullable source links; empty since W77 |
+| `newsCoverage` | Before W77: the news source and its outcome (`delivered`, `empty`, `filtered`, `failed`, `unknown`); must agree with `news` and `sources` |
 | `sources` | Names of the sources that supplied something in this brief |
 | `analysis` | Approved qualitative content or the exact empty withheld sentinel |
 | `verification` | Version, approval status, checked claim count, and reason codes |

@@ -17,6 +17,7 @@ const record = value => value !== null && typeof value === 'object' && !Array.is
 const nonempty = (value, max = 2000) => typeof value === 'string' && !!value.trim() && value.length <= max;
 const validKey = value => typeof value === 'string' && KEY.test(value) && !FORBIDDEN.has(value);
 const isoDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + 'T00:00:00Z'));
+const isoTime = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) && !Number.isNaN(Date.parse(value));
 
 // Raw-byte hashes at b2997c45c123a09920b406b81e2ce4bfea9e9827, explicitly listing
 // Git's LF bytes and Windows autocrlf checkouts. No other content/whitespace is exempt.
@@ -33,28 +34,42 @@ function httpUrl(value) {
   } catch { return false; }
 }
 
-// Official releases (W77): who could not be read, what else came out, and which releases earlier briefs have shown.
-function officialReleases(coverage, { fail, keys, strings, object, text }) {
-  keys(coverage, ['status', 'unread', 'also', 'seen'], 'newsCoverage');
-  if (!['delivered', 'quiet', 'partial', 'failed', 'unknown'].includes(coverage.status)) fail('newsCoverage.status', 'must be a known outcome');
-  if (strings(coverage.unread, 'newsCoverage.unread', 0, 10)) {
-    if (coverage.status === 'quiet' && coverage.unread.length) fail('newsCoverage.status', 'a quiet day needs every publisher read');
-    if (coverage.status === 'partial' && !coverage.unread.length) fail('newsCoverage.unread', 'must name who could not be read');
+// Selected official releases (W77): the outcome, who was read, the lines under the list, the releases, and the record
+// of what earlier briefs listed, which the next brief reads.
+function releaseItem(item, path, { fail, keys, object, text }) {
+  if (!object(item, path)) return;
+  keys(item, ['name', 'period', 'publisher', 'from', 'published', 'text', 'url'], path);
+  for (const [name, max] of [['name', 100], ['publisher', 100], ['from', 200], ['text', 2000]]) text(item[name], `${path}.${name}`, max);
+  if (item.period !== null) text(item.period, `${path}.period`, 100);
+  if (!isoDate(item.published) && !isoTime(item.published)) fail(`${path}.published`, 'must be a day or a time');
+  if (item.url !== null && !httpUrl(item.url)) fail(`${path}.url`, 'must be null or an HTTP(S) URL without credentials');
+}
+function releaseMemory(memory, { fail, keys, object }) {
+  const path = 'officialReleases.memory';
+  if (!object(memory, path)) return;
+  keys(memory, ['since', 'shown', 'months'], path);
+  if (!isoTime(memory.since)) fail(`${path}.since`, 'must be a time');
+  for (const [name, max, valid] of [['shown', 200, isoTime], ['months', 10, month => nonempty(month, 20) && /^[A-Z][a-z]{2} \d{4}$/.test(month)]]) {
+    if (!object(memory[name], `${path}.${name}`)) continue;
+    const entries = Object.entries(memory[name]);
+    if (entries.length > max) fail(`${path}.${name}`, `at most ${max} entries are supported`);
+    if (!entries.every(([key, value]) => nonempty(key, 300) && valid(value))) fail(`${path}.${name}`, 'holds an invalid entry');
   }
-  if (!Array.isArray(coverage.also) || coverage.also.length > 50) fail('newsCoverage.also', 'must be a bounded array');
-  else coverage.also.forEach((release, i) => {
-    const path = `newsCoverage.also[${i}]`;
-    if (!object(release, path)) return;
-    keys(release, ['name', 'url'], path);
-    text(release.name, `${path}.name`, 100);
-    if (!httpUrl(release.url)) fail(`${path}.url`, 'must be an HTTP(S) URL without credentials');
-  });
-  if (!object(coverage.seen, 'newsCoverage.seen')) return;
-  const shown = Object.entries(coverage.seen);
-  if (shown.length > 200) fail('newsCoverage.seen', 'at most 200 releases are supported');
-  for (const [release, date] of shown) {
-    if (!nonempty(release, 300) || !isoDate(date)) fail('newsCoverage.seen', 'must map each release to the date of a brief');
-  }
+}
+function officialReleases(releases, checks) {
+  const { fail, keys, strings, object } = checks;
+  if (!object(releases, 'officialReleases')) return;
+  keys(releases, ['status', 'checked', 'notes', 'items', 'memory'], 'officialReleases');
+  const read = strings(releases.checked, 'officialReleases.checked', 0, 10) && releases.checked.length > 0;
+  strings(releases.notes, 'officialReleases.notes', 0, 10);
+  if (!Array.isArray(releases.items) || releases.items.length > 50) { fail('officialReleases.items', 'must be an array of at most 50 releases'); return; }
+  releases.items.forEach((item, i) => releaseItem(item, `officialReleases.items[${i}]`, checks));
+  // The outcome follows from the list, from who was read, and from whether anything is left open.
+  const { status, items, notes } = releases, lines = Array.isArray(notes) ? notes.length : 0;
+  const possible = { delivered: read && items.length > 0, quiet: read && !items.length && lines === 1, partial: read && !items.length && lines > 1, failed: !read && !items.length && lines > 0 };
+  if (possible[status] !== true) fail('officialReleases.status', 'must agree with the releases, the notes and who was read');
+  if (releases.memory !== null) releaseMemory(releases.memory, checks);
+  else if (status !== 'failed') fail('officialReleases.memory', 'is needed by the next brief');
 }
 
 export function validateDashboardData(data, { edition, now = Date.now() } = {}) {
@@ -162,8 +177,6 @@ export function validateDashboardData(data, { edition, now = Date.now() } = {}) 
       const titleValid = text(item.title, `${path}.title`, 2000);
       const urlValid = item.url === null || httpUrl(item.url);
       if (!urlValid) fail(`${path}.url`, 'must be null or an HTTP(S) URL without credentials');
-      if (item.from !== undefined) text(item.from, `${path}.from`, 100);
-      if (item.published !== undefined && item.published !== null && !Number.isFinite(Date.parse(item.published))) fail(`${path}.published`, 'must be null or a date');
       const match = typeof item.factKey === 'string' && HEADLINE.exec(item.factKey);
       const index = match ? Number(match[1]) - 1 : NaN;
       if (!Number.isSafeInteger(index) || index < 0 || index >= 100) fail(`${path}.factKey`, 'must be a stable headline_1..headline_100 key');
@@ -172,18 +185,18 @@ export function validateDashboardData(data, { edition, now = Date.now() } = {}) 
     });
   }
   strings(data.sources, 'sources', 1);
-  // Optional since W76: what became of the news. The outcome and the list must agree.
+  // Optional since W76: whether the news source answered. The outcome, the headlines and the source list must agree.
   if (data.newsCoverage !== undefined && object(data.newsCoverage, 'newsCoverage')) {
-    const coverage = data.newsCoverage, delivered = coverage.status === 'delivered';
-    if (delivered !== (Array.isArray(data.news) && data.news.length > 0)) fail('newsCoverage', 'must be delivered exactly when news is published');
-    if (Object.hasOwn(coverage, 'source')) {
-      // A news feed, named here and credited among the sources exactly when it delivered.
-      keys(coverage, ['source', 'status'], 'newsCoverage');
-      text(coverage.source, 'newsCoverage.source', 100);
-      if (!['delivered', 'empty', 'filtered', 'failed', 'unknown'].includes(coverage.status)) fail('newsCoverage.status', 'must be a known outcome');
-      if (delivered !== (Array.isArray(data.sources) && data.sources.includes(coverage.source))) fail('sources', 'must credit the news source exactly when it delivered headlines');
-    } else officialReleases(coverage, {fail, keys, strings, object, text});
+    const {source, status} = data.newsCoverage;
+    keys(data.newsCoverage, ['source', 'status'], 'newsCoverage');
+    text(source, 'newsCoverage.source', 100);
+    if (!['delivered', 'empty', 'filtered', 'failed', 'unknown'].includes(status)) fail('newsCoverage.status', 'must be a known outcome');
+    const delivered = status === 'delivered';
+    if (delivered !== (Array.isArray(data.news) && data.news.length > 0)) fail('newsCoverage', 'must be delivered exactly when headlines are published');
+    if (delivered !== (Array.isArray(data.sources) && data.sources.includes(source))) fail('sources', 'must credit the news source exactly when it delivered headlines');
   }
+  // Since W77 a brief lists selected official releases instead of headlines.
+  if (data.officialReleases !== undefined) officialReleases(data.officialReleases, { fail, keys, strings, object, text });
 
   const hasVerification = object(data.verification, 'verification');
   if (hasVerification) {

@@ -1,9 +1,9 @@
-// Who this brief may credit, and what became of its news (W76, W77). On 2026-12-28 Google News refused the China
-// edition's request: the brief had no headlines, did not say so, and still listed Google News as a source.
-// A source is credited only when something in the brief came from it.
+// Who this brief may credit (W76). On 2026-12-28 Google News refused the China edition's request: the brief had no
+// headlines, did not say so, and still listed Google News as a source. A source is credited only when something in
+// the brief came from it.
 const MP_SOURCES = (function () {
   // name: on the dashboard. short: in the post, where it differs. readings: the values it supplies. publisher: the
-  // name its official releases carry.
+  // name its official releases carry (W77).
   const ROWS = {
     US: data => [
       {name: 'CNN Fear & Greed', readings: ['fearGreedValue']},
@@ -31,27 +31,12 @@ const MP_SOURCES = (function () {
     },
   };
 
-  const hasHeadlines = data => Array.isArray(data.headlinesList) && data.headlinesList.some(MP_POLICY.isUsableHeadline);
   const hasWatchlist = data => Array.isArray(data.stockDetails) && data.stockDetails.some(stock => MP_POLICY.isUsableFact(stock?.change));
-  const released = data => (Array.isArray(data.releases) ? data.releases : []).map(release => release?.publisher);
+  const released = (publisher, data) => (data.officialReleases?.items ?? []).some(item => item.publisher === publisher);
   const supplied = (row, data) => (row.readings ?? []).some(key => MP_POLICY.isUsableFact(data[key], key))
-    || (!!row.watchlist && hasWatchlist(data)) || (!!row.publisher && released(data).includes(row.publisher));
+    || (!!row.watchlist && hasWatchlist(data)) || (!!row.publisher && released(row.publisher, data));
   const credited = (data, edition) => ROWS[edition](data).filter(row => supplied(row, data))
     .map(row => ({name: row.name, short: row.short || row.name}));
 
-  // What the official publishers gave this brief. delivered: at least one new release. quiet: all of them were read,
-  // and none had a main release. partial: none found, and `unread` names who could not be read. failed: nobody could
-  // be read. unknown: the run kept no record of it.
-  const WHO = {US: 'the Federal Reserve, BLS, BEA or the Census Bureau', CN: 'the National Bureau of Statistics'};
-  function newsCoverage(data) {
-    const {read, unread = [], seen = {}} = data.releasesRead ?? {};
-    const also = Array.isArray(data.releasesAlso) ? data.releasesAlso : [];
-    const outcome = status => ({status, unread, also, seen});
-    if (hasHeadlines(data)) return outcome('delivered');
-    if (read) return outcome(unread.length ? 'partial' : 'quiet');
-    const failures = Array.isArray(data._health?.failed) ? data._health.failed : [];
-    return outcome(data.releasesRead || failures.some(failure => failure?.source === 'Official releases') ? 'failed' : 'unknown');
-  }
-
-  return {credited, newsCoverage, WHO};
+  return {credited};
 })();

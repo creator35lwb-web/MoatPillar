@@ -51,10 +51,9 @@ const results = {
   cpiValue: 'N/A', cpiYear: 'N/A',
   unemploymentValue: 'N/A', unemploymentYear: 'N/A',
   fedRateValue: 'N/A', treasury10Y: 'N/A', treasury2Y: 'N/A',
-  headlines: 'No headlines available',
-  sp500MarketTime: null,
-  headlinesList: [],
-  headlinesCount: 0
+  // The brief has no news feed since W77. The prompts still have a place for headlines, so it reads the same every day.
+  headlines: 'None. There is no headline key to cite.', headlinesList: [], headlinesCount: 0,
+  sp500MarketTime: null
 };
 
 function formatDate(dateStr) {
@@ -266,10 +265,11 @@ try {
   }
 } catch (e) { fail('Buffett Indicator', e); }
 
-// ---- 13. OFFICIAL RELEASES SINCE THE LAST BRIEF (W77) ----
+// ---- 13. OFFICIAL RELEASES SINCE THE LAST BRIEF, FOR READERS ONLY (W77) ----
 const fredUpdated = async series => (await safeFetch({ method: 'GET', url: 'https://api.stlouisfed.org/fred/series?series_id=' + series + '&api_key=' + FRED_API_KEY + '&file_type=json', timeout: 15000 })).seriess[0].last_updated;
 try {
-  Object.assign(results, await MP_RELEASES.gather('US', { request: safeFetch, updated: fredUpdated, fail, hasTime: () => msLeft() > RETRY_RESERVE_MS, now: Date.now(), brief: results }));
+  results.officialReleases = await MP_RELEASES.gather('US', { request: safeFetch, updated: fredUpdated, fail, hasTime: () => msLeft() > RETRY_RESERVE_MS,
+    now: Date.now(), close: MP_SESSIONS.scheduledClose('US', results.sp500MarketTime), brief: results });
 } catch (e) { fail('Official releases', e); }
 
 // ===== HEALTH AUDIT: flag any critical field still N/A =====

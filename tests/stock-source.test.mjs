@@ -69,6 +69,14 @@ function yahooResponse(url, now) {
   const price = symbol === '000300.SS' ? CSI_FIXTURE_CLOSE[session] || 105 : 105;
   return yahooChart({ exchange, bars: days.map((day, i) => [day, i === days.length - 1 ? price : 100]), price, marketTime: closeTime(exchange, session), meta: undated });
 }
+// The official publishers on a day without releases (W77): their feeds list old ones only, and the last brief knows the
+// month of the labour department's figures.
+const QUIET_FEED = '<rss><channel>' + ['Federal Reserve issues FOMC statement', 'Personal Income and Outlays, March 2026', 'New Home Sales']
+  .map(title => '<item><title>' + title + '</title><link>https://example.gov/</link><pubDate>Fri, 01 May 2026 08:30:00 EDT</pubDate></item>').join('') + '</channel></rss>';
+function lastBrief(now) {
+  const generatedAt = new Date(now - 86400000).toISOString();
+  return { generatedAt, officialReleases: { memory: { since: generatedAt, shown: {}, months: { 'Consumer prices (CPI)': 'Jul 2026', Unemployment: 'Jul 2026' } } } };
+}
 function marketResponse({ url }, now = FETCH_NOW) {
   for (const [host, load] of CN_FIXTURES) if (url.includes(host)) return load();
   if (url.includes('finance.yahoo.com')) return yahooResponse(url, now);
@@ -76,15 +84,16 @@ function marketResponse({ url }, now = FETCH_NOW) {
   if (url.includes('multpl.com')) return 'Current Shiller PE Ratio 25.5';
   if (url.includes('stlouisfed.org')) return { observations: Array.from({ length: 13 }, (_, index) => ({ value: String(index === 0 ? 110 : 100), date: new Date(Date.UTC(2026, 6 - index, 1)).toISOString().slice(0, 10) })) };
   if (url.includes('worldbank.org')) return [{}, [{ value: 4.5, date: '2025' }]];
-  if (/\/data\/latest-(us|cn)\.json$/.test(url)) return '{}';
-  if (/\.(gov|us)\/.*\.xml$/.test(url)) return '<rss><channel></channel></rss>';   // the official publishers, on a day without releases
+  if (/\/data\/latest-(us|cn)\.json$/.test(url)) return JSON.stringify(lastBrief(now));
+  if (/\.gov\/.*\.xml$/.test(url)) return QUIET_FEED;
   throw new Error('an address this test does not know: ' + url);
 }
 
-// US: seven Yahoo quotes and the two contracts behind gold and oil. CN: six Yahoo charts and gold's contract, CSI, ChinaBond, three World Bank series, the NBS listing and the last published brief; the
-// PMI page is requested only when the listing links one (W32). The US also reads three publishers' feeds (W77). The China run is clocked after the close of
+// US: seven Yahoo quotes and the two contracts behind gold and oil, and three publishers' feeds (W77). CN: six Yahoo charts and gold's contract, CSI, ChinaBond,
+// three World Bank series and the NBS listing; the PMI page is requested only when the listing links one (W32). Both: the last published brief. The China run is clocked after the close of
 // the CSI fixture's last session (2026-10-13), whose official closes date the CSI 300's change.
 const OCT13_RUN = Date.parse('2026-10-13T09:00:00Z');
+const FAILED_REQUESTS = { US: 21, CN: 14 };
 for (const [edition, name, expectedRequests] of [['US', 'Fetch All Market Data', 23], ['CN', 'Fetch All China Market Data', 15]]) {
   test(`${edition}: shared market helpers retain source requests and health signals`, async () => {
     const now = edition === 'CN' ? OCT13_RUN : FETCH_NOW;
@@ -93,7 +102,7 @@ for (const [edition, name, expectedRequests] of [['US', 'Fetch All Market Data',
     assert.equal(data._health.status, 'OK');
     assert.deepEqual(data._health.failed, []);
     assert.deepEqual(data._health.missing, []);
-    assert.deepEqual([data.headlinesCount, data.releasesRead.read, data.releasesRead.unread], [0, true, []]);
+    assert.deepEqual([data.officialReleases.status, data.officialReleases.notes.length, data.headlinesCount], ['quiet', 1, 0]);
     // W77: no news aggregator or publisher of articles is asked.
     assert.ok(!requested.some(request => /google|marketwatch/.test(request.url)));
     assert.ok(data._health.suspect.some(item => item.field === 'goldChange'));
@@ -138,13 +147,15 @@ for (const [edition, name, expectedRequests] of [['US', 'Fetch All Market Data',
   });
   test(`${edition}: source failures retain outage, failure codes, and missing fields`, async () => {
     const { data, requested } = await runFetchingNode(name, () => { throw Object.assign(new Error('HTTP 503'), { code: 'UPSTREAM' }); });
-    // Each edition skips the requests that depend on a failed one: the US 200-day history and both contracts, the China PMI page and gold's contract.
-    assert.equal(requested.length, expectedRequests - (edition === 'US' ? 3 : 2));
+    // Each edition skips the requests that depend on a failed one: the US 200-day history and both contracts, the China PMI page, gold's contract
+    // and the pages of new releases. The last published brief is asked for at its second address.
+    assert.equal(requested.length, FAILED_REQUESTS[edition]);
     assert.equal(data._health.status, 'OUTAGE');
     assert.ok(data._health.missing.length >= 8);
-    // "BLS" is no request: its two months could not be compared with the last brief's.
-    assert.ok(data._health.failed.every(failure => failure.code === 'UPSTREAM' || failure.source.startsWith('BLS ')));
-    assert.equal(data.headlinesCount, 0);
+    // Without a request: the labour department's two figures, which were missing, and the bureau's list, which was empty.
+    assert.deepEqual(data._health.failed.filter(failure => failure.code !== 'UPSTREAM').map(failure => failure.source),
+      edition === 'US' ? ['BLS Consumer prices (CPI)', 'BLS Unemployment'] : ['National Bureau of Statistics']);
+    assert.deepEqual([data.officialReleases.status, data.headlinesCount], ['failed', 0]);
   });
 }
 

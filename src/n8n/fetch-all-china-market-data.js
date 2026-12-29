@@ -45,11 +45,9 @@ const results = {
   cpiYear: 'N/A',
   unemploymentValue: 'N/A',
   unemploymentYear: 'N/A',
-  // Official releases (W77)
-  headlines: 'No headlines available',
+  // The brief has no news feed since W77. The prompts still have a place for headlines, so it reads the same every day.
+  headlines: 'None. There is no headline key to cite.', headlinesList: [], headlinesCount: 0,
   csi300MarketTime: null,
-  headlinesList: [],
-  headlinesCount: 0,
   // Valuation, bond yield, trend and monthly prices (W32). Each value carries its own date.
   csi300PE: 'N/A', csi300PEDate: 'N/A', csi300Turnover: 'N/A', csi300VsMa200: 'N/A', maSignal: 'N/A',
   cgb10Y: 'N/A', cgb10YDate: 'N/A',
@@ -270,10 +268,11 @@ try {
   }
 } catch (e) { fail('NBS PMI', e); }
 
-// --- 4. OFFICIAL RELEASES SINCE THE LAST BRIEF (W77) ---
+// --- 4. OFFICIAL RELEASES SINCE THE LAST BRIEF, FOR READERS ONLY (W77) ---
 // From the bureau's list read above, in place of a Google News search.
 try {
-  Object.assign(results, await MP_RELEASES.gather('CN', { request: safeFetch, fail, hasTime: () => msLeft() > RETRY_RESERVE_MS, now: Date.now(), brief: results, listing }));
+  results.officialReleases = await MP_RELEASES.gather('CN', { request: safeFetch, fail, hasTime: () => msLeft() > RETRY_RESERVE_MS,
+    now: Date.now(), close: MP_SESSIONS.scheduledClose('CN', results.csi300MarketTime), brief: results, listing });
 } catch (e) { fail('Official releases', e); }
 
 // ===== HEALTH AUDIT: flag any critical field still N/A =====

@@ -85,38 +85,24 @@ if (_health && _health.suspect && _health.suspect.length) {
 
 const boundaryData = Object.assign({}, ...items.map(item => item.json || {}));
 
-// A brief whose publishers could not be read says so (W76). The news has its own notice: the one above counts readings.
-const news = MP_SOURCES.newsCoverage(boundaryData);
-function newsNotice() {
-  if (news.status === 'failed') return '⚠️ <b>NEWS UNAVAILABLE</b> - the official publishers could not be read for this brief, so it lists no releases.\n\n';
-  // In a full outage the notice above already says that nothing loaded.
-  if (news.status !== 'unknown' || _health?.status === 'OUTAGE') return '';
-  return '📰 <b>NO RELEASES LISTED</b> - the reason was not recorded.\n\n';
-}
-const newsNote = newsNotice();
-healthBanner += newsNote;
-
-// The official releases since the last brief (W77): the publisher's sentence, its date and its link. No AI text.
-// In a post that is too long, `short` keeps the names and links and leaves the sentences to the dashboard.
-const releases = Array.isArray(boundaryData.releases) ? boundaryData.releases : [];
-function linked(url, label) {
+// Selected official releases since the last brief (W77), for readers only. When no publisher could be read, the post
+// says so at the top (W76): the notice above counts readings, and in a full outage it covers a list that is missing.
+const releases = MP_POLICY.record(boundaryData.officialReleases) ? boundaryData.officialReleases : null;
+const releasesUnread = releases ? releases.status === 'failed' : _health?.status !== 'OUTAGE';
+const releasesNote = releasesUnread ? '⚠️ <b>RELEASES UNAVAILABLE</b> - the official publishers could not be read for this brief.\n\n' : '';
+healthBanner += releasesNote;
+// The first three stand with the publisher's sentence, the others with their name and period, and so do all of them
+// in a post that is too long. Every line keeps its publisher, its date and any remark on it.
+function releaseLine({name, period, from, text, url}, inFull) {
   const href = MP_POLICY.safeHttpUrl(url);
-  return href ? '<a href="' + esc(String(href)).replaceAll('"', '%22') + '">' + esc(label) + '</a>' : esc(label);
+  const linked = label => (href ? '<a href="' + esc(String(href)).replaceAll('"', '%22') + '">' + esc(label) + '</a>' : esc(label));
+  return '• ' + (inFull ? esc(oneLine(text)) + ' ' + linked(from) : linked([name, period].filter(Boolean).join(', ')) + ' · ' + esc(from));
 }
-function releaseSection(short) {
-  const lines = [], names = list => list.map(({name, url}) => linked(url, name)).join(', ');
-  if (news.status === 'delivered' && short) {
-    lines.push(names([...releases.map(({name}, i) => ({name, url: d.headlinesLinks[i]})), ...news.also]));
-  } else if (news.status === 'delivered') {
-    d.headlinesList.forEach((sentence, i) => {
-      if (MP_POLICY.isUsableHeadline(sentence)) lines.push('• ' + esc(oneLine(sentence)) + ' ' + linked(d.headlinesLinks[i], releases[i]?.from || 'Source'));
-    });
-    if (news.also.length) lines.push('<i>Also out: ' + names(news.also) + '</i>');
-  } else if (news.status === 'quiet') lines.push('<i>No main release from ' + MP_SOURCES.WHO[EDITION] + '.</i>');
-  else if (news.status === 'partial') lines.push('<i>None found.</i>');
-  else return '';
-  if (news.unread.length) lines.push('<i>Not read for this brief: ' + esc(news.unread.join(', ')) + '.</i>');
-  return '📢 <b>OFFICIAL RELEASES</b> · <i>since the last brief</i>\n' + lines.join('\n') + '\n\n';
+function releaseSection(inFull) {
+  if (!releases || releasesUnread) return '';
+  const lines = releases.items.map((item, i) => releaseLine(item, inFull && i < 3));
+  const notes = releases.notes.map(note => '<i>' + esc(note) + '</i>');
+  return '📢 <b>SELECTED OFFICIAL RELEASES</b> · <i>since the last brief, not read by the AI</i>\n' + [...lines, ...notes].join('\n') + '\n\n';
 }
 
 // Only the explicitly approved analysis can supply commentary. Raw fields are ignored.
@@ -193,8 +179,10 @@ if (_structured) {
       const hIdx = parseInt(hm[1], 10) - 1;
       const text = Array.isArray(d.headlinesList) ? d.headlinesList[hIdx] : null;
       if (!text) return null;
-      // A cited release is named by its publisher and date: its sentence stands in the section above (W77).
-      return '📰 ' + linked(d.headlinesLinks[hIdx], releases[hIdx]?.from || '"' + oneLine(text) + '"');
+      // NEWS LINKS (Phase A): a cited headline links to its real source when captured
+      const href = MP_POLICY.safeHttpUrl(Array.isArray(d.headlinesLinks) ? d.headlinesLinks[hIdx] : null);
+      const q = '"' + esc(oneLine(text)) + '"';
+      return href ? ('📰 <a href="' + esc(String(href)).replace(/"/g, '%22') + '">' + q + '</a>') : ('📰 ' + q);
     }
     const m = LBL[k]; if (!m) return null;
     if (!MP_POLICY.own(evidenceFacts, k)) return null;
@@ -391,19 +379,19 @@ const ltr = boundaryData.longTermReading;
 const context = isUS ? usContext(ltr) : cnContext();
 // The US always carries the section; China carries it once its sources are live (a reading, or a flagged input).
 const carriesReading = isUS || !!(ltr && (ltr.valuation || (Array.isArray(ltr.flags) && ltr.flags.length)));
-const body = short => (carriesReading ? longTermSection(ltr) + '\n\n' : '') + (context ? context + '\n\n' : '') +
+const body = inFull => (carriesReading ? longTermSection(ltr) + '\n\n' : '') + (context ? context + '\n\n' : '') +
   '💹 <b>MARKETS</b>\n' + table(marketRows) + cnyNote +
-  '\n\n🏛️ <b>ECONOMY</b>\n' + economy + '\n\n' + releaseSection(short) +
+  '\n\n🏛️ <b>ECONOMY</b>\n' + economy + '\n\n' + releaseSection(inFull) +
   '👁️ <b>WATCHLIST</b>\n' + watchlist + '\n\n';
 const ANALYSIS = '📍 <b>SHORT-TERM READ</b> · <i>AI, graded daily</i>\n';
-const layout = (short, analysis) => header + healthBanner + body(short) + ANALYSIS + analysis + '\n\n' + trackRecord + '\n\n' + footer;
-let message = layout(false, analysisBlock);
-// Too long: first the releases give up their sentences, then the commentary goes as a whole. Removing individual
-// trailing lines could leave a claim on Telegram after removing the evidence immediately below it.
-// Measure what Telegram measures: a cited release's link address is markup, not text.
+const layout = (inFull, analysis) => header + healthBanner + body(inFull) + ANALYSIS + analysis + '\n\n' + trackRecord + '\n\n' + footer;
+let message = layout(true, analysisBlock);
+// Too long: first the releases give up their sentences, which the dashboard keeps. Then the commentary goes, whole and
+// with its evidence: removing individual trailing lines could leave a claim on Telegram without the evidence below it.
+// Measure what Telegram measures: a link's address is markup, not text.
 if (telegramLength(message) > 4096) {
-  message = layout(true, analysisBlock);
-  if (telegramLength(message) > 4096) message = layout(true, compactAnalysis);
+  message = layout(false, analysisBlock);
+  if (telegramLength(message) > 4096) message = layout(false, compactAnalysis);
   if (telegramLength(message) > 4096) {
     const sourceValue = key => MP_POLICY.own(evidenceFacts, key) ? esc(plainZero(evidenceFacts[key])) : 'N/A';
     const sourceStatus = _health && ['OK','DEGRADED','OUTAGE'].includes(_health.status) ? _health.status : 'OUTAGE';
@@ -411,7 +399,7 @@ if (telegramLength(message) > 4096) {
       '\n<b>Source health:</b> ' + sourceStatus +
       '\n' + (isUS ? 'S&amp;P 500' : 'CSI 300') + ': <code>' + sourceValue(isUS ? 'sp500' : 'csi300') + '</code> (' + sourceValue(isUS ? 'sp500Change' : 'csi300Change') + ')' +
       '\nGold: <code>' + sourceValue('gold') + '</code> (' + sourceValue('goldChange') + ')' +
-      '\n\n' + newsNote + compactAnalysis +
+      '\n\n' + releasesNote + releaseSection(false) + compactAnalysis +
       '\n\n<i>Digest shortened to fit Telegram. AI commentary is informational only, not financial advice.</i>' +
       '\n<a href="' + MP_LINKS.DASHBOARD + '">Open Dashboard</a>';
   }

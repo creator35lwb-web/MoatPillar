@@ -32,7 +32,7 @@ export function headlineKey(item, index, legacy = false) {
 export function citationEvidence(data, key) {
   if (typeof key !== 'string') return null;
   const headline = (data.news || []).find((item, index) => headlineKey(item, index, data.schemaVersion === undefined) === key);
-  if (headline && text(headline.title)) return {label: (headline.from ? 'Release ' : 'Headline ') + key.slice(9), value: headline.title};
+  if (headline && text(headline.title)) return {label: 'Headline ' + key.slice(9), value: headline.title};
   if (/^headline_/.test(key)) return null;
   if (!own(data.facts, key) || !available(data.facts[key])) return null;
   const row = [...(data.screener || []), ...(data.economic || [])].find(item => item.factKey === key || item.factKey === key + 'Change');
@@ -80,18 +80,13 @@ export function presentationState(data, now = new Date()) {
   return {stale, legacy, approved, validTime, expectedDate, publicationDate, offSchedule};
 }
 
-// Since W77 a brief lists official releases (`unread` names the publishers that could not be read). Earlier ones list
-// headlines from a news feed.
-const listsReleases = data => Array.isArray(data.newsCoverage?.unread);
-const citationNote = data => (listsReleases(data) ? 'A cited release was listed in this brief; what the AI makes of it is not checked.'
-  : 'Headline citations confirm an available headline, not the truth of its report.');
-
 export function verificationPresentation(data, state = presentationState(data)) {
   if (state.legacy) return {tone: 'historical', message: 'Historical commentary. It predates the current verification checks and carries no current approval.'};
   if (state.approved) {
     const count = data.analysis.claims.length;
     return {tone: state.stale ? 'historical' : 'approved', message: 'At publication, ' + count + ' claim' + (count === 1 ? '' : 's')
-      + ' passed structure and attribution checks. Market figures come from data; interpretations remain AI-generated. ' + citationNote(data)};
+      + ' passed structure and attribution checks. Market figures come from data; interpretations remain AI-generated.'
+      + (data.officialReleases ? '' : ' Headline citations confirm an available headline, not the truth of its report.')};
   }
   const reasons = Array.isArray(data.verification?.reasonCodes) ? data.verification.reasonCodes : [];
   if (data.health?.status === 'OUTAGE' || reasons.includes('SOURCE_HEALTH_UNAVAILABLE')) {
@@ -119,13 +114,12 @@ export function verificationPresentation(data, state = presentationState(data)) 
   return {tone: 'withheld', message: 'AI commentary withheld: the response failed the required format or consistency checks. The available source data is shown separately.'};
 }
 
-// What the news card says. A brief without headlines says why (W76), or that it did not record it.
-const RELEASES = {
-  delivered: 'Main releases since the last brief, each linked to its publisher. The AI may cite these lines; it has not read the releases.',
-  quiet: 'No main release since the last brief.',
-  partial: 'None found.',
-  failed: 'The official publishers could not be read for this brief, so it lists no releases.',
-  unknown: 'This brief lists no releases. It does not record why.',
+// The news card: its title, the hint under it, its lines, the notes below them, and an alert for the page's banner.
+// Since W77 it lists selected official releases, for readers only. Earlier briefs list headlines from a news feed, or
+// say why they have none (W76); those published before the outcome was recorded say only that.
+const RELEASES_HINT = {
+  US: 'Main statistics and Federal Reserve decisions published since the last brief, each linked to its publisher. Company news and other policy are not covered.',
+  CN: 'Main figures of the National Bureau of Statistics published since the last brief, each linked to the bureau. Company news and policy, the central bank’s included, are not covered.',
 };
 const NO_HEADLINES = {
   failed: ' could not be read for this brief, so it has no headlines.',
@@ -133,18 +127,17 @@ const NO_HEADLINES = {
   filtered: ' answered, but none of its entries could be used, so this brief has no headlines.',
 };
 export function newsPresentation(data) {
-  const {status, source, unread, also} = data.newsCoverage || {};
-  if (listsReleases(data)) {
-    const known = own(RELEASES, status) ? status : 'unknown';
-    const missing = unread.length && known !== 'failed' ? ' Not read for this brief: ' + unread.join(', ') + '.' : '';
-    return {status: known, title: 'Official releases', message: RELEASES[known] + missing, also: Array.isArray(also) ? also : []};
+  if (data.officialReleases) {
+    const {status, items, notes} = data.officialReleases;
+    return {title: 'Selected official releases', hint: RELEASES_HINT[data.edition] + ' The AI commentary does not use this list.', items, notes,
+      alert: status === 'failed' ? 'The official publishers could not be read for this brief, so it lists no releases.' : ''};
   }
-  const card = (outcome, message) => ({status: outcome, title: 'Headlines fetched for this brief', message, also: []});
-  if (Array.isArray(data.news) && data.news.length) {
-    return card('delivered', 'Each title was fetched for this edition and may be cited by the AI, which has not read the articles. Publication dates were not captured.');
-  }
-  if (text(source) && own(NO_HEADLINES, status)) return card(status, source + NO_HEADLINES[status]);
-  return card('unknown', 'This brief has no headlines. It does not record whether its news source answered.');
+  const items = (data.news || []).map((item, index) => ({key: headlineKey(item, index, data.schemaVersion === undefined), text: item.title, url: item.url}));
+  const card = (hint, alert = '') => ({title: 'Headlines fetched for this brief', hint, items, notes: [], alert});
+  if (items.length) return card('Each title was fetched for this edition and may be cited by the AI, which has not read the articles. Publication dates were not captured.');
+  const {source, status} = data.newsCoverage || {};
+  if (!text(source) || !own(NO_HEADLINES, status)) return card('This brief has no headlines. It does not record whether its news source answered.');
+  return card(source + NO_HEADLINES[status], status === 'failed' ? source + NO_HEADLINES.failed : '');
 }
 
 // ---- Scheduled releases (W31) ----

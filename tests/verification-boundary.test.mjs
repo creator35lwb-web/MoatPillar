@@ -126,7 +126,7 @@ for (const edition of ['US','CN']) {
     assert.doesNotMatch(r.message,/Markets remain uncertain|evidence:/);assert.match(r.message,/-2\.00%/);
   });
   test(`${edition}: commentary stays in full when only its markup passes Telegram's limit`,()=>{
-    // A release links to its source where it is listed and where it is cited; the addresses are markup, not text.
+    // Cited headlines link to their sources; long addresses (Google News, for one) are markup, not text.
     const data=groundTruth(edition);
     data.headlinesList=Array.from({length:6},(_,i)=>'Example source headline about markets, story '+'ABCDEF'[i]+'.');
     data.headlinesLinks=Array.from({length:6},(_,i)=>'https://news.example.com/rss/articles/'+'CBMi'.repeat(100)+'ABCDEF'[i]);
@@ -137,7 +137,7 @@ for (const edition of ['US','CN']) {
     assert.ok(r.message.length>4096,'the HTML alone is over the limit');
     assert.ok(telegramText(r.message).length<=4096,'the text Telegram counts fits');
     assert.doesNotMatch(r.message,/Detailed commentary omitted|Digest shortened/);
-    assert.equal((r.message.match(/<a href="https:\/\/news\.example\.com\//g)||[]).length,12);
+    assert.equal((r.message.match(/<a href="https:\/\/news\.example\.com\//g)||[]).length,6);
     assert.equal((r.message.match(/evidence:/g)||[]).length,6);
   });
   test(`${edition}: oversized source summary preserves a bounded, complete digest`,()=>{
