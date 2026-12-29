@@ -78,7 +78,7 @@ function newsNotice({source, status}) {
   const none = '📰 <b>NO HEADLINES</b> - ';
   switch (status) {
     case 'delivered': return '';
-    case 'failed': return '⚠️ <b>NEWS UNAVAILABLE</b> - ' + source + ' could not be read today, so this brief has no headlines.\n\n';
+    case 'failed': return '⚠️ <b>NEWS UNAVAILABLE</b> - ' + source + ' could not be read for this brief, so it has no headlines.\n\n';
     case 'empty': return none + source + ' answered, but listed none.\n\n';
     case 'filtered': return none + source + ' answered, but none of its entries could be used.\n\n';
     // In a full outage the notice above already says that nothing loaded.
@@ -348,7 +348,9 @@ const trackRecord = '🎯 <b>TRACK RECORD</b> <code>' + d.trackRecordAccuracy + 
 
 // The closing section opens with a header like every other section, not a drawn rule: a line of
 // box-drawing characters wraps or stops short on narrow screens and reads as decoration.
-const creditLine = MP_SOURCES.credited(boundaryData, EDITION).map(source => esc(source.short)).join(' · ') || 'No source answered this run.';
+// A source can answer and still supply nothing (an empty news feed), so an empty line says what the brief
+// lacks, not that every source was silent (W79).
+const creditLine = MP_SOURCES.credited(boundaryData, EDITION).map(source => esc(source.short)).join(' · ') || 'No usable data for this brief.';
 const footer = 'ℹ️ <b>ABOUT THIS BRIEF</b>' +
   (checkedLine ? '\n' + checkedLine : '') +
   '\n📎 <i>' + creditLine + '</i>' +

@@ -56,7 +56,7 @@ Approved commentary then passes two editorial rules. `analysis-policy.js` remove
 
 Headline references retain their original `headline_N` identity when earlier items are missing. A reference must resolve to an actual bounded title. A source URL may be null; supplied links must use HTTP(S), and the dashboard labels unavailable links. Title existence does not validate the underlying story or the model's interpretation.
 
-A brief without headlines says why. The fetch records whether the news source delivered headlines, answered with an empty list, answered with entries that had no usable title, or failed (refused, timed out, or returned something that is not a feed). The post and the dashboard show that outcome apart from the notice about missing readings. `source-credits.js` then credits a source only when something in the brief came from it, so a source that failed is not listed.
+A brief without headlines says why. The fetch records whether the news source delivered headlines, answered with an empty list, answered with entries that had no usable title, or failed (refused, timed out, or returned something that is not a feed). The post and the dashboard show that outcome apart from the notice about missing readings. `source-credits.js` then credits a source only when something in the brief came from it, so a source that failed, or answered with nothing usable, is not listed. When no source supplied anything, the post's source line reads "No usable data for this brief".
 
 ## Dashboard contract
 

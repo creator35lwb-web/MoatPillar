@@ -48,7 +48,7 @@ function briefWith(edition, fetched, health = {status: 'OK', missing: [], suspec
 const contractErrors = (edition, payload) => validateDashboardData(payload, {edition, now: NOW}).errors;
 
 const POST_NOTE = {
-  failed: source => '⚠️ <b>NEWS UNAVAILABLE</b> - ' + source + ' could not be read today, so this brief has no headlines.',
+  failed: source => '⚠️ <b>NEWS UNAVAILABLE</b> - ' + source + ' could not be read for this brief, so it has no headlines.',
   empty: source => '📰 <b>NO HEADLINES</b> - ' + source + ' answered, but listed none.',
   filtered: source => '📰 <b>NO HEADLINES</b> - ' + source + ' answered, but none of its entries could be used.',
 };
@@ -122,8 +122,23 @@ for (const edition of ['US', 'CN']) {
     const {message} = pipeline(edition, validAnalysis(edition), {data: {_health: {status: 'OUTAGE', failed: [{source: 'ALL', code: 'NO_DATA', msg: ''}], missing: ['ALL']}}});
     assert.match(message, /DATA OUTAGE/);
     assert.doesNotMatch(message, /NO HEADLINES|NEWS UNAVAILABLE/);
-    assert.match(message, /📎 <i>No source answered this run\.<\/i>/);
+    assert.match(message, /📎 <i>No usable data for this brief\.<\/i>/);
   });
+
+  // The independent review of 2026-12-29 (W79) found a notice saying "MarketWatch answered" above a source line saying
+  // "No source answered this run". Every other source is refused here, so the fetch itself reports the outage.
+  for (const [name, [answer, status]] of Object.entries(answers(edition))) {
+    test(`${edition}: with no market reading at all, ${name} leaves the notice and the source line in agreement`, async () => {
+      const fetched = await fetchedNews(edition, answer);
+      assert.equal(fetched._health.status, 'OUTAGE');
+      const {message, payload} = pipeline(edition, validAnalysis(edition), {data: fetched});
+      assert.equal(payload, null, 'nothing to publish, so the dashboard keeps the edition before');
+      assert.match(message, /DATA OUTAGE/);
+      for (const [kind, note] of Object.entries(POST_NOTE)) assert.equal(message.includes(note(source)), kind === status, kind + ' note');
+      assert.ok(message.includes('📎 <i>' + (status === 'delivered' ? source : 'No usable data for this brief.') + '</i>'));
+      assert.doesNotMatch(message, /No source answered/);
+    });
+  }
 }
 
 test('China: the source of the CPI figure decides who is credited for it', () => {
