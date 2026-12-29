@@ -116,7 +116,7 @@ function shillerCapeFromE10(doc, price, now) {
 
 // The entries of a news feed, each with its raw title and link.
 function feedEntries(rssResponse) {
-  const tag = (block, name) => new RegExp('<' + name + '>([\\s\\S]*?)</' + name + '>').exec(block)?.[1] || '';
+  const tag = (block, name) => new RegExp(String.raw`<${name}>([\s\S]*?)</${name}>`).exec(block)?.[1] || '';
   const blocks = rssResponse.match(/<item>[\s\S]*?<\/item>/g);
   if (blocks) return blocks.map(block => ({ title: tag(block, 'title'), link: tag(block, 'link') }));
   // No usable item blocks: keep the bare titles, without links. The first is the feed's own, and so is the one

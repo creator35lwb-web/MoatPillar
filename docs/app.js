@@ -327,7 +327,7 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
     var undated = undatedNotice(suspect);
     // The news feed has its own notice: the status above counts readings only (W76).
     var news = newsPresentation(data);
-    var missedNews = news && news.status === 'failed' ? news.message : '';
+    var missedNews = news?.status === 'failed' ? news.message : '';
     var after = [undated, missedNews].filter(Boolean).map(function (notice) { return ' ' + notice; }).join('');
     suspect = suspect.filter(function (s) { return s.check !== 'session'; });
     if (h.status === 'OUTAGE') set('Data outage.', 'Most live sources failed to load this run. Values below may be missing.' + after);
