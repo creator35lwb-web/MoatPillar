@@ -62,12 +62,15 @@ export function us({feeds = {}, pages = {}, previous = {}, served, cpi = '2026-1
 }
 
 // The China fetch on a list with the given new releases, or on whole list `pages`. A release's page answers with what
-// `releases` holds for its id, and is refused otherwise; `closed` gives the time of the CSI 300's quote.
+// `releases` holds for its id, or with one of a list at each request, and is refused otherwise; `closed` gives the time
+// of the CSI 300's quote.
 export function china({rows = [], pages = [listing(...rows, LISTED_BEFORE)], releases = {}, previous = {}, served, closed, now, edit}) {
+  const turns = Object.fromEntries(Object.entries(releases).map(([id, page]) => [id, [page].flat()]));
+  const pageOf = id => (turns[id]?.length > 1 ? turns[id].shift() : turns[id]?.[0]) ?? upstream();
   return runFetchingNode('Fetch All China Market Data', ({url}) => {
     const brief = published(url, 'latest-cn.json', previous, served);
     if (brief !== undefined) return brief;
-    if (url.startsWith(LISTING + '20')) return answer(releases[/([^/]+)\.html$/.exec(url)[1]] ?? upstream());
+    if (url.startsWith(LISTING + '20')) return answer(pageOf(/([^/]+)\.html$/.exec(url)[1]));
     if (url.startsWith(LISTING)) return answer(pages[url === LISTING ? 0 : Number(/index_(\d+)/.exec(url)[1])] ?? listing());
     if (closed && url.includes('000300.SS')) return yahooChart({exchange: 'CN', bars: [], price: 4000, marketTime: Date.parse(closed) / 1000});
     throw upstream();

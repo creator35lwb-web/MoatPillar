@@ -386,6 +386,12 @@ test('China: a full day is listed whole, and a run short of time still names eac
     ['Property development investment', true], ['Home prices in 70 cities', false]]);
   // From the next brief on, nothing more is read.
   assert.ok(!(await china({...request, previous: follow(run, '2026-12-15T08:31:00Z'), now: '2026-12-16T08:31:00Z'})).requested.some(({url}) => url.includes('/202612/')));
+  // A page that fails is asked once more. A second failure leaves the release named, without its figure.
+  const slow = new Error('timeout of 20000ms exceeded'), page = releases.r3;
+  for (const [answers, asked, figure] of [[[page], 1, true], [[slow, page], 2, true], [[slow, slow, page], 2, false]]) {
+    const once = await china({...request, rows: [rows[3]], releases: {r3: answers}});
+    assert.deepEqual([once.requested.filter(({url}) => url.endsWith('/r3.html')).length, / rose 1\.0% /.test(sentences(once)[0]), failures(once).includes('Retail sales release')], [asked, figure, !figure]);
+  }
   const short = await china({...request, edit: code => code.replace('hasTime: () => msLeft() > RETRY_RESERVE_MS', 'hasTime: () => false')});
   assert.ok(!short.requested.some(({url}) => url.includes('/202612/')));
   assert.deepEqual([news(short).items.length, sentences(short).every(text => text.endsWith(': released; see the publisher\'s page for the figures.'))], [5, true]);

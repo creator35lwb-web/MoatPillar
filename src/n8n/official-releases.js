@@ -339,6 +339,14 @@ const MP_RELEASES = (function () {
     return {status, checked, notes: opening ? [opening, ...notes] : notes, items};
   }
 
+  // The bureau's server is slow at times and quick a moment later: of 76 pages read on 30 December 2026, nine took more
+  // than the 20 seconds a request may last. So a page that fails is asked once more while there is time.
+  async function askTwice(ask, hasTime) {
+    try { return await ask(); } catch (e) {
+      if (!hasTime()) throw e;
+      return ask();
+    }
+  }
   async function assemble({events, unread, checked}, {order, page, record, text, fail, hasTime, now, gap, close}) {
     const clock = {...record, now, gap, close};
     // A publisher's list runs from the newest down, so of two entries for one release the first stands.
@@ -346,7 +354,7 @@ const MP_RELEASES = (function () {
     for (const event of found) {
       const readPage = event.series.statement ?? page;
       if (!readPage || event.undated || !hasTime()) continue;
-      try { readPage(await text(event.url), event); } catch (e) { fail(event.series.name + ' release', e); }
+      try { readPage(await askTwice(() => text(event.url), hasTime), event); } catch (e) { fail(event.series.name + ' release', e); }
     }
     // Asked again: with its exact time read, a release can prove older than the list.
     const fresh = found.filter(event => isNew(event, clock)).sort((a, b) => order.indexOf(a.series) - order.indexOf(b.series));
