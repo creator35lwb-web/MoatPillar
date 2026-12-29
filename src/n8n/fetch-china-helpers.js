@@ -1,6 +1,6 @@
-// Parsers for China's official sources (W32): China Securities Index Co., ChinaBond, the National
-// Interbank Funding Center and the National Bureau of Statistics. Each returns null when the page
-// does not carry what it should, so the caller records a failure and the field stays N/A. No key.
+// Parsers for China's official sources (W32): China Securities Index Co., ChinaBond and the National
+// Bureau of Statistics. Each returns null when the page does not carry what it should, so the caller
+// records a failure and the field stays N/A. No key.
 // Tags are removed by scanning once, character by character, so a hostile page cannot slow the run.
 function stripTags(html) {
   let out = '', inTag = false;
@@ -55,17 +55,6 @@ function parseChinaBondCurve(html) {
     if (cells[0] !== '中债国债收益率曲线' || !/^\d{4}-\d{2}-\d{2}$/.test(cells[1] || '')) continue;
     const y10 = Number(cells[8]);
     if (Number.isFinite(y10) && y10 > 0 && y10 < 10) return { date: cells[1], y10 };
-  }
-  return null;
-}
-
-// NIFC returns the Loan Prime Rate fixings newest first: {"5Y":"3.50","1Y":"3.00","showDateCN":"2026-09-20"}.
-function parseLpr(json) {
-  const records = json && Array.isArray(json.records) ? json.records : [];
-  for (const record of records) {
-    if (!record || !/^\d{4}-\d{2}-\d{2}$/.test(String(record.showDateCN || ''))) continue;
-    const lpr1Y = Number(record['1Y']), lpr5Y = Number(record['5Y']);
-    if ([lpr1Y, lpr5Y].every(v => Number.isFinite(v) && v > 0 && v < 10)) return { date: record.showDateCN, lpr1Y, lpr5Y };
   }
   return null;
 }

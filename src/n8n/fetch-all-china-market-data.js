@@ -1,7 +1,7 @@
 // ============================================
 // FETCH ALL MARKET DATA - MarketPulse v6.0 (CN)
 // China Market Edition
-// Data Sources: Yahoo Finance, World Bank, China Securities Index Co., ChinaBond, NIFC, NBS, Google News
+// Data Sources: Yahoo Finance, World Bank, China Securities Index Co., ChinaBond, NBS, Google News
 // ============================================
 
 
@@ -49,9 +49,11 @@ const results = {
   csi300MarketTime: null,
   headlinesList: [],
   headlinesCount: 0,
-  // Valuation, rates, trend and monthly prices (W32). Each value carries its own date.
+  // Valuation, bond yield, trend and monthly prices (W32). Each value carries its own date.
   csi300PE: 'N/A', csi300PEDate: 'N/A', csi300Turnover: 'N/A', csi300VsMa200: 'N/A', maSignal: 'N/A',
   cgb10Y: 'N/A', cgb10YDate: 'N/A',
+  // The loan prime rate has no source: its publisher's website allows no reuse without written consent (W80).
+  // The AI prompts still name the rate, so it reads N/A there, and a value that reads N/A is never cited.
   lpr1Y: 'N/A', lpr5Y: 'N/A', lprDate: 'N/A',
   ppiValue: 'N/A', ppiMonth: 'N/A', pmiValue: 'N/A', pmiNonMfg: 'N/A', pmiMonth: 'N/A',
   cpiSource: 'World Bank'
@@ -165,17 +167,6 @@ try {
     else fail('ChinaBond 10Y', new Error('curve row not found'));
   }
 } catch (e) { fail('ChinaBond 10Y', e); }
-
-// --- 2c. LOAN PRIME RATE (National Interbank Funding Center) ---
-try {
-  if (msLeft() > RETRY_RESERVE_MS) {
-    const end = new Date(), start = new Date(end.getTime() - 90 * 86400000);
-    const lpr = parseLpr(await safeFetch({ method: 'GET', timeout: 20000,
-      url: 'https://www.chinamoney.com.cn/ags/ms/cm-u-bk-currency/LprHis?lang=CN&strStartDate=' + isoDay(start) + '&strEndDate=' + isoDay(end) + '&pageNum=1&pageSize=20' }));
-    if (lpr) { results.lpr1Y = lpr.lpr1Y.toFixed(2) + '%'; results.lpr5Y = lpr.lpr5Y.toFixed(2) + '%'; results.lprDate = lpr.date; }
-    else fail('NIFC LPR', new Error('no fixing in the response'));
-  }
-} catch (e) { fail('NIFC LPR', e); }
 
 // --- 3. FETCH CHINA ECONOMIC DATA (World Bank API) ---
 
