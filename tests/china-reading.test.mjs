@@ -94,17 +94,17 @@ test('pipeline: the China digest and dashboard carry the reading, the new rows a
   assert.deepEqual(check.errors, []); assert.equal(check.ok, true);
   assert.equal(r.payload.longTermReading.version, 'ltr.cn.v1'); assert.equal(r.payload.longTermReading.valuation.label, 'Fair');
   assert.equal(r.payload.longTermReading.stocksVsBonds.basis, 'nominal'); assert.equal(r.payload.longTermReading.measures.csi300PE.asOf, '2026-10-13');
-  assert.deepEqual(r.payload.economic.map(row => row.factKey), ['gdpValue', 'cpiValue', 'unemploymentValue', 'ppiValue', 'pmiValue', 'lpr1Y', 'lpr5Y', 'cgb10Y', 'csi300PE', 'csi300Turnover']);
+  assert.deepEqual(r.payload.economic.map(row => row.factKey), ['gdpValue', 'cpiValue', 'unemploymentValue', 'ppiValue', 'pmiValue', 'cgb10Y', 'csi300PE', 'csi300Turnover']);
   assert.deepEqual(r.payload.economic.find(row => row.factKey === 'cpiValue'), {label: 'Inflation/CPI', period: 'Sep 2026', factKey: 'cpiValue', value: '+0.9%'});
-  assert.deepEqual(r.payload.sources, ['Yahoo Finance', 'China Securities Index Co.', 'ChinaBond', 'NIFC', 'National Bureau of Statistics of China (www.stats.gov.cn)', 'World Bank']);
+  assert.deepEqual(r.payload.sources, ['Yahoo Finance', 'China Securities Index Co.', 'ChinaBond', 'National Bureau of Statistics of China (www.stats.gov.cn)', 'World Bank']);
   assert.match(r.message, /🧭 <b>LONG-TERM READING<\/b>/); assert.match(r.message, /CSI 300 P\/E <code>13\.10<\/code> <i>\(2026-10-13\)<\/i>/);
   assert.match(r.message, /vs 10Y government bond <code>1\.65%<\/code> <i>\(nominal\)<\/i>/);
-  assert.match(r.message, /📈 <b>TREND<\/b> CSI 300 <code>-9\.9%<\/code>/); assert.match(r.message, /LPR 1Y <code>3\.00%<\/code>/); assert.match(r.message, /TURNOVER<\/b> CSI 300 <code>¥368bn<\/code>/);
+  assert.match(r.message, /📈 <b>TREND<\/b> CSI 300 <code>-9\.9%<\/code>/); assert.match(r.message, /🏦 <b>RATES<\/b> 10Y bond <code>1\.65%<\/code>\n/); assert.match(r.message, /TURNOVER<\/b> CSI 300 <code>¥368bn<\/code>/);
   assert.match(r.message, /PPI <code>\+5\.0%<\/code> \(Sep 2026\) · PMI <code>50\.1<\/code> \(Sep 2026\)/);
   // Every cited new key renders its evidence under the claim, with a reader-facing label.
   assert.match(r.message, /evidence: CSI 300 vs 200D-MA -9\.9%; Trend Signal Death Cross/);
   assert.match(r.message, /evidence: PPI \+5\.0%; CPI \+0\.9%/); assert.match(r.message, /evidence: CSI 300 P\/E 13\.10/);
-  assert.match(r.message, /Yahoo Finance · CSI · ChinaBond · NIFC · NBS \(www\.stats\.gov\.cn\) · World Bank<\/i>/);
+  assert.match(r.message, /Yahoo Finance · CSI · ChinaBond · NBS \(www\.stats\.gov\.cn\) · World Bank<\/i>/);
   assert.ok(r.message.length <= 3900, 'message is ' + r.message.length + ' characters');
   for (const tag of ['b', 'i', 'code', 'pre', 'blockquote']) {
     assert.equal((r.message.match(new RegExp('<' + tag + '[ >]', 'g')) || []).length, (r.message.match(new RegExp('</' + tag + '>', 'g')) || []).length, tag + ' tags balance');
@@ -114,6 +114,17 @@ test('pipeline: the China digest and dashboard carry the reading, the new rows a
   assert.equal(validateDashboardData(tampered, {edition: 'CN', now}).ok, false);
   const wrongBasis = structuredClone(r.payload); delete wrongBasis.longTermReading.stocksVsBonds.basis;
   assert.ok(validateDashboardData(wrongBasis, {edition: 'CN', now}).errors.some(e => e.includes('stocksVsBonds.basis')));
+});
+
+test('without a loan prime rate the China brief keeps the bond yield, and names neither the rate nor its source (W80)', () => {
+  const fixture = publishedSourceFixture('CN');
+  const combined = runNode('combine-all-data1', [{json: {...fixture.data, ...OCT14, lpr1Y: 'N/A', lpr5Y: 'N/A', lprDate: 'N/A'}}], {state: {}})[0].json;
+  const r = pipeline('CN', fixture.analysis, {data: combined});
+  assert.match(r.message, /\n🏦 <b>RATES<\/b> 10Y bond <code>1\.65%<\/code>\n/);
+  assert.ok(r.payload.economic.some(row => row.factKey === 'cgb10Y' && row.value === '1.65%'));
+  // Neither the post, nor the dashboard file, nor the summary the AI reads.
+  assert.doesNotMatch([r.message, JSON.stringify(r.payload), combined.longTermSummary].join('\n'), /lpr|loan prime|nifc/i);
+  assert.deepEqual(validateDashboardData(r.payload, {edition: 'CN', now: Date.parse('2026-09-10T12:05:00Z')}).errors, []);
 });
 
 test('without the new sources the China edition still publishes as before: no reading block, no reading key, the three annual rows', () => {

@@ -26,7 +26,6 @@ The workflow code in this repository fetches public data from these providers. T
 -   [National Bureau of Statistics of China](https://www.stats.gov.cn/): monthly figures and official releases
 -   [China Securities Index](https://www.csindex.com.cn/): index valuation
 -   [ChinaBond](https://yield.chinabond.com.cn/): government bond yields
--   [National Interbank Funding Center](https://www.chinamoney.com.cn/): the loan prime rate
 
 ---
 

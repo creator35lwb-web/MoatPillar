@@ -41,7 +41,6 @@ for (const [name, error] of [['Fetch Stock Prices', 'HTTP 403'], ['Fetch CN Stoc
 const CN_FIXTURES = [
   ['csindex.com.cn', () => JSON.parse(readFileSync('tests/fixtures/cn/csi-perf-october.json', 'utf8'))],
   ['chinabond.com.cn', () => readFileSync('tests/fixtures/cn/chinabond-history.html', 'utf8')],
-  ['chinamoney.com.cn', () => JSON.parse(readFileSync('tests/fixtures/cn/nifc-lpr.json', 'utf8'))],
   ['stats.gov.cn/sj/zxfb/2026', () => readFileSync('tests/fixtures/cn/nbs-pmi.html', 'utf8')],
   ['stats.gov.cn/sj/zxfb/', () => readFileSync('tests/fixtures/cn/nbs-listing.html', 'utf8')],
 ];
@@ -82,11 +81,11 @@ function marketResponse({ url }, now = FETCH_NOW) {
   throw new Error('an address this test does not know: ' + url);
 }
 
-// US: seven Yahoo quotes and the two contracts behind gold and oil. CN: six Yahoo charts and gold's contract, CSI, ChinaBond, NIFC, three World Bank series, the NBS listing and the last published brief; the
+// US: seven Yahoo quotes and the two contracts behind gold and oil. CN: six Yahoo charts and gold's contract, CSI, ChinaBond, three World Bank series, the NBS listing and the last published brief; the
 // PMI page is requested only when the listing links one (W32). The US also reads three publishers' feeds (W77). The China run is clocked after the close of
 // the CSI fixture's last session (2026-10-13), whose official closes date the CSI 300's change.
 const OCT13_RUN = Date.parse('2026-10-13T09:00:00Z');
-for (const [edition, name, expectedRequests] of [['US', 'Fetch All Market Data', 23], ['CN', 'Fetch All China Market Data', 16]]) {
+for (const [edition, name, expectedRequests] of [['US', 'Fetch All Market Data', 23], ['CN', 'Fetch All China Market Data', 15]]) {
   test(`${edition}: shared market helpers retain source requests and health signals`, async () => {
     const now = edition === 'CN' ? OCT13_RUN : FETCH_NOW;
     const { data, requested } = await runFetchingNode(name, options => marketResponse(options, now), undefined, now);
@@ -124,11 +123,13 @@ for (const [edition, name, expectedRequests] of [['US', 'Fetch All Market Data',
       assert.equal(data.gold, '$105.00');
       assert.deepEqual([data.usdCny, data.usdCnyChange], ['6.7320', '+2.00%']);
       assert.equal(data.csi300MarketTime, closeTime('CN', '2026-10-13'));
-      // W32: the valuation, the bond yield, the policy rates and the monthly prices, each with its own date.
+      // W32: the valuation, the bond yield and the monthly prices, each with its own date.
       assert.equal(data.csi300PE, '13.10'); assert.equal(data.csi300PEDate, '2026-10-13');
       assert.equal(data.csi300Turnover, '442'); assert.equal(data.csi300VsMa200, 'N/A');
       assert.equal(data.cgb10Y, '1.65%'); assert.equal(data.cgb10YDate, '2026-10-14');
-      assert.deepEqual([data.lpr1Y, data.lpr5Y, data.lprDate], ['3.00%', '3.50%', '2026-09-20']);
+      // W80: the loan prime rate's website allows no reuse, so nothing asks it, and the rate reads N/A.
+      assert.ok(!requested.some(request => request.url.includes('chinamoney')));
+      assert.deepEqual([data.lpr1Y, data.lpr5Y, data.lprDate], ['N/A', 'N/A', 'N/A']);
       assert.deepEqual([data.cpiValue, data.cpiYear, data.cpiSource], ['+0.9%', 'Sep 2026', 'NBS']);
       assert.deepEqual([data.ppiValue, data.ppiMonth], ['+5.0%', 'Sep 2026']);
       assert.deepEqual([data.pmiValue, data.pmiNonMfg, data.pmiMonth], ['50.1', '50.2', 'Sep 2026']);
