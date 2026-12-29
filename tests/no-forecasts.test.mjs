@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
-import {validAnalysis, pipeline} from './helpers/n8n.mjs';
+import {validAnalysis, pipeline, publishedSourceFixture} from './helpers/n8n.mjs';
 import {verificationPresentation} from '../docs/dashboard-state.mjs';
 
 // The brief describes what the dated evidence shows and never says where prices go next (W70).
@@ -35,6 +35,21 @@ const FORECASTS = [
   // Set phrases.
   'The market is due for a correction.', 'Equities are vulnerable to a deeper pullback.', 'Futures point to a weaker open.', 'The trend favours higher equity prices.',
   'A pullback cannot be ruled out for stocks.', 'Improving breadth bodes well for equities.', 'More volatility lies ahead for the market.', 'Technical damage leaves stocks open to further losses.',
+  // From the independent review of 2026-12-29: the short name, and a price level where only a closing time was expected.
+  'The S&P will rise tomorrow.', 'Stocks may close at record highs tomorrow.', 'The Hang Seng could close at a new low tomorrow.',
+  // The same family: opening, closing or resuming at a level.
+  'The market will open at a fresh peak.', 'Stocks may close on a high note.', 'Equities could open on a weaker footing.', 'The index could reopen lower.', 'Shares may close for the week in the red.',
+  'The market will be open to further selling.', 'The rally may resume.', 'The Hang Seng may close the gap with mainland peers.',
+  // A word that can read the past, used for what comes next.
+  'Stocks may look to recover.', 'The market could offer gains.', 'Stocks could mean-revert.', 'The pullback may be a sign of further declines.', 'The move may signal a rebound in stocks.',
+  'Stocks may follow earnings higher.', 'The market may have bottomed.', 'Stocks may have further to fall.', 'Prices are due to fall.',
+  // An aside, a possessive or a pronoun between the price and the verb; and the move itself as the subject.
+  'Stocks, however, could fall.', 'The S&P, buoyed by technology, may extend its run.', 'Equities (and bonds) may struggle.', "The market's climb may stall.", "The index's run may fade.",
+  'Stocks rose, but they may fall back.', 'The index rose, though it could slip again.', 'The decline may continue.', 'The downtrend may persist.', 'Selling pressure may ease.', 'The bulls will remain in control.',
+  // More set phrases.
+  'Risks are tilted to the downside for stocks.', 'The odds of a pullback in stocks are rising.', 'Stocks are headed higher.', 'This sets the stage for a rebound.', 'Upside for equities appears capped.',
+  'The worst may be over for equities.', 'A bottom may be forming in Chinese stocks.', 'The sell-off in stocks is not over.', 'Stocks have yet to bottom.', 'Expect further volatility in equities.',
+  'There is room for further gains in gold.', 'Headlines may rattle the market.', 'Stocks can climb from here.', 'The next leg for stocks needs earnings.',
 ];
 const DESCRIPTIONS = [
   'The index rose in the last session.', 'The index rose in the latest session.', 'Broad equity indices nudged higher and the market remains anchored above its long‑term trend, suggesting continued, though limited, buying interest.',
@@ -50,6 +65,16 @@ const DESCRIPTIONS = [
   'Stocks fell as tariffs could hurt exports.', 'Discussed topics may impact the market.', 'Broad equities showed signs of continued strength since October.',
   'Stocks posted gains ahead of the holiday.', "Stocks closed higher before next week's inflation report.", 'Factory activity contracted, which may weigh on growth.',
   'Job gains may slow.', 'Investors may continue to weigh stocks against bonds.',
+  // Opening hours.
+  'The market will close at noon tomorrow.', 'The market will open as usual on Monday.', 'Markets will be closed at the weekend.', 'The market will reopen on Monday.', 'Stock trading will resume at noon.',
+  "Mainland markets may close early on New Year's Eve.",
+  // What already happened, also when it is not certain.
+  'Stocks may have slipped on profit-taking.', 'Prices may already include the news.', 'The move in stocks may be due to thin turnover.', 'Momentum in technology trading may be waning.', 'Stocks may appear calm.',
+  // The economy, other people, an empty "it", and price against value.
+  'The decline in exports may continue.', 'Export weakness may persist.', "Oil's drop signals further weakness in demand.", 'The gauge of factory activity may slip.', 'The composite PMI may recover.',
+  'Wall Street analysts may revise their estimates.', 'S&P Global may revise its rating.', 'Stocks fell as policymakers signaled they may ease rules.',
+  'Market strategists suggest that it may be time to look past technology stocks.', 'Price should be weighed against value.', 'A lower price would widen the margin of safety.',
+  'The market may be wrong about a business.', 'Downside risk remains significant for stocks.', 'Risk of permanent loss depends on the price paid.',
 ];
 
 test('a sentence that says where prices go next is recognized, also as a possibility', () => {
@@ -110,11 +135,23 @@ for (const edition of ['US', 'CN']) {
   });
 
   test(`${edition}: a description passes untouched`, () => {
-    const analysis = {...bullish(edition), interpretation: 'The index rose in the last session.'};
-    const run = pipeline(edition, analysis);
-    assert.equal(run.payload.analysis.interpretation, analysis.interpretation);
-    assert.deepEqual([...run.data._verification.notes], []);
-    assert.equal(run.payload.analysis.claims.length, 3);
+    // A closing time is a schedule, not a price.
+    for (const interpretation of ['The index rose in the last session.', 'The market will close at noon tomorrow.']) {
+      const run = pipeline(edition, {...bullish(edition), interpretation});
+      assert.equal(run.payload.analysis.interpretation, interpretation);
+      assert.ok(run.message.includes(interpretation));
+      assert.deepEqual([...run.data._verification.notes], []);
+      assert.equal(run.payload.analysis.claims.length, 3);
+      assert.equal(run.state.mpLedger[edition].length, 1);
+    }
+  });
+
+  test(`${edition}: the rule knows every price the brief prints by its name`, () => {
+    const {data, analysis} = publishedSourceFixture(edition);
+    const rows = /<b>MARKETS<\/b>\n<pre>([^<]+)<\/pre>/.exec(pipeline(edition, analysis, {data}).message)[1].replaceAll('&amp;', '&').split('\n');
+    assert.equal(rows.length, edition === 'US' ? 7 : 6);
+    // Commentary with a digit is withheld before this rule, so a model writes "the S&P", not "the S&P 500".
+    for (const name of rows.map(row => row.split(/\s{2,}/)[0].replace(/ \d+$/, ''))) assert.equal(forecast.predicts(`The ${name} will rise tomorrow.`), true, name);
   });
 
   test(`${edition}: a forecasting claim goes out with its evidence while the view still stands`, () => {
@@ -143,11 +180,12 @@ for (const edition of ['US', 'CN']) {
       assert.match(verificationPresentation(run.payload).message, /withheld because it included a price forecast\./);
       assert.equal(run.state.mpLedger, undefined, 'a withheld commentary stores no call');
     }
-    for (const interpretation of ['Stocks could fall further.', 'U.S. stocks could rise tomorrow.']) {
+    for (const interpretation of ['Stocks could fall further.', 'U.S. stocks could rise tomorrow.', 'The S&P will rise tomorrow.',
+      'Stocks may close at record highs tomorrow.', 'The Hang Seng could close at a new low tomorrow.']) {
       const run = pipeline(edition, {...bullish(edition), interpretation});
       assert.deepEqual([...run.data._verification.reasonCodes], ['FORECAST_ONLY_TEXT']);
-      assert.equal(run.state.mpLedger, undefined);
-      assert.doesNotMatch(run.message, /could (?:fall|rise)|U\.S\./);
+      assert.equal(run.state.mpLedger, undefined, 'no call is stored');
+      assert.doesNotMatch(run.message.replaceAll('&amp;', '&'), /could (?:fall|rise|close)|may close|will rise|U\.S\./);
     }
   });
 
