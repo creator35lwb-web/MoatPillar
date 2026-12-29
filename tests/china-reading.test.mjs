@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
 import L from '../src/n8n/long-term-reading.js';
 import policy from '../src/n8n/analysis-policy.js';
 import {validateDashboardData} from '../.github/scripts/validate-dashboard-data.mjs';
@@ -99,7 +101,7 @@ test('pipeline: the China digest and dashboard carry the reading, the new rows a
   assert.deepEqual(r.payload.sources, ['Yahoo Finance', 'China Securities Index Co.', 'ChinaBond', 'National Bureau of Statistics of China (www.stats.gov.cn)', 'World Bank']);
   assert.match(r.message, /🧭 <b>LONG-TERM READING<\/b>/); assert.match(r.message, /CSI 300 P\/E <code>13\.10<\/code> <i>\(2026-10-13\)<\/i>/);
   assert.match(r.message, /vs 10Y government bond <code>1\.65%<\/code> <i>\(nominal\)<\/i>/);
-  assert.match(r.message, /📈 <b>TREND<\/b> CSI 300 <code>-9\.9%<\/code>/); assert.match(r.message, /🏦 <b>RATES<\/b> 10Y bond <code>1\.65%<\/code>\n/); assert.match(r.message, /TURNOVER<\/b> CSI 300 <code>¥368bn<\/code>/);
+  assert.match(r.message, /📈 <b>TREND<\/b> CSI 300 <code>-9\.9%<\/code>/); assert.match(r.message, /🏦 <b>RATES<\/b> 10Y bond <code>1\.65%<\/code> <i>\(2026-10-14\)<\/i>\n/); assert.match(r.message, /TURNOVER<\/b> CSI 300 <code>¥368bn<\/code>/);
   assert.match(r.message, /PPI <code>\+5\.0%<\/code> \(Sep 2026\) · PMI <code>50\.1<\/code> \(Sep 2026\)/);
   // Every cited new key renders its evidence under the claim, with a reader-facing label.
   assert.match(r.message, /evidence: CSI 300 vs 200D-MA -9\.9%; Trend Signal Death Cross/);
@@ -120,11 +122,38 @@ test('without a loan prime rate the China brief keeps the bond yield, and names 
   const fixture = publishedSourceFixture('CN');
   const combined = runNode('combine-all-data1', [{json: {...fixture.data, ...OCT14, lpr1Y: 'N/A', lpr5Y: 'N/A', lprDate: 'N/A'}}], {state: {}})[0].json;
   const r = pipeline('CN', fixture.analysis, {data: combined});
-  assert.match(r.message, /\n🏦 <b>RATES<\/b> 10Y bond <code>1\.65%<\/code>\n/);
+  assert.match(r.message, /\n🏦 <b>RATES<\/b> 10Y bond <code>1\.65%<\/code> <i>\(2026-10-14\)<\/i>\n/);
   assert.ok(r.payload.economic.some(row => row.factKey === 'cgb10Y' && row.value === '1.65%'));
   // Neither the post, nor the dashboard file, nor the summary the AI reads.
   assert.doesNotMatch([r.message, JSON.stringify(r.payload), combined.longTermSummary].join('\n'), /lpr|loan prime|nifc/i);
   assert.deepEqual(validateDashboardData(r.payload, {edition: 'CN', now: Date.parse('2026-09-10T12:05:00Z')}).errors, []);
+});
+
+// The page's own tile, run from docs/app.js.
+const TILE_SOURCE = /\n {2}function renderChinaRates\(tile, bond\) \{[\s\S]*?\n {2}\}\n/.exec(readFileSync('docs/app.js', 'utf8').replaceAll('\r\n', '\n'))[0];
+function ratesTile(payload) {
+  const parts = {'.curve-value': {}, '.curve-label': {}}, tile = {hidden: false, dataset: {}, querySelector: name => parts[name]};
+  vm.runInNewContext(TILE_SOURCE + 'renderChinaRates(tile, bond);', {tile, bond: payload.economic.find(row => row.factKey === 'cgb10Y')});
+  return tile.hidden ? null : [parts['.curve-value'].textContent, parts['.curve-label'].textContent];
+}
+test('the bond yield shows its own date, however old, and nothing stands in for a missing one (W82)', () => {
+  const brief = given => {
+    const fixture = publishedSourceFixture('CN');
+    const combined = runNode('combine-all-data1', [{json: {...fixture.data, ...OCT14, lpr1Y: 'N/A', lpr5Y: 'N/A', lprDate: 'N/A', ...given}}], {state: {}})[0].json;
+    return pipeline('CN', fixture.analysis, {data: combined});
+  };
+  // The day before the brief, as on every weekday, and the last curve before a holiday week.
+  for (const date of ['2026-10-13', '2026-09-30']) {
+    const {message, payload} = brief({cgb10YDate: date});
+    assert.match(message, new RegExp('\n🏦 <b>RATES</b> 10Y bond <code>1\\.65%</code> <i>\\(' + date + '\\)</i>\n'));
+    assert.deepEqual(ratesTile(payload), ['1.65%', '10-year government bond · as of ' + date]);
+  }
+  const undated = brief({cgb10YDate: 'N/A'});
+  assert.match(undated.message, /10Y bond <code>1\.65%<\/code>\n/);
+  const missing = brief({cgb10Y: 'N/A', cgb10YDate: 'N/A'});
+  assert.doesNotMatch(missing.message, /<b>RATES<\/b>|10Y|Stocks vs bonds|ChinaBond/);
+  assert.equal(ratesTile(missing.payload), null);
+  assert.doesNotMatch(JSON.stringify(missing.payload), /cgb10Y"|10Y government bond|ChinaBond|lpr/i);
 });
 
 test('without the new sources the China edition still publishes as before: no reading block, no reading key, the three annual rows', () => {
