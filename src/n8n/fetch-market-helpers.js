@@ -64,10 +64,10 @@ async function publishDatedCloses(quote, { results, health, request, now }) {
   console.error('🟠 [MarketPulse][SESSION] ' + quote.nameChange + ' unavailable: ' + dated.reason);
 }
 
-// Year-over-year change of a monthly FRED series, from the newest month whose same month a year
-// earlier has a value. FRED marks a month that was never published with "." (CPIAUCSL has no
-// October 2025: the BLS published no index for it during the 2025 shutdown), and the old fixed
-// pair (newest against the 13th) then printed "NaN%". The month shown is the month computed.
+// Year-over-year change of a monthly FRED series, to one decimal as the BLS states it, from the newest
+// month whose same month a year earlier has a value. FRED marks a month that was never published with
+// "." (CPIAUCNS has no October 2025: the BLS published no index for it during the 2025 shutdown), and the
+// old fixed pair (newest against the 13th) then printed "NaN%". The month shown is the month computed.
 // Returns null when no pair exists, so the field stays 'N/A' and the health audit reports it.
 function fredYearOverYear(observations) {
   const byDate = new Map();
@@ -79,7 +79,7 @@ function fredYearOverYear(observations) {
   for (const date of [...byDate.keys()].sort((a, b) => b.localeCompare(a))) {
     const prior = (Number(date.slice(0, 4)) - 1) + date.slice(4);
     if (byDate.has(prior) && byDate.get(prior) !== 0) {
-      return { value: ((byDate.get(date) - byDate.get(prior)) / byDate.get(prior) * 100).toFixed(2) + '%', date };
+      return { value: ((byDate.get(date) - byDate.get(prior)) / byDate.get(prior) * 100).toFixed(1) + '%', date };
     }
   }
   return null;

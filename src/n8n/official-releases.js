@@ -65,7 +65,7 @@ const MP_RELEASES = (function () {
   // Which releases count, by the publisher's own title. The list keeps this order.
   const US_SERIES = [
     {name: 'Fed policy decision', publisher: 'Federal Reserve', title: /^Federal Reserve issues FOMC statement/, statement: decision},
-    {name: 'Consumer prices (CPI)', publisher: 'BLS', fact: 'cpiValue', month: 'cpiYear', fred: 'CPIAUCSL', url: 'https://www.bls.gov/news.release/cpi.nr0.htm'},
+    {name: 'Consumer prices (CPI)', publisher: 'BLS', fact: 'cpiValue', month: 'cpiYear', fred: 'CPIAUCNS', url: 'https://www.bls.gov/news.release/cpi.nr0.htm'},
     {name: 'Unemployment', publisher: 'BLS', fact: 'unemploymentValue', month: 'unemploymentYear', fred: 'UNRATE', url: 'https://www.bls.gov/news.release/empsit.nr0.htm'},
     {name: 'GDP', publisher: 'BEA', title: /^(?:GDP|Gross Domestic Product)\b.* Estimate\)/},
     {name: 'Personal income and spending', publisher: 'BEA', title: /^Personal Income and Outlays/,
@@ -134,7 +134,7 @@ const MP_RELEASES = (function () {
   // The labour department refuses automated readers. Its two main figures reach the brief's economy line through FRED,
   // so a later month than the last one settled is a new release, and FRED's own update dates it. A month is settled
   // once it could be dated: until then the release is named as undated, and tried again in the next brief. The line
-  // repeats no figure, because FRED's figure is not always the one in the department's own release.
+  // repeats no figure: the economy line above it carries the one the department published.
   const monthNumber = month => Number(month.slice(-4)) * 12 + MONTHS.findIndex(name => name.startsWith(month.slice(0, 3)));
   async function laborEvents(series, {brief, record, updated, fail, now}) {
     const month = brief[series.month], key = series.name + '|' + month, settled = record.months[series.name];

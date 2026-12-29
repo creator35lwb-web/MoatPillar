@@ -207,8 +207,10 @@ try {
   if (unempData && unempData.observations && unempData.observations[0]) { results.unemploymentValue = unempData.observations[0].value + '%'; results.unemploymentYear = formatDate(unempData.observations[0].date); }
 } catch (e) { fail('FRED Unemployment', e); }
 
+// The index before seasonal adjustment: the labour department's own 12-month figure comes from it. The adjusted one,
+// used until W77, gave 3.30% for July 2026, when the department published 3.4%.
 try {
-  const cpiData = await safeFetch({ method: 'GET', url: 'https://api.stlouisfed.org/fred/series/observations?series_id=CPIAUCSL&api_key=' + FRED_API_KEY + '&file_type=json&limit=25&sort_order=desc', timeout: 30000 });
+  const cpiData = await safeFetch({ method: 'GET', url: 'https://api.stlouisfed.org/fred/series/observations?series_id=CPIAUCNS&api_key=' + FRED_API_KEY + '&file_type=json&limit=25&sort_order=desc', timeout: 30000 });
   const cpiYoY = fredYearOverYear(cpiData && cpiData.observations);
   if (cpiYoY) { results.cpiValue = cpiYoY.value; results.cpiYear = formatDate(cpiYoY.date); }
 } catch (e) { fail('FRED CPI', e); }

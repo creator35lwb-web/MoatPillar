@@ -120,7 +120,9 @@ for (const [edition, name, expectedRequests] of [['US', 'Fetch All Market Data',
       assert.deepEqual(requested.map(request => request.url).filter(url => /\.(CMX|NYM)\?/.test(url)).map(symbolOf), ['GCV26.CMX', 'CLV26.NYM']);
       assert.ok(requested.some(request => request.url.includes('%5EGSPC?interval=1d&range=1y')));
       assert.match(data.gdpValue, /QoQ annualized/);
-      assert.deepEqual([data.cpiValue, data.cpiYear], ['10.00%', 'Jul 2026']);
+      assert.deepEqual([data.cpiValue, data.cpiYear], ['10.0%', 'Jul 2026']);
+      // The published 12-month figure comes from the index before seasonal adjustment.
+      assert.deepEqual(requested.map(request => /series_id=(CPI\w+)/.exec(request.url)?.[1]).filter(Boolean), ['CPIAUCNS']);
     } else {
       // Tuesday Oct 13: each index measured from Monday's close; the CSI 300 from China Securities Index's.
       assert.equal(data.csi300, '4,275.68');
