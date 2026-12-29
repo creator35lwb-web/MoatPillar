@@ -80,13 +80,15 @@ export function presentationState(data, now = new Date()) {
   return {stale, legacy, approved, validTime, expectedDate, publicationDate, offSchedule};
 }
 
+// Until W77 the commentary could cite a headline.
+const headlineCaution = data => (data.officialReleases ? '' : ' Headline citations confirm an available headline, not the truth of its report.');
+
 export function verificationPresentation(data, state = presentationState(data)) {
   if (state.legacy) return {tone: 'historical', message: 'Historical commentary. It predates the current verification checks and carries no current approval.'};
   if (state.approved) {
     const count = data.analysis.claims.length;
     return {tone: state.stale ? 'historical' : 'approved', message: 'At publication, ' + count + ' claim' + (count === 1 ? '' : 's')
-      + ' passed structure and attribution checks. Market figures come from data; interpretations remain AI-generated.'
-      + (data.officialReleases ? '' : ' Headline citations confirm an available headline, not the truth of its report.')};
+      + ' passed structure and attribution checks. Market figures come from data; interpretations remain AI-generated.' + headlineCaution(data)};
   }
   const reasons = Array.isArray(data.verification?.reasonCodes) ? data.verification.reasonCodes : [];
   if (data.health?.status === 'OUTAGE' || reasons.includes('SOURCE_HEALTH_UNAVAILABLE')) {

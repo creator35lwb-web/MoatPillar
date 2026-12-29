@@ -101,7 +101,7 @@ const MP_RELEASES = (function () {
   function feedPeriod(publisher, {title, description}) {
     if (publisher === 'Census Bureau') return /<br>([A-Z][a-z]+ \d{4}):/.exec(description)?.[1] ?? null;
     if (publisher !== 'BEA') return null;
-    const [period] = /(?:\w+ Quarter(?: and Year)?|[A-Z][a-z]+) \d{4}/.exec(title) ?? [];
+    const [period] = /(?:\w{3,6} Quarter(?: and Year)?|[A-Z][a-z]{2,8}) \d{4}/.exec(title) ?? [];
     const [, estimate] = /\((\w+ Estimate)\)/.exec(title) ?? [];
     return [period, estimate?.toLowerCase()].filter(Boolean).join(', ') || null;
   }
