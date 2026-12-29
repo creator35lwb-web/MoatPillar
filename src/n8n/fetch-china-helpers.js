@@ -80,6 +80,11 @@ function yuanAtFour(chart, now) {
     .map(price => ({ ...price, date: new Date(price.time * 1000).toISOString().slice(0, 10) }))
     .filter(price => MP_SESSIONS.isSession('CN', price.date));
 }
+// The time shown beside that price: the indices in the same table close at 15:00.
+function yuanTimeLabel(session) {
+  const [, month, day] = session.split('-').map(Number);
+  return '16:00 in Shanghai, ' + CN_MONTHS[month - 1] + ' ' + day;
+}
 
 // The NBS release listing (stats.gov.cn/sj/zxfb/) titles its CPI and PPI releases with the
 // year-on-year figure ("2026年9月份居民消费价格同比上涨0.9%"); the PMI release is linked by title.
