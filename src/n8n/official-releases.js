@@ -194,7 +194,8 @@ const MP_RELEASES = (function () {
 
   // A change counts only where the bureau states it against a year earlier (同比, 比上年). One on the month before (环比)
   // is another figure. Most titles leave the basis out ("利润增长14.8%"): their figure counts once the release's own text
-  // gives it with one.
+  // gives it with one. Industrial output is stated in real terms there ("同比实际增长4.6%").
+  const BASES = ['同比', '同比实际', '比上年', '比上年同期'];
   const STATED = /^同比(增长|上涨|下降)(\d+(?:\.\d+)?)%$/, BARE = /^(增长|上涨|下降)(\d+(?:\.\d+)?)%$/;
   const AFTER_SUBJECT = /^(?:(?!其中)[^。；]){0,60}?(?:同比|比上年(?:同期)?)(增长|上涨|下降)(\d+(?:\.\d+)?)%/;
   function signed(match) {
@@ -204,7 +205,7 @@ const MP_RELEASES = (function () {
   }
   function textChange(text, words, subject) {
     const bare = BARE.exec(words);
-    if (bare) return ['同比', '比上年', '比上年同期'].some(basis => text.includes(basis + words)) ? signed(bare) : null;
+    if (bare) return BASES.some(basis => text.includes(basis + words)) ? signed(bare) : null;
     const start = text.indexOf(subject);
     return start < 0 ? null : signed(AFTER_SUBJECT.exec(text.slice(start + subject.length)));
   }

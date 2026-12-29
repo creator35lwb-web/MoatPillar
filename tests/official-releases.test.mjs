@@ -255,7 +255,7 @@ test('China: the bureau\'s titles become fixed English sentences with their figu
   const cases = [
     [PROFITS[1], '同比增长14.8%', 'Profits at larger industrial firms rose 14.8% from a year earlier in January–November 2026.'],
     ['2025年全国规模以上工业企业利润增长0.6%', '比上年增长0.6%', 'Profits at larger industrial firms rose 0.6% from a year earlier in 2025.'],
-    ['2026年11月份规模以上工业增加值增长4.6%', '同比 实际 增长。同比增长4.6%', 'Industrial output rose 4.6% from a year earlier in November 2026.'],
+    ['2026年11月份规模以上工业增加值增长4.6%', '规模以上工业增加值同比 实际 增长 4.6% （均为扣除价格因素的实际增长率）。', 'Industrial output rose 4.6% from a year earlier in November 2026.'],
     ['2026年1—11月份社会消费品零售总额增长1%', '同比增长1%', 'Retail sales rose 1.0% from a year earlier in January–November 2026.'],
     ['2026年上半年社会消费品零售总额增长1.3%', '比上年同期增长1.3%', 'Retail sales rose 1.3% from a year earlier in the first half of 2026.'],
     ['2025年12月份社会消费品零售总额下降0.9%', '同比下降0.9%', 'Retail sales fell 0.9% from a year earlier in December 2025.'],
@@ -280,6 +280,7 @@ test('China: a change is called one from a year earlier only where the bureau sa
     ['降幅收窄', '', generic],
     // A bare change counts once the text gives that very figure with its basis.
     ['下降0.3%', '社会消费品零售总额环比下降0.3%，同比增长1.3%。', generic], ['下降0.3%', '社会消费品零售总额下降0.3%。', generic], ['下降0.3%', '<b>同比</b>下降10.3%。', generic],
+    ['下降0.3%', '实现出口交货值 14032 亿元，同比 名义 下降 0.3% 。', generic],   // at current prices: another figure
     ['下降0.3%', '社会消费品零售总额 41000 亿元， 同比 下降 0.3% 。', 'Retail sales fell 0.3% from a year earlier in November 2026.'],
     ['同比下降0.3%', '', 'Retail sales fell 0.3% from a year earlier in November 2026.'],
   ];
