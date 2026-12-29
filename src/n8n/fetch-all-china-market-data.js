@@ -37,6 +37,7 @@ const results = {
   goldChange: 'N/A',
   usdCny: 'N/A',
   usdCnyChange: 'N/A',
+  usdCnyTime: 'N/A',
   // Economic Indicators (World Bank - China)
   gdpValue: 'N/A',
   gdpYear: 'N/A',
@@ -141,7 +142,10 @@ try {
   const latest = prices.at(-1);
   const dated = MP_SESSIONS.pair({ exchange: 'CN', price: latest?.close, marketTime: latest?.time, bars: prices, now });
   results.indexSessions.usdCny = MP_SESSIONS.evidence(dated, 'Yahoo Finance CNY=X half-hour prices, 16:00 in Shanghai');
-  if (dated.session === MP_SESSIONS.latestSettledSession('CN', now)) results.usdCny = latest.close.toFixed(4);
+  if (dated.session === MP_SESSIONS.latestSettledSession('CN', now)) {
+    results.usdCny = latest.close.toFixed(4);
+    results.usdCnyTime = yuanTimeLabel(dated.session);
+  }
   if (dated.ok) results.usdCnyChange = dated.change;
   else withholdChange('usdCnyChange', dated);
 } catch (e) { fail('USD/CNY', e); }
@@ -293,12 +297,14 @@ const CRITICAL = {
 // Flag implausible changes without removing the available source values.
 const CHANGE_BOUNDS = { csi300Change: 15, sseCompositeChange: 15, szseComponentChange: 15, hangSengChange: 15, goldChange: 10, usdCnyChange: 5 };
 auditMarketHealth(results, health, CRITICAL, CHANGE_BOUNDS);
-// A monthly figure that could not be read is named too, but does not count towards an outage: the prices are
-// what the brief cannot do without (W62).
+// A monthly figure that could not be read is named too, and so are the P/E and the bond yield, which the long-term
+// reading rests on. They do not count towards an outage: the prices are what the brief cannot do without (W62).
 const unread = [
   ['monthly CPI', results.cpiSource !== 'NBS' && results.cpiValue !== 'N/A'],
   ['PPI', results.ppiValue === 'N/A'],
   ['PMI', results.pmiValue === 'N/A'],
+  ['CSI 300 P/E', results.csi300PE === 'N/A'],
+  ['10Y government bond', results.cgb10Y === 'N/A'],
 ].filter(([, missing]) => missing).map(([label]) => label);
 health.missing.push(...unread);
 if (unread.length && health.status === 'OK') health.status = 'DEGRADED';

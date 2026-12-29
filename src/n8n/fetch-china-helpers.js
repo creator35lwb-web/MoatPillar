@@ -69,6 +69,11 @@ function yuanAtFour(chart, now) {
     .map(price => ({ ...price, date: new Date(price.time * 1000).toISOString().slice(0, 10) }))
     .filter(price => MP_SESSIONS.isSession('CN', price.date));
 }
+// The time shown beside that price: the indices in the same table close at 15:00.
+function yuanTimeLabel(session) {
+  const [, month, day] = session.split('-').map(Number);
+  return '16:00 in Shanghai, ' + CN_MONTHS[month - 1] + ' ' + day;
+}
 
 // The year-on-year change stated after `subject` in a title or sentence of the statistics bureau, spaces removed:
 // "同比下降2.3%，降幅…" gives -2.3, "同比由上月下降0.9%转为上涨0.5%" gives 0.5 and "同比持平" gives 0.

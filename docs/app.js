@@ -1,4 +1,5 @@
-import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey, newsPresentation, presentationState, verificationPresentation} from './dashboard-state.mjs';
+import {additionalEvidence, calendarPresentation, citationEvidence, directionOf, headlineKey, newsPresentation, plainWatchlist, plainZero, presentationState,
+  verificationPresentation} from './dashboard-state.mjs';
 
 (function () {
   'use strict';
@@ -47,11 +48,6 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
     if (text !== undefined) e.textContent = text;
     return e;
   }
-  function changeClass(str) {
-    if (typeof str !== 'string') return '';
-    var t = str.trim();
-    return t.charAt(0) === '+' ? 'up' : t.charAt(0) === '-' ? 'down' : '';
-  }
   function sentimentClass(s) {
     var t = String(s || '').toLowerCase();
     return t.indexOf('bullish') !== -1 ? 'bullish' : t.indexOf('bearish') !== -1 ? 'bearish' : 'neutral';
@@ -91,9 +87,16 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
     var l = el('div', 'label', label);
     if (opts.period) l.appendChild(el('span', 'period', opts.period));
     r.appendChild(l);
-    r.appendChild(el('div', 'value', value));
-    if (opts.change !== undefined) r.appendChild(el('div', 'change ' + changeClass(opts.change), opts.change || ''));
+    r.appendChild(el('div', 'value', plainZero(value)));
+    if (opts.change !== undefined) r.appendChild(el('div', 'change ' + directionOf(opts.change), plainZero(opts.change)));
     return r;
+  }
+  // An index against its 200-day average: coloured by its side, uncoloured when it sits on it.
+  function showTrend(tile, distance) {
+    var value = tile.querySelector('.trend-value');
+    value.textContent = plainZero(distance);
+    var direction = directionOf(distance);
+    if (direction) value.classList.add('is-' + direction);
   }
 
   // Long-term reading: band meter position for one measure, on a fixed published scale.
@@ -253,8 +256,7 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
   function renderChinaTrend(tile, facts) {
     if (!facts.csi300VsMa200) { tile.hidden = true; return; }
     tile.dataset.factkey = 'csi300VsMa200' + (facts.maSignal ? ' maSignal' : '');
-    tile.querySelector('.trend-value').textContent = facts.csi300VsMa200;
-    tile.querySelector('.trend-value').classList.add(changeClass(facts.csi300VsMa200) === 'down' ? 'is-down' : 'is-up');
+    showTrend(tile, facts.csi300VsMa200);
     tile.querySelector('.trend-label').textContent = 'CSI 300 vs its 200-day average' + (facts.maSignal ? ' · ' + facts.maSignal : '');
   }
   function renderChinaRates(tile, facts) {
@@ -282,18 +284,17 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
     if (data.fearGreed && typeof data.fearGreed.score === 'number' && isFinite(data.fearGreed.score)) {
       mood.querySelector('.mood-score').textContent = String(data.fearGreed.score);
       mood.querySelector('.mood-label').textContent = (r.mood ? r.mood.label : data.fearGreed.classification) +
-        (data.fearGreed.change1d ? ' · 1d ' + data.fearGreed.change1d : '') + (data.fearGreed.change1w ? ' · 1w ' + data.fearGreed.change1w : '');
+        (data.fearGreed.change1d ? ' · 1d ' + plainZero(data.fearGreed.change1d) : '') + (data.fearGreed.change1w ? ' · 1w ' + plainZero(data.fearGreed.change1w) : '');
       mood.querySelector('.gauge-dot').style.left = Math.max(0, Math.min(100, data.fearGreed.score)) + '%';
     } else mood.hidden = true;
     var trend = node.querySelector('.trend-tile');
     if (facts.sp500VsMa200) {
-      trend.querySelector('.trend-value').textContent = facts.sp500VsMa200;
-      trend.querySelector('.trend-value').classList.add(changeClass(facts.sp500VsMa200) === 'down' ? 'is-down' : 'is-up');
+      showTrend(trend, facts.sp500VsMa200);
       trend.querySelector('.trend-label').textContent = 'S&P 500 vs its 200-day average' + (facts.maSignal ? ' · ' + facts.maSignal : '');
     } else trend.hidden = true;
     var rates = node.querySelector('.rates-tile');
     if (facts.yieldCurve) {
-      rates.querySelector('.curve-value').textContent = facts.yieldCurve;
+      rates.querySelector('.curve-value').textContent = plainZero(facts.yieldCurve);
       var parts = [(r.rates ? r.rates.label : 'Yield') + ' curve, 10Y minus 2Y'];
       if (facts.treasury10Y) parts.push('10Y ' + facts.treasury10Y);
       if (facts.treasury2Y) parts.push('2Y ' + facts.treasury2Y);
@@ -308,6 +309,11 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
     if (!names.length) return '';
     var verb = names.length === 1 ? ' reads' : ' read';
     return names.join(', ') + verb + ' N/A: the previous session\'s close could not be confirmed, and no change is measured from another day.';
+  }
+
+  // A partial brief names what it lacks, as the post does (W62).
+  function partialNotice(missing) {
+    return Array.isArray(missing) && missing.length ? 'Not available this run: ' + missing.join(', ') + '.' : 'Some sources were unavailable this run.';
   }
 
   function healthBanner(node, data) {
@@ -327,7 +333,7 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
     var after = [undated, missedNews].filter(Boolean).map(function (notice) { return ' ' + notice; }).join('');
     suspect = suspect.filter(function (s) { return s.check !== 'session'; });
     if (h.status === 'OUTAGE') set('Data outage.', 'Most live sources failed to load this run. Values below may be missing.' + after);
-    else if (h.status === 'DEGRADED') set('Partial data.', 'Some sources were unavailable this run.' + after);
+    else if (h.status === 'DEGRADED') set('Partial data.', partialNotice(h.missing) + after);
     else if (suspect.length) {
       var parts = [], cross = [];
       suspect.forEach(function (s) {
@@ -445,7 +451,7 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
     // Source tables.
     var screener = node.querySelector('.screener-ledger');
     (data.screener || []).forEach(function (s) {
-      screener.appendChild(row(s.label, s.value, {change: s.change, keys: [s.factKey, s.factKey.replace(/Change$/, '')]}));
+      screener.appendChild(row(s.label, s.value, {change: s.change, period: s.period, keys: [s.factKey, s.factKey.replace(/Change$/, '')]}));
     });
     var econ = node.querySelector('.economic-ledger');
     (data.economic || []).forEach(function (e) {
@@ -453,8 +459,8 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
     });
     var watchText = (data.watchlist || '').trim();
     var watchBlock = node.querySelector('.watchlist-block');
-    // Rendered as the fetched text, never re-parsed into structure.
-    if (watchText) { watchBlock.textContent = watchText; watchBlock.hidden = false; }
+    // Rendered as the fetched text, never re-parsed into structure; only a zero change loses its arrow and sign.
+    if (watchText) { watchBlock.textContent = plainWatchlist(watchText); watchBlock.hidden = false; }
     else node.querySelector('.watchlist-section').hidden = true;
 
     if (data.trackRecord) {
