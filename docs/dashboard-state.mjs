@@ -71,14 +71,18 @@ export function presentationState(data, now = new Date()) {
   return {stale, legacy, approved, validTime, expectedDate, publicationDate, offSchedule};
 }
 
+// Since W77 a brief lists official releases (`unread` names the publishers that could not be read). Earlier ones list
+// headlines from a news feed.
+const listsReleases = data => Array.isArray(data.newsCoverage?.unread);
+const citationNote = data => (listsReleases(data) ? 'A cited release was listed in this brief; what the AI makes of it is not checked.'
+  : 'Headline citations confirm an available headline, not the truth of its report.');
+
 export function verificationPresentation(data, state = presentationState(data)) {
   if (state.legacy) return {tone: 'historical', message: 'Historical commentary. It predates the current verification checks and carries no current approval.'};
   if (state.approved) {
     const count = data.analysis.claims.length;
     return {tone: state.stale ? 'historical' : 'approved', message: 'At publication, ' + count + ' claim' + (count === 1 ? '' : 's')
-      + ' passed structure and attribution checks. Market figures come from data; interpretations remain AI-generated. '
-      + (listsReleases(data) ? 'A cited release was listed in this brief; what the AI makes of it is not checked.'
-        : 'Headline citations confirm an available headline, not the truth of its report.')};
+      + ' passed structure and attribution checks. Market figures come from data; interpretations remain AI-generated. ' + citationNote(data)};
   }
   const reasons = Array.isArray(data.verification?.reasonCodes) ? data.verification.reasonCodes : [];
   if (data.health?.status === 'OUTAGE' || reasons.includes('SOURCE_HEALTH_UNAVAILABLE')) {
@@ -106,9 +110,7 @@ export function verificationPresentation(data, state = presentationState(data)) 
   return {tone: 'withheld', message: 'AI commentary withheld: the response failed the required format or consistency checks. The available source data is shown separately.'};
 }
 
-// What the news card says. Since W77 a brief lists official releases. Earlier briefs list headlines from a news feed;
-// without any they say why (W76), or that they did not record it.
-const listsReleases = data => Array.isArray(data.newsCoverage?.unread);
+// What the news card says. A brief without headlines says why (W76), or that it did not record it.
 const RELEASES = {
   delivered: 'Main releases since the last brief, each linked to its publisher. The AI may cite these lines; it has not read the releases.',
   quiet: 'No main release since the last brief.',
