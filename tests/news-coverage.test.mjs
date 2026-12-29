@@ -144,8 +144,9 @@ for (const edition of ['US', 'CN']) {
 test('China: the source of the CPI figure decides who is credited for it', () => {
   const sources = cpiSource => pipeline('CN', validAnalysis('CN'),
     {data: {...groundTruth('CN'), gdpValue: 'N/A', cpiValue: '+0.9%', cpiSource}}).payload.sources;
-  assert.ok(sources('NBS').includes('NBS') && !sources('NBS').includes('World Bank'));
-  assert.ok(sources('World Bank').includes('World Bank') && !sources('World Bank').includes('NBS'));
+  const bureau = 'National Bureau of Statistics of China (www.stats.gov.cn)';
+  assert.ok(sources('NBS').includes(bureau) && !sources('NBS').includes('World Bank'));
+  assert.ok(sources('World Bank').includes('World Bank') && !sources('World Bank').includes(bureau));
 });
 
 test('US: the backup source of CAPE is credited in place of multpl.com', () => {
