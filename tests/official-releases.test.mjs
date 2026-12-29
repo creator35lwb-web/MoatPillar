@@ -159,7 +159,6 @@ test('US: one release at two addresses is one card, and a new estimate of a quar
 });
 
 const askedOfFred = ({requested}) => requested.map(({url}) => /\/fred\/series\?series_id=(\w+)/.exec(url)?.[1]).filter(Boolean);
-const CPI = /CPI\w+/;
 const DEC10 = '2026-12-10T13:01:00.000Z', DEC11 = '2026-12-11T13:01:00.000Z', DEC12 = '2026-12-12T13:01:00.000Z', DEC13 = '2026-12-13T13:01:00.000Z';
 const november = {cpi: '2026-11', updated: {CPIAUCSL: '2026-12-10 08:03:12-06', CPIAUCNS: '2026-12-10 08:03:12-06', UNRATE: '2026-12-10 07:50:09-06'}};
 const NOVEMBER_CPI = ['BLS, updated on FRED Dec 10', 'Consumer prices (CPI): the Nov 2026 figure is out, shown under Economy.'];
@@ -168,13 +167,17 @@ test('US: a new month of the labour department\'s figures is a release, dated by
   for (const previous of [before(DEC10), withRecord(DEC10)]) {
     const run = await us({...november, previous, now: DEC11});
     assert.deepEqual(cards(run), [NOVEMBER_CPI]);
-    assert.deepEqual([askedOfFred(run).length, CPI.test(askedOfFred(run)[0])], [1, true], 'asked only for the month that is new');
+    assert.deepEqual(askedOfFred(run), ['CPIAUCNS'], 'asked only for the month that is new, of the series that the economy line reads');
+    assert.ok(run.requested.some(({url}) => url.includes('observations?series_id=CPIAUCNS&')));
     assert.deepEqual([news(run).items[0].url, news(run).notes], ['https://www.bls.gov/news.release/cpi.nr0.htm', ['BLS links open the newest release.']]);
     assert.deepEqual(cards(await us({...november, previous: follow(run, DEC11), now: '2026-12-11T14:30:00Z'})), [NOVEMBER_CPI], 'a second run on the same day shows it again');
     // FRED updates the series again when the department revises it: that makes no new month.
     const revised = {...november, updated: {...november.updated, CPIAUCSL: '2026-12-12 07:00:00-06', CPIAUCNS: '2026-12-12 07:00:00-06'}};
     const next = await us({...revised, previous: follow(run, DEC11), now: DEC12});
     assert.deepEqual([news(next).status, askedOfFred(next)], ['quiet', []]);
+    // Nor does an earlier month, when FRED holds the newest one back for a day.
+    const earlier = await us({...november, cpi: '2026-10', previous: follow(run, DEC11), now: DEC12});
+    assert.deepEqual([news(earlier).status, askedOfFred(earlier), news(earlier).memory.months['Consumer prices (CPI)']], ['quiet', [], 'Nov 2026']);
     // Nor does a figure that is missing for a day.
     const gone = await us({...november, cpi: null, previous: follow(next, DEC12), now: DEC13});
     assert.deepEqual([news(gone).status, news(gone).notes[1]], ['partial', 'Not read: BLS (through FRED).']);
@@ -297,8 +300,9 @@ test('China: a figure that stands only on the release\'s page is read there, and
   ];
   for (const [title, page, sentence, name] of cases) {
     assert.deepEqual(sentences(await dec15(title, releasePage('2026/12/15 10:00', page))), [sentence]);
-    // The last page states the change of another figure, in the next sentence.
-    for (const answer of [undefined, '<p>页面维护中</p>', releasePage('2026/12/15 10:00', page.slice(0, page.indexOf('亿元') + 2) + '。其中，民间投资同比下降 9.9% 。')]) {
+    // The last pages state the change of one part only, in the next sentence or in the same one.
+    const total = page.slice(0, page.indexOf('亿元') + 2), partOnly = words => releasePage('2026/12/15 10:00', total + words);
+    for (const answer of [undefined, '<p>页面维护中</p>', partOnly('。其中，民间投资同比下降 9.9% 。'), partOnly('，其中民间投资同比下降 9.9% 。')]) {
       const run = await dec15(title, answer);
       assert.deepEqual(sentences(run), [name + ': released; see the publisher\'s page for the figures.']);
       assert.equal(failures(run).filter(source => source.endsWith(' release')).length, 1);
@@ -390,9 +394,14 @@ test('China: a release that proves older than the list is not shown, and its pag
   // The first list starts at 16:31 on the 28th. The bureau's list gives only the day; the page says 09:30.
   const rows = [['2026-12-28', '2026年11月份70个大中城市商品住宅销售价格变动情况']], releases = {t20261228_1: releasePage('2026/12/28 09:30')};
   const first = await china({rows, releases, previous: before(MONDAY), now: TUESDAY});
-  assert.deepEqual([news(first).status, first.requested.filter(({url}) => url.includes('t20261228')).length], ['quiet', 1]);
+  // The record says that no brief has listed it, instead of naming a day on which one did.
+  const record = {'Home prices in 70 cities|2026-12-28|November 2026': null};
+  assert.deepEqual([news(first).status, news(first).memory.shown, first.requested.filter(({url}) => url.includes('t20261228')).length], ['quiet', record, 1]);
   const second = await china({rows, releases, previous: follow(first, TUESDAY), now: WEDNESDAY});
-  assert.deepEqual([news(second).status, second.requested.filter(({url}) => url.includes('t20261228')).length], ['quiet', 0]);
+  assert.deepEqual([news(second).status, news(second).memory.shown, second.requested.filter(({url}) => url.includes('t20261228')).length], ['quiet', record, 0]);
+  // Weeks later the bureau's list no longer reaches back so far, and the entry goes too.
+  const later = await china({previous: {generatedAt: '2027-02-11T08:31:00.000Z', officialReleases: news(second)}, now: '2027-02-12T08:30:00Z'});
+  assert.deepEqual(news(later).memory.shown, {});
 });
 
 test('if the step itself breaks, the brief says so and carries the record on', async () => {

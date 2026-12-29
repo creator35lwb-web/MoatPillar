@@ -80,9 +80,8 @@ const MP_RELEASES = (function () {
   ];
 
   function feedItems(xml) {
-    if (typeof xml !== 'string' || !/<rss[\s>]/i.test(xml)) throw new Error('the answer is not a feed');
     const tag = (block, name) => (block.split('<' + name + '>')[1] ?? '').split('</' + name + '>')[0].replace('<![CDATA[', '').replace(']]>', '').trim();
-    return xml.split(/<item[\s>]/).slice(1).map(block => ({title: plain(tag(block, 'title')), link: tag(block, 'link'),
+    return String(xml ?? '').split(/<item[\s>]/).slice(1).map(block => ({title: plain(tag(block, 'title')), link: tag(block, 'link'),
       description: tag(block, 'description'), published: tag(block, 'pubDate')}));
   }
 
@@ -124,10 +123,10 @@ const MP_RELEASES = (function () {
     return datable(events);
   }
 
-  // Every one of these lists reaches back for weeks: one that names none of the releases, or dates none of them, was
-  // not read, and proves no quiet day.
+  // Every one of these lists reaches back for weeks: an answer that names none of the releases, or dates none of them,
+  // is no list that was read, and proves no quiet day.
   function datable(events) {
-    if (events.every(event => event.undated)) throw new Error('the list names none of the releases, or dates none');
+    if (events.every(event => event.undated)) throw new Error('the answer names none of the releases, or dates none');
     return events;
   }
 
@@ -266,9 +265,10 @@ const MP_RELEASES = (function () {
   };
 
   // ---- The record of earlier briefs ----
-  // since: when the list began. shown: each release, and the time of the brief that first listed it. months: the last
-  // month settled for each labour figure. `state` says how far the record can be trusted. known: it is the last
-  // brief's. stale: a brief in between left no file, and its post may have listed a release. lost: there is none.
+  // since: when the list began. shown: each release, and the time of the brief that first listed it, or null for one
+  // that came out before the list began: no brief has listed it, and none will. months: the last month settled for
+  // each labour figure. `state` says how far the record can be trusted. known: it is the last brief's. stale: a brief
+  // in between left no file, and its post may have listed a release. lost: there is none.
   // The first list starts from the brief before it, which had none. An entry of the wrong form is left behind, so a
   // damaged record cannot trouble every later run.
   async function readRecord({file, order}, {text, fail, now, gap}) {
@@ -282,7 +282,7 @@ const MP_RELEASES = (function () {
     const aMonth = value => MONTH.test(value);
     if (usable && since <= time) {
       return {last: time, state: now - time > gap + DAY / 2 ? 'stale' : 'known', since,
-        shown: entries(Object.entries(kept.shown ?? {}), listed => Date.parse(listed) <= now), months: entries(Object.entries(kept.months ?? {}), aMonth)};
+        shown: entries(Object.entries(kept.shown ?? {}), listed => listed === null || Date.parse(listed) <= now), months: entries(Object.entries(kept.months ?? {}), aMonth)};
     }
     const first = usable && !last.officialReleases, rows = first && Array.isArray(last.economic) ? last.economic : [];
     const months = order.filter(row => row.fact).map(({name, fact}) => [name, rows.find(row => row?.factKey === fact)?.period]);
@@ -291,7 +291,7 @@ const MP_RELEASES = (function () {
 
   // ---- What is new ----
   function isNew({key, from, until}, {since, shown, now}) {
-    if (from > now || until < Math.max(since, now - REMEMBER)) return false;
+    if (from > now || until < Math.max(since, now - REMEMBER) || shown[key] === null) return false;
     const listed = Date.parse(shown[key]);
     return Number.isNaN(listed) || now - listed < RERUN;
   }
@@ -352,10 +352,10 @@ const MP_RELEASES = (function () {
     const listed = fresh.filter(event => !event.undated), undated = fresh.filter(event => event.undated);
     const items = listed.map(event => itemOf(event, clock));
 
-    const shown = Object.fromEntries(Object.entries(record.shown).filter(([, time]) => now - Date.parse(time) < REMEMBER));
+    const shown = Object.fromEntries(Object.entries(record.shown).filter(([, time]) => now - (time === null ? record.since : Date.parse(time)) < REMEMBER));
     for (const {key} of listed) shown[key] ??= iso(now);
-    // One that its page dates before the list began belongs to an earlier brief, and that page is not read again.
-    for (const {key, until} of found) if (until < record.since) shown[key] ??= iso(record.since);
+    // One that its page dates before the list began is not this list's, and that page is not read again.
+    for (const {key, until} of found) if (until < record.since) shown[key] = null;
     const settled = events.filter(({month, until}) => month && until <= now).map(({series, month}) => [series.name, month]);
     return {...outcome({items, undated, unread, checked, state: record.state}),
       memory: {since: iso(record.since), shown, months: {...record.months, ...Object.fromEntries(settled)}}};

@@ -49,7 +49,8 @@ function releaseMemory(memory, { fail, keys, object }) {
   if (!object(memory, path)) return;
   keys(memory, ['since', 'shown', 'months'], path);
   if (!isoTime(memory.since)) fail(`${path}.since`, 'must be a time');
-  for (const [name, max, valid] of [['shown', 200, isoTime], ['months', 10, month => nonempty(month, 20) && /^[A-Z][a-z]{2} \d{4}$/.test(month)]]) {
+  // A release that came out before the list began was never listed: null.
+  for (const [name, max, valid] of [['shown', 200, time => time === null || isoTime(time)], ['months', 10, month => nonempty(month, 20) && /^[A-Z][a-z]{2} \d{4}$/.test(month)]]) {
     if (!object(memory[name], `${path}.${name}`)) continue;
     const entries = Object.entries(memory[name]);
     if (entries.length > max) fail(`${path}.${name}`, `at most ${max} entries are supported`);

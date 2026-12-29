@@ -271,6 +271,7 @@ test('the data contract refuses a list that contradicts itself', async () => {
   for (const [field, value] of [['since', 'yesterday'], ['shown', {'GDP|x': 'yesterday'}], ['months', {Unemployment: 'August'}], ['shown', []]]) {
     assert.match(errorsAfter(releases => { releases.memory[field] = value; }, quiet), new RegExp('memory\\.' + field), field);
   }
+  assert.equal(errorsAfter(releases => { releases.memory.shown = {'GDP|x': null}; }, quiet), '', 'older than the list, so no brief listed it');
   assert.match(errorsAfter(releases => { releases.memory = null; }, quiet), /officialReleases\.memory/);
   assert.match(errorsAfter((_, copy) => { copy.officialReleases = null; }, quiet), /officialReleases/);
   // Briefs published before W77 name their news feed, and those before W76 name nothing. Both stay valid.
