@@ -259,27 +259,28 @@ import {additionalEvidence, calendarPresentation, citationEvidence, directionOf,
     showTrend(tile, facts.csi300VsMa200);
     tile.querySelector('.trend-label').textContent = 'CSI 300 vs its 200-day average' + (facts.maSignal ? ' · ' + facts.maSignal : '');
   }
-  function renderChinaRates(tile, facts) {
-    if (!facts.cgb10Y) { tile.hidden = true; return; }
+  // The curve comes out at 17:30 in Beijing, after the China brief, so the yield shows its own date (W80).
+  function renderChinaRates(tile, bond) {
+    if (!bond) { tile.hidden = true; return; }
     tile.dataset.factkey = 'cgb10Y';
-    tile.querySelector('.curve-value').textContent = facts.cgb10Y;
-    tile.querySelector('.curve-label').textContent = '10-year government bond';
+    tile.querySelector('.curve-value').textContent = bond.value;
+    tile.querySelector('.curve-label').textContent = '10-year government bond' + (bond.period ? ' · as of ' + bond.period : '');
   }
-  function renderChinaContext(node, facts, r) {
+  function renderChinaContext(node, data) {
     var strip = node.querySelector('.context-strip');
     strip.classList.add('is-two');
     node.querySelector('.mood-tile').hidden = true;
     var trend = node.querySelector('.trend-tile');
     var rates = node.querySelector('.rates-tile');
-    renderChinaTrend(trend, facts);
-    renderChinaRates(rates, facts);
+    renderChinaTrend(trend, data.facts || {});
+    renderChinaRates(rates, (data.economic || []).find(function (e) { return e.factKey === 'cgb10Y'; }));
     if (trend.hidden && rates.hidden) strip.hidden = true;
   }
 
   function renderContext(node, data) {
     var facts = data.facts || {};
     var r = data.longTermReading || {};
-    if (data.edition === 'CN') { renderChinaContext(node, facts, r); return; }
+    if (data.edition === 'CN') { renderChinaContext(node, data); return; }
     var mood = node.querySelector('.mood-tile');
     if (data.fearGreed && typeof data.fearGreed.score === 'number' && isFinite(data.fearGreed.score)) {
       mood.querySelector('.mood-score').textContent = String(data.fearGreed.score);

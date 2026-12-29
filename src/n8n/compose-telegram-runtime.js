@@ -313,11 +313,12 @@ function usContext(r) {
     '\n🏦 <b>RATES</b> Curve <code>' + d.yieldCurve + '</code> ' + curve.toLowerCase() + ' · 10Y <code>' + d.treasury10Y + '</code> · 2Y <code>' + d.treasury2Y + '</code> · Fed <code>' + d.fedRateValue + '</code>';
 }
 
-// China has no Fear & Greed gauge: the context is the trend, the government bond yield and turnover.
+// China has no Fear & Greed gauge: the context is the trend, the government bond yield and turnover. ChinaBond
+// publishes its curve at 17:30 in Beijing, after this brief, so the yield is a session old and shows its date.
 function cnContext() {
   const signal = isNA(d.maSignal) ? '' : ' · ' + d.maSignal;
   const trend = isNA(d.csi300VsMa200) ? '' : '📈 <b>TREND</b> CSI 300 <code>' + d.csi300VsMa200 + '</code> vs its 200-day average' + signal;
-  const rates = isNA(d.cgb10Y) ? '' : '🏦 <b>RATES</b> 10Y bond <code>' + d.cgb10Y + '</code>';
+  const rates = isNA(d.cgb10Y) ? '' : '🏦 <b>RATES</b> 10Y bond <code>' + d.cgb10Y + '</code>' + (isNA(d.cgb10YDate) ? '' : ' <i>(' + d.cgb10YDate + ')</i>');
   const turnover = isNA(d.csi300Turnover) ? '' : '💱 <b>TURNOVER</b> CSI 300 <code>¥' + d.csi300Turnover + 'bn</code>';
   return [trend, rates, turnover].filter(Boolean).join('\n');
 }
