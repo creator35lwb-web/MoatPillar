@@ -18,7 +18,7 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
     csi300PE: 'CSI 300 P/E', cgb10Y: '10Y government bond', lpr1Y: 'LPR 1Y', lpr5Y: 'LPR 5Y',
     sp500Change: 'S&P 500 change', dowJonesChange: 'Dow change', csi300Change: 'CSI 300 change', sseCompositeChange: 'SSE Composite change',
     szseComponentChange: 'SZSE Component change', hangSengChange: 'Hang Seng change',
-    vixChange: 'VIX change', goldChange: 'Gold change', oilChange: 'Oil change', dxyChange: 'US Dollar change', btcChange: 'Bitcoin change'};
+    vixChange: 'VIX change', goldChange: 'Gold change', oilChange: 'Oil change', dxyChange: 'US Dollar change', btcChange: 'Bitcoin change', usdCnyChange: 'USD/CNY change'};
 
   // Public links: the same values as src/n8n/public-links.js, which tests/share-feedback.test.mjs
   // holds equal. The feedback form is a Google Form (docs/feedback-form.md); its card stays hidden

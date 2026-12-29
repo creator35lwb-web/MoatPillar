@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runFetchingNode, FETCH_NOW } from './helpers/fetch-node.mjs';
-import { EXCHANGE_OF, closeTime, csiPerf, lastClosedSession, sessionsTo, yahooChart } from './helpers/sessions.mjs';
+import { EXCHANGE_OF, closeTime, csiPerf, lastClosedSession, sessionsTo, yahooChart, yuanChart } from './helpers/sessions.mjs';
 
 // Run the actual Code-node bodies with local responses and immediate timers.
 // There is no network function in the sandbox, and each test expects one request.
@@ -51,7 +51,7 @@ const CN_FIXTURES = [
 // meta fields hold other values, which the dated rule ignores. Yahoo keeps one bar for the CSI 300,
 // whose quote matches the official close where the CSI fixture has that session. The five lines of W69
 // have daily bars too, on the US sessions; gold's October contract closed at 90 before, a 16.67% move
-// that the plausibility check flags. The yuan keeps the one-day shape and October's rule.
+// that the plausibility check flags. The yuan has half-hour prices (W71): 6.6 at 16:00, then 6.732, a rise of 2%.
 const CSI_FIXTURE_CLOSE = Object.fromEntries(JSON.parse(readFileSync('tests/fixtures/cn/csi-perf-october.json', 'utf8')).data
   .map(row => [String(row.tradeDate).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3'), row.close]));
 const symbolOf = url => decodeURIComponent(url.split('/chart/')[1].split('?')[0]);
@@ -64,8 +64,8 @@ function datedQuote(symbol, now, undated = {}) {
 function yahooResponse(url, now) {
   const symbol = symbolOf(url), exchange = EXCHANGE_OF[symbol];
   const undated = { chartPreviousClose: 80, previousClose: 90 };
-  if (!exchange && symbol !== 'CNY=X') return datedQuote(symbol, now, undated);
-  if (!exchange) return { chart: { result: [{ meta: { regularMarketPrice: 105, regularMarketTime: now / 1000, ...undated }, indicators: { quote: [{ close: [105] }] } }] } };
+  if (symbol === 'CNY=X') return yuanChart(sessionsTo('CN', lastClosedSession('CN', now), 2).map((day, i) => [day, [6.6, 6.732][i]]));
+  if (!exchange) return datedQuote(symbol, now, undated);
   const session = lastClosedSession(exchange, now);
   const days = sessionsTo(exchange, session, { '^GSPC': 201, '000300.SS': 1 }[symbol] || 21);
   const price = symbol === '000300.SS' ? CSI_FIXTURE_CLOSE[session] || 105 : 105;
@@ -81,7 +81,7 @@ function marketResponse({ url }, rss = sourceRss, now = FETCH_NOW) {
   return rss;
 }
 
-// US: seven Yahoo quotes and the two contracts behind gold and oil. CN: six Yahoo quotes and gold's contract, CSI, ChinaBond, NIFC, three World Bank series, the NBS listing and the RSS feed; the
+// US: seven Yahoo quotes and the two contracts behind gold and oil. CN: six Yahoo charts and gold's contract, CSI, ChinaBond, NIFC, three World Bank series, the NBS listing and the RSS feed; the
 // PMI page is requested only when the listing links one (W32). The China run is clocked after the close of
 // the CSI fixture's last session (2026-10-13), whose official closes date the CSI 300's change.
 const OCT13_RUN = Date.parse('2026-10-13T09:00:00Z');
@@ -121,7 +121,7 @@ for (const [edition, name, expectedRequests] of [['US', 'Fetch All Market Data',
         source: 'China Securities Index daily closes (previous session); Yahoo Finance 000300.SS (current price)' });
       assert.equal(data.indexSessions.hangSeng.source, 'Yahoo Finance ^HSI daily bars');
       assert.equal(data.gold, '$105.00');
-      assert.equal(data.usdCny, '105.0000');
+      assert.deepEqual([data.usdCny, data.usdCnyChange], ['6.7320', '+2.00%']);
       assert.equal(data.csi300MarketTime, closeTime('CN', '2026-10-13'));
       // W32: the valuation, the bond yield, the policy rates and the monthly prices, each with its own date.
       assert.equal(data.csi300PE, '13.10'); assert.equal(data.csi300PEDate, '2026-10-13');
@@ -184,7 +184,7 @@ test('US: the backup is not requested while multpl.com answers', async () => {
 // W38: the China indices change only against the dated close of the previous session. On 2026-10-09 Yahoo
 // gave SSE and SZSE a prior close of 0.0002050505 and the China post printed +1859927722.66%; October's
 // half-to-double guard (W27) now applies to that dated close, and Yahoo's undated prior-close fields are
-// not read for the indices. The yuan keeps October's rule on the undated fields.
+// not read. The yuan's own rule is in w71-dated-yuan.test.mjs.
 // The run is the fixture clock, 03:00 on Friday Sep 11 in Shanghai: the last settled session is Sep 10.
 function chinaResponse({ previous = {}, meta = {}, drop = [] } = {}) {
   return options => {
@@ -193,8 +193,7 @@ function chinaResponse({ previous = {}, meta = {}, drop = [] } = {}) {
     if (!options.url.includes('finance.yahoo.com')) return marketResponse(options);
     const symbol = symbolOf(options.url), exchange = EXCHANGE_OF[symbol];
     if (/^GC/.test(symbol)) return yahooChart({ exchange: 'US', bars: [[older, 100], [before, 105]], price: 111, marketTime: FETCH_NOW / 1000, meta: { shortName: CONTRACT_NAME[symbol] } });
-    if (!exchange) return { chart: { result: [{ meta: { regularMarketPrice: 105, chartPreviousClose: 100, regularMarketTime: FETCH_NOW / 1000, ...meta[symbol] },
-      indicators: { quote: [{ close: [105] }] } }] } };
+    if (symbol === 'CNY=X') return yuanChart([[before, 6.6], [session, 6.732]]);
     const bars = symbol === '000300.SS' ? [[session, 105]]
       : [[older, 100], [before, previous[symbol] ?? 100], [session, null]].filter(([day]) => !drop.includes(symbol + ' ' + day));
     return yahooChart({ exchange, bars, price: 105, marketTime: closeTime(exchange, session), meta: { chartPreviousClose: 100, ...meta[symbol] } });
@@ -207,7 +206,7 @@ test('CN: each index is measured from its exchange\'s previous session, with Yah
   const { data } = await fetchChina();
   assert.deepEqual([data.csi300Change, data.sseCompositeChange, data.szseComponentChange, data.hangSengChange], ['+5.00%', '+5.00%', '+5.00%', '+5.00%']);
   assert.deepEqual(Object.values(data.indexSessions).map(s => [s.session, s.prevSession, s.status]),
-    [['2026-09-09', '2026-09-08', 'ok'], ...Array(4).fill(['2026-09-10', '2026-09-09', 'ok'])], 'gold on the US session, the indices on their own');
+    [['2026-09-09', '2026-09-08', 'ok'], ...Array(5).fill(['2026-09-10', '2026-09-09', 'ok'])], 'gold on the US session, the yuan and the indices on their own');
   assert.equal(data._health.status, 'OK');
   assert.deepEqual(data._health.suspect || [], []);
 });
@@ -256,11 +255,6 @@ test('CN: the CSI 300 change waits for China Securities Index\'s dated close and
   assert.equal(data.csi300Change, 'N/A');
   assert.equal(sessionFlag(data, 'csi300Change').reason, 'no earlier session in the series');
   assert.equal(data.sseCompositeChange, '+5.00%', 'the other indices do not depend on it');
-});
-
-test('CN: the yuan keeps October\'s guard on the undated prior close', async () => {
-  const { data } = await fetchChina({ meta: { 'CNY=X': { chartPreviousClose: 0.0002050505, previousClose: 100 } } });
-  assert.equal(data.usdCnyChange, '+5.00%', 'a usable alternate prior close replaces a broken chart close');
 });
 
 for (const edition of ['US', 'CN']) {

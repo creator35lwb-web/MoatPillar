@@ -54,7 +54,8 @@ if (_health && _health.suspect && _health.suspect.length) {
   const FIELD = {buffettIndicator:'Buffett Indicator', shillerPE:'Shiller CAPE', treasury10Y:'10Y Treasury', treasury2Y:'2Y Treasury', cpiValue:'CPI', yieldCurve:'Yield curve',
     csi300PE:'CSI 300 P/E', cgb10Y:'10Y government bond', lpr1Y:'LPR 1Y', lpr5Y:'LPR 5Y',
     sp500Change:'S&P 500 change', dowJonesChange:'Dow change', csi300Change:'CSI 300 change', sseCompositeChange:'SSE Composite change',
-    szseComponentChange:'SZSE Component change', hangSengChange:'Hang Seng change'};
+    szseComponentChange:'SZSE Component change', hangSengChange:'Hang Seng change',
+    vixChange:'VIX change', goldChange:'Gold change', oilChange:'Oil change', dxyChange:'US Dollar change', btcChange:'Bitcoin change', usdCnyChange:'USD/CNY change'};
   const named = f => esc(FIELD[f.field] || String(f.field));
   const parts = [], crossNames = [], undated = [];
   for (const f of _health.suspect) {
@@ -319,9 +320,13 @@ const marketRows = isUS
      ['Oil WTI', d.oil, d.oilChange], ['US Dollar', d.dxy, d.dxyChange], ['Bitcoin', d.btc, d.btcChange]]
   : [['CSI 300', d.csi300, d.csi300Change], ['SSE Composite', d.sseComposite, d.sseCompositeChange], ['SZSE Component', d.szseComponent, d.szseComponentChange],
      ['Hang Seng', d.hangSeng, d.hangSengChange], ['Gold', d.gold, d.goldChange], ['USD/CNY', d.usdCny, d.usdCnyChange]];
-const cnyNote = !isUS && !isNA(d.usdCnyChange)
-  ? '\n<i>' + (String(d.usdCnyChange).startsWith('+') ? 'Yuan weaker against the dollar' : String(d.usdCnyChange).startsWith('-') ? 'Yuan stronger against the dollar' : 'Yuan steady against the dollar') + '</i>'
-  : '';
+// More yuan for a dollar is a weaker yuan. A change that rounds to 0.00% is neither, whatever its sign (W71).
+function yuanWord(change) {
+  const move = Number.parseFloat(change);
+  if (move === 0) return 'steady';
+  return move > 0 ? 'weaker' : 'stronger';
+}
+const cnyNote = !isUS && !isNA(d.usdCnyChange) ? '\n<i>Yuan ' + yuanWord(d.usdCnyChange) + ' against the dollar</i>' : '';
 const economyFields = [['GDP', 'gdpValue', 'gdpYear'], ['CPI', 'cpiValue', 'cpiYear'], ['Unemployment', 'unemploymentValue', 'unemploymentYear'],
   ...(isUS ? [] : [['PPI', 'ppiValue', 'ppiMonth'], ['PMI', 'pmiValue', 'pmiMonth']])];
 const economy = economyFields.filter(([label, key]) => !['PPI', 'PMI'].includes(label) || !isNA(d[key]))

@@ -70,6 +70,17 @@ function parseLpr(json) {
   return null;
 }
 
+// The yuan at 16:00 in Shanghai on each mainland session (W71): the close of Yahoo's half hour that opens at 15:30.
+// 16:00 there is 08:00 UTC all year. A half hour that has not ended at `now` is left out.
+function yuanAtFour(chart, now) {
+  const closes = chart?.indicators?.quote?.[0]?.close || [];
+  return (chart?.timestamp || [])
+    .map((opened, i) => ({ time: opened + 1800, close: closes[i] }))
+    .filter(price => price.time % 86400 === 8 * 3600 && price.time * 1000 <= now)
+    .map(price => ({ ...price, date: new Date(price.time * 1000).toISOString().slice(0, 10) }))
+    .filter(price => MP_SESSIONS.isSession('CN', price.date));
+}
+
 // The NBS release listing (stats.gov.cn/sj/zxfb/) titles its CPI and PPI releases with the
 // year-on-year figure ("2026年9月份居民消费价格同比上涨0.9%"); the PMI release is linked by title.
 function parseNbsListing(html) {

@@ -52,6 +52,17 @@ export function yahooChart({exchange, bars, price, marketTime, meta = {}}) {
     indicators: {quote: [{close: bars.map(([, close]) => close)}]},
   }]}};
 }
+// Yahoo's half-hour chart of the yuan for [day, price at 16:00 in Shanghai] pairs, oldest first. The half hours
+// around that price hold others, so a rule that reads the wrong one shows; `live` is the running quote at the end.
+export function yuanChart(prices, live) {
+  const bars = prices.flatMap(([day, price]) => [['15:00', 5.5], ['15:30', price], ['16:00', 7.5], ['21:00', 7.9]]
+    .map(([opens, close]) => [epochAt('CN', day, opens), close]));
+  if (live) bars.push([live.time, live.price]);
+  return {chart: {result: [{
+    meta: {regularMarketPrice: live?.price ?? 7.9, regularMarketTime: live?.time, chartPreviousClose: 7.9, previousClose: 7.9},
+    timestamp: bars.map(([time]) => time), indicators: {quote: [{close: bars.map(([, close]) => close)}]},
+  }]}};
+}
 // China Securities Index's index-perf answer for [day, close] pairs, oldest first.
 export const csiPerf = rows => ({code: '200', data: rows.map(([day, close]) => ({
   tradeDate: day.replaceAll('-', ''), close, peg: 13, tradingVol: 1e9, tradingValue: 4.2e11,
