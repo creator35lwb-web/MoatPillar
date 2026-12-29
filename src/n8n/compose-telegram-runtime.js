@@ -1,3 +1,10 @@
+// More yuan for a dollar is a weaker yuan. A change that rounds to 0.00% is neither, whatever its sign (W71).
+function yuanWord(change) {
+  const move = Number.parseFloat(change);
+  if (move === 0) return 'steady';
+  return move > 0 ? 'weaker' : 'stronger';
+}
+
 // Shared Telegram renderer: facts, evidence, approval and truncation have one path.
 function MP_COMPOSE(EDITION, {$input, Date: RuntimeDate, console}) {
 const items = $input.all();
@@ -320,12 +327,6 @@ const marketRows = isUS
      ['Oil WTI', d.oil, d.oilChange], ['US Dollar', d.dxy, d.dxyChange], ['Bitcoin', d.btc, d.btcChange]]
   : [['CSI 300', d.csi300, d.csi300Change], ['SSE Composite', d.sseComposite, d.sseCompositeChange], ['SZSE Component', d.szseComponent, d.szseComponentChange],
      ['Hang Seng', d.hangSeng, d.hangSengChange], ['Gold', d.gold, d.goldChange], ['USD/CNY', d.usdCny, d.usdCnyChange]];
-// More yuan for a dollar is a weaker yuan. A change that rounds to 0.00% is neither, whatever its sign (W71).
-function yuanWord(change) {
-  const move = Number.parseFloat(change);
-  if (move === 0) return 'steady';
-  return move > 0 ? 'weaker' : 'stronger';
-}
 const cnyNote = !isUS && !isNA(d.usdCnyChange) ? '\n<i>Yuan ' + yuanWord(d.usdCnyChange) + ' against the dollar</i>' : '';
 const economyFields = [['GDP', 'gdpValue', 'gdpYear'], ['CPI', 'cpiValue', 'cpiYear'], ['Unemployment', 'unemploymentValue', 'unemploymentYear'],
   ...(isUS ? [] : [['PPI', 'ppiValue', 'ppiMonth'], ['PMI', 'pmiValue', 'pmiMonth']])];
