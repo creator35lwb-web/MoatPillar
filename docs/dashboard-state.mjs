@@ -15,6 +15,15 @@ const text = value => typeof value === 'string' && !!value.trim();
 const available = value => typeof value === 'number' ? Number.isFinite(value)
   : text(value) && !/^(?:n\/?a|unknown|unavailable|null|undefined|nan|[+-]?infinity)$/i.test(value.trim());
 
+// A daily change as the page prints it, and its direction for the colour. A change that rounds to zero has none,
+// whatever sign it was rounded from (W71). The published data keep the string as fetched.
+export function plainZero(value) { return String(value ?? '').trim().replace(/^[+-](?=0(?:\.0+)?%?$)/, ''); }
+export function directionOf(change) { return {'+': 'up', '-': 'down'}[plainZero(change).charAt(0)] || ''; }
+// The watchlist is one fetched text: each line's own arrow and sign follow the same rule.
+export function plainWatchlist(lines) {
+  return lines.replaceAll(/^[▲▼](?=.*\([+-]0\.0+%\)$)/gm, '•').replaceAll(/\([+-](0\.0+%)\)$/gm, '($1)');
+}
+
 export function headlineKey(item, index, legacy = false) {
   if (/^headline_[1-9]\d*$/.test(item?.factKey || '')) return item.factKey;
   return legacy ? 'headline_' + (index + 1) : null;

@@ -37,6 +37,7 @@ const results = {
   goldChange: 'N/A',
   usdCny: 'N/A',
   usdCnyChange: 'N/A',
+  usdCnyTime: 'N/A',
   // Economic Indicators (World Bank - China)
   gdpValue: 'N/A',
   gdpYear: 'N/A',
@@ -139,7 +140,10 @@ try {
   const latest = prices.at(-1);
   const dated = MP_SESSIONS.pair({ exchange: 'CN', price: latest?.close, marketTime: latest?.time, bars: prices, now });
   results.indexSessions.usdCny = MP_SESSIONS.evidence(dated, 'Yahoo Finance CNY=X half-hour prices, 16:00 in Shanghai');
-  if (dated.session === MP_SESSIONS.latestSettledSession('CN', now)) results.usdCny = latest.close.toFixed(4);
+  if (dated.session === MP_SESSIONS.latestSettledSession('CN', now)) {
+    results.usdCny = latest.close.toFixed(4);
+    results.usdCnyTime = yuanTimeLabel(dated.session);
+  }
   if (dated.ok) results.usdCnyChange = dated.change;
   else withholdChange('usdCnyChange', dated);
 } catch (e) { fail('USD/CNY', e); }
