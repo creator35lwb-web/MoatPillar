@@ -17,16 +17,16 @@ The workflow code in this repository fetches public data from these providers. T
 -   [FRED](https://fred.stlouisfed.org/), Federal Reserve Bank of St. Louis: economic indicators and the release calendar
 -   [multpl](https://www.multpl.com/) and [Robert Shiller's data](https://shillerdata.com/): valuation measures
 -   [CNN Fear & Greed Index](https://www.cnn.com/markets/fear-and-greed): market sentiment
--   [MarketWatch](https://www.marketwatch.com/): headlines
+-   [Federal Reserve](https://www.federalreserve.gov/), [U.S. Bureau of Economic Analysis](https://www.bea.gov/) and [U.S. Census Bureau](https://www.census.gov/economic-indicators/): official releases
+-   [U.S. Bureau of Labor Statistics](https://www.bls.gov/): consumer prices and unemployment, read through FRED
 
 **China**
 
 -   [World Bank](https://data.worldbank.org/): economic indicators
--   [National Bureau of Statistics of China](https://www.stats.gov.cn/): monthly releases
+-   [National Bureau of Statistics of China](https://www.stats.gov.cn/): monthly figures and official releases
 -   [China Securities Index](https://www.csindex.com.cn/): index valuation
 -   [ChinaBond](https://yield.chinabond.com.cn/): government bond yields
 -   [National Interbank Funding Center](https://www.chinamoney.com.cn/): the loan prime rate
--   [Google News](https://news.google.com/): headlines
 
 ---
 

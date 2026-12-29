@@ -37,7 +37,6 @@ for (const [name, error] of [['Fetch Stock Prices', 'HTTP 403'], ['Fetch CN Stoc
   });
 }
 
-const sourceRss = '<rss><title>Feed</title><item><title><![CDATA[Market earnings &amp; outlook - Example News]]></title><link><![CDATA[https://example.com/earnings]]></link></item><item><title>Another market report title</title><link>javascript:invalid</link></item></rss>';
 // China's official sources (W32), served from the fixtures read on 2026-10-14. Order matters: a release page before the listing.
 const CN_FIXTURES = [
   ['csindex.com.cn', () => JSON.parse(readFileSync('tests/fixtures/cn/csi-perf-october.json', 'utf8'))],
@@ -71,31 +70,33 @@ function yahooResponse(url, now) {
   const price = symbol === '000300.SS' ? CSI_FIXTURE_CLOSE[session] || 105 : 105;
   return yahooChart({ exchange, bars: days.map((day, i) => [day, i === days.length - 1 ? price : 100]), price, marketTime: closeTime(exchange, session), meta: undated });
 }
-function marketResponse({ url }, rss = sourceRss, now = FETCH_NOW) {
+function marketResponse({ url }, now = FETCH_NOW) {
   for (const [host, load] of CN_FIXTURES) if (url.includes(host)) return load();
   if (url.includes('finance.yahoo.com')) return yahooResponse(url, now);
   if (url.includes('cnn.io')) return { fear_and_greed: { score: 64, rating: 'greed', previous_close: 60, previous_1_week: 55 } };
   if (url.includes('multpl.com')) return 'Current Shiller PE Ratio 25.5';
   if (url.includes('stlouisfed.org')) return { observations: Array.from({ length: 13 }, (_, index) => ({ value: String(index === 0 ? 110 : 100), date: new Date(Date.UTC(2026, 6 - index, 1)).toISOString().slice(0, 10) })) };
   if (url.includes('worldbank.org')) return [{}, [{ value: 4.5, date: '2025' }]];
-  return rss;
+  if (/\/data\/latest-(us|cn)\.json$/.test(url)) return '{}';
+  if (/\.(gov|us)\/.*\.xml$/.test(url)) return '<rss><channel></channel></rss>';   // the official publishers, on a day without releases
+  throw new Error('an address this test does not know: ' + url);
 }
 
-// US: seven Yahoo quotes and the two contracts behind gold and oil. CN: six Yahoo charts and gold's contract, CSI, ChinaBond, NIFC, three World Bank series, the NBS listing and the RSS feed; the
-// PMI page is requested only when the listing links one (W32). The China run is clocked after the close of
+// US: seven Yahoo quotes and the two contracts behind gold and oil. CN: six Yahoo charts and gold's contract, CSI, ChinaBond, NIFC, three World Bank series, the NBS listing and the last published brief; the
+// PMI page is requested only when the listing links one (W32). The US also reads three publishers' feeds (W77). The China run is clocked after the close of
 // the CSI fixture's last session (2026-10-13), whose official closes date the CSI 300's change.
 const OCT13_RUN = Date.parse('2026-10-13T09:00:00Z');
-for (const [edition, name, expectedRequests] of [['US', 'Fetch All Market Data', 20], ['CN', 'Fetch All China Market Data', 16]]) {
-  test(`${edition}: shared market helpers retain source requests, RSS evidence, and health signals`, async () => {
+for (const [edition, name, expectedRequests] of [['US', 'Fetch All Market Data', 23], ['CN', 'Fetch All China Market Data', 16]]) {
+  test(`${edition}: shared market helpers retain source requests and health signals`, async () => {
     const now = edition === 'CN' ? OCT13_RUN : FETCH_NOW;
-    const { data, requested } = await runFetchingNode(name, options => marketResponse(options, sourceRss, now), undefined, now);
+    const { data, requested } = await runFetchingNode(name, options => marketResponse(options, now), undefined, now);
     assert.equal(requested.length, expectedRequests);
     assert.equal(data._health.status, 'OK');
     assert.deepEqual(data._health.failed, []);
     assert.deepEqual(data._health.missing, []);
-    assert.equal(data.headlinesCount, 2);
-    assert.deepEqual(data.headlinesLinks, ['https://example.com/earnings', null]);
-    assert.equal(data.headlinesList[0], edition === 'CN' ? 'Market earnings & outlook' : 'Market earnings & outlook - Example News');
+    assert.deepEqual([data.headlinesCount, data.releasesRead.read, data.releasesRead.unread], [0, true, []]);
+    // W77: no news aggregator or publisher of articles is asked.
+    assert.ok(!requested.some(request => /google|marketwatch/.test(request.url)));
     assert.ok(data._health.suspect.some(item => item.field === 'goldChange'));
     assert.ok(!data._health.suspect.some(item => item.check === 'session'), 'every index change is dated');
     if (edition === 'US') {
@@ -140,13 +141,9 @@ for (const [edition, name, expectedRequests] of [['US', 'Fetch All Market Data',
     assert.equal(requested.length, expectedRequests - (edition === 'US' ? 3 : 2));
     assert.equal(data._health.status, 'OUTAGE');
     assert.ok(data._health.missing.length >= 8);
-    assert.ok(data._health.failed.every(failure => failure.code === 'UPSTREAM'));
+    // "BLS" is no request: its two months could not be compared with the last brief's.
+    assert.ok(data._health.failed.every(failure => failure.code === 'UPSTREAM' || failure.source.startsWith('BLS ')));
     assert.equal(data.headlinesCount, 0);
-  });
-  test(`${edition}: title-only RSS fallback retains evidence with unavailable links`, async () => {
-    const { data } = await runFetchingNode(name, options => marketResponse(options, '<rss><title>Feed</title><title>Long market update title</title></rss>'));
-    assert.deepEqual(data.headlinesList, ['Long market update title']);
-    assert.deepEqual(data.headlinesLinks, [null]);
   });
 }
 
@@ -293,17 +290,6 @@ for (const edition of ['US', 'CN']) {
     if (edition === 'CN') assert.equal(data.stockDetails[0].arrow, '');
   });
 }
-
-// 2026-10-14: Google News search RSS ranks by relevance unless the query carries when:1d. Without it the
-// China edition published the same May–August articles for a week and cited them as today's evidence.
-test('CN: the headline feed asks Google News for same-day items only', async () => {
-  const { requested, data } = await runFetchingNode('Fetch All China Market Data', options => marketResponse(options));
-  const rss = requested.filter(request => request.url.includes('news.google.com/rss/search'));
-  assert.equal(rss.length, 1);
-  assert.match(rss[0].url, /[?&]q=[^&]*when:1d/);
-  assert.match(rss[0].url, /&hl=en&gl=US&ceid=US:en$/);
-  assert.equal(data.headlinesCount, 2);
-});
 
 // W32: a year of CSI sessions gives the 200-day trend; a short series does not, and nothing is invented.
 test('CN: the CSI 300 trend needs two hundred sessions and reads from the official closes', async () => {

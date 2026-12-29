@@ -94,21 +94,28 @@ function nbsYearOnYear(text, subject) {
   return direction === '下降' ? -Number(value) : Number(value);
 }
 
-// The newest CPI, PPI and PMI release on one page of the NBS listing (stats.gov.cn/sj/zxfb/), which runs from the
-// newest down: its link, its month, and the year-on-year figure when the title states it
-// ("2026年9月份居民消费价格同比上涨0.9%").
+// One page of the NBS listing (stats.gov.cn/sj/zxfb/), newest first: each release's link, title and day. The page
+// repeats the link for three screen widths; the title attribute is always whole.
+function nbsReleases(html) {
+  return String(html ?? '').split('<li').slice(1).map(entry => ({
+    url: resolveNbsLink(/href="([^"]+)"/.exec(entry)?.[1] ?? ''),
+    title: (/title=['"]([^'"]*)/.exec(entry)?.[1] ?? '').replaceAll(/\s+/g, ''),
+    date: /<span>\s*(\d{4}-\d{2}-\d{2})\s*<\/span>/.exec(entry)?.[1],
+  })).filter(release => release.title);
+}
+
+// The newest CPI, PPI and PMI release among them: its link, its month, and the year-on-year figure when the title
+// states it ("2026年9月份居民消费价格同比上涨0.9%").
 const NBS_SUBJECTS = { cpi: '居民消费价格', ppi: '工业生产者出厂价格' };
 const NBS_TITLES = { cpi: '月份' + NBS_SUBJECTS.cpi, ppi: '月份' + NBS_SUBJECTS.ppi, pmi: '月中国采购经理指数运行情况' };
-function parseNbsListing(html) {
+function newestNbsFigures(releases) {
   const found = {};
-  for (const anchor of String(html ?? '').split('<a ').slice(1)) {
-    const href = /href="([^"]+)"/.exec(anchor)?.[1];
-    const title = (/title=['"]([^'"]*)/.exec(anchor)?.[1] ?? '').replace(/\s+/g, '');
+  for (const { url, title } of releases) {
     const [, year, month, rest] = /^(\d{4})年(\d{1,2})(月.*)/.exec(title) || [];
-    const kind = href && rest && Object.keys(NBS_TITLES).find(key => rest.startsWith(NBS_TITLES[key]));
-    if (kind && !found[kind]) found[kind] = { href, year: Number(year), month: Number(month), yoy: nbsYearOnYear(rest, NBS_SUBJECTS[kind]) };
+    const kind = rest && Object.keys(NBS_TITLES).find(key => rest.startsWith(NBS_TITLES[key]));
+    if (kind && !found[kind]) found[kind] = { url, year: Number(year), month: Number(month), yoy: nbsYearOnYear(rest, NBS_SUBJECTS[kind]) };
   }
-  return Object.keys(found).length ? found : null;
+  return found;
 }
 
 function resolveNbsLink(href) {

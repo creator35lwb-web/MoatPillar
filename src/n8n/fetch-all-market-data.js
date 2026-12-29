@@ -266,11 +266,11 @@ try {
   }
 } catch (e) { fail('Buffett Indicator', e); }
 
-// ---- 13. MARKETWATCH RSS HEADLINES ----
+// ---- 13. OFFICIAL RELEASES SINCE THE LAST BRIEF (W77) ----
+const fredUpdated = async series => (await safeFetch({ method: 'GET', url: 'https://api.stlouisfed.org/fred/series?series_id=' + series + '&api_key=' + FRED_API_KEY + '&file_type=json', timeout: 15000 })).seriess[0].last_updated;
 try {
-  const rssResponse = await safeFetch({ method: 'GET', url: 'https://www.marketwatch.com/rss/topstories', timeout: 30000, json: false });
-  populateMarketHeadlines(results, rssResponse);
-} catch (e) { fail('RSS', e); }
+  Object.assign(results, await MP_RELEASES.gather('US', { request: safeFetch, updated: fredUpdated, fail, hasTime: () => msLeft() > RETRY_RESERVE_MS, now: Date.now(), brief: results }));
+} catch (e) { fail('Official releases', e); }
 
 // ===== HEALTH AUDIT: flag any critical field still N/A =====
 const CRITICAL = {

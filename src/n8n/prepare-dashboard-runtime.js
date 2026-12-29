@@ -137,9 +137,10 @@ function MP_PREPARE(EDITION, {$input, $getWorkflowStaticData, Date: RuntimeDate,
       ? {sentiment:analysis.sentiment || 'n/a',confidence:analysis.confidence || 'n/a',claims,interpretation:analysis.interpretation || '',wisdom:analysis.wisdom || ''}
       : {sentiment:'Unavailable',confidence:'',claims:[],interpretation:'',wisdom:''},
     news:(Array.isArray(d.headlinesList) ? d.headlinesList : []).map((title,index) =>
-      MP_POLICY.isUsableHeadline(title) ? {factKey:'headline_' + (index + 1),title,url:MP_POLICY.safeHttpUrl(Array.isArray(d.headlinesLinks) ? d.headlinesLinks[index] : null)} : null
+      MP_POLICY.isUsableHeadline(title) ? {factKey:'headline_' + (index + 1),title,url:MP_POLICY.safeHttpUrl(Array.isArray(d.headlinesLinks) ? d.headlinesLinks[index] : null),
+        ...(Array.isArray(d.releases) && d.releases[index] ? pick(d.releases[index], ['from','published']) : {})} : null
     ).filter(Boolean),
-    newsCoverage:MP_SOURCES.newsCoverage(d, EDITION),
+    newsCoverage:MP_SOURCES.newsCoverage(d),
     sources:MP_SOURCES.credited(d, EDITION).map(source => source.name),
   };
   return [{json:{dashboardJson:JSON.stringify(payload,null,2),commitMessage:'Publish ' + EDITION + ' dashboard data - ' + dateLabel}}];

@@ -19,17 +19,17 @@ The original dashboard snapshots dated August 9, 2026 (US) and August 10, 2026 (
 The model returns structured qualitative commentary. Code supplies numeric evidence from fetched fields. Before commentary can reach either output, the shared policy checks:
 
 - Exact analysis fields, allowed sentiment/confidence/direction values, and one to six claims.
-- A nonempty citation list for every claim, resolving to a usable fetched value or the actual fetched headline.
+- A nonempty citation list for every claim, resolving to a usable fetched value or an official release listed in the brief.
 - Bounded text and a conservative numeric-text filter covering Unicode numbers and a documented English lexicon.
 - Explicit approval metadata, rechecked by the Telegram and dashboard producers.
 
 Any failure withholds the entire AI commentary. Available source data can still be delivered. Dashboard publication additionally requires usable market rows and acceptable source health.
 
-These checks establish **schema and citation availability**. They do not prove source accuracy, semantic agreement between a claim and its evidence, exhaustive detection of numerical language, or investment value. Headline citations establish that a title was fetched; an unavailable source link is shown explicitly. Source feeds can be delayed, incomplete, or wrong.
+These checks establish **schema and citation availability**. They do not prove source accuracy, semantic agreement between a claim and its evidence, exhaustive detection of numerical language, or investment value. A cited release was listed in the brief; what the commentary makes of it is not checked. An unavailable source link is shown explicitly. Source feeds can be delayed, incomplete, or wrong.
 
 ## Coverage and schedules
 
-The US edition includes market indices, commodities, currencies, FRED economic indicators, valuation measures, CNN Fear & Greed, headlines, and a configurable stock watchlist. The China edition includes mainland and Hong Kong indices, USD/CNY, World Bank economic indicators, headlines, and a configurable watchlist.
+The US edition includes market indices, commodities, currencies, FRED economic indicators, valuation measures, CNN Fear & Greed, official releases (Federal Reserve, BLS, BEA, Census Bureau), and a configurable stock watchlist. The China edition includes mainland and Hong Kong indices, USD/CNY, World Bank economic indicators, official releases of the National Bureau of Statistics, and a configurable watchlist.
 
 The workflow template uses `Asia/Kuala_Lumpur` (UTC+8):
 

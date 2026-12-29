@@ -521,7 +521,7 @@ section.card > .card-title { margin-bottom: 12px; }
 .news-item { font-size: 14px; margin: 8px 0; line-height: 1.5; }
 .news-item a { color: var(--text); text-decoration-color: var(--rule-strong); }
 .news-item a:hover { color: var(--accent); text-decoration-color: var(--accent); }
-.source-link-unavailable { color: var(--muted); font-size: 12px; }
+.source-link-unavailable, .news-source { color: var(--muted); font-size: 12px; }
 
 /* ---------- Banners, footer, states ---------- */
 

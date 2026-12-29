@@ -327,7 +327,7 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
     var undated = undatedNotice(suspect);
     // The news feed has its own notice: the status above counts readings only (W76).
     var news = newsPresentation(data);
-    var missedNews = news?.status === 'failed' ? news.message : '';
+    var missedNews = news.status === 'failed' ? news.message : '';
     var after = [undated, missedNews].filter(Boolean).map(function (notice) { return ' ' + notice; }).join('');
     suspect = suspect.filter(function (s) { return s.check !== 'session'; });
     if (h.status === 'OUTAGE') set('Data outage.', 'Most live sources failed to load this run. Values below may be missing.' + after);
@@ -510,7 +510,9 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
 
     renderCalendar(node, data, calendar);
 
-    var news = data.news || [];
+    var news = data.news || [], newsCard = newsPresentation(data);
+    node.querySelector('.news-title').textContent = newsCard.title;
+    node.querySelector('.news-section .hint').textContent = newsCard.message;
     if (news.length) {
       var list = node.querySelector('.news-list');
       news.forEach(function (n, index) {
@@ -525,11 +527,22 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
           li.textContent = n.title;
           li.appendChild(el('span', 'source-link-unavailable', ' — source link unavailable'));
         }
+        if (n.from) li.appendChild(el('span', 'news-source', ' — ' + n.from));
         list.appendChild(li);
       });
     } else {
-      node.querySelector('.news-section .hint').textContent = newsPresentation(data).message;
       node.querySelector('.news-list').hidden = true;
+    }
+    if (newsCard.also.length) {
+      var also = node.querySelector('.news-also');
+      also.hidden = false;
+      also.textContent = 'Also out: ';
+      newsCard.also.forEach(function (release, index) {
+        if (index) also.appendChild(document.createTextNode(', '));
+        var link = el('a', null, release.name);
+        link.href = release.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        also.appendChild(link);
+      });
     }
 
     // Cited facts with no visible row elsewhere (for example watchlist changes).

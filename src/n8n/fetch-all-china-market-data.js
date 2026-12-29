@@ -1,7 +1,7 @@
 // ============================================
 // FETCH ALL MARKET DATA - MarketPulse v6.0 (CN)
 // China Market Edition
-// Data Sources: Yahoo Finance, World Bank, China Securities Index Co., ChinaBond, NIFC, NBS, Google News
+// Data Sources: Yahoo Finance, World Bank, China Securities Index Co., ChinaBond, NIFC, NBS
 // ============================================
 
 
@@ -44,7 +44,7 @@ const results = {
   cpiYear: 'N/A',
   unemploymentValue: 'N/A',
   unemploymentYear: 'N/A',
-  // News Headlines
+  // Official releases (W77)
   headlines: 'No headlines available',
   csi300MarketTime: null,
   headlinesList: [],
@@ -238,11 +238,13 @@ try {
 // figure this way on 7 of 27 days to 2026-12-29. So older pages are read, up to the fourth, until all three
 // releases are found. Over the year to that day the second page was always enough.
 const readNbs = href => safeFetch({ method: 'GET', url: resolveNbsLink(href), timeout: 20000, json: false });
-const nbs = {};
+const nbs = {}, listing = [];
 try {
   for (const page of ['', 'index_1.html', 'index_2.html', 'index_3.html']) {
     if (msLeft() <= RETRY_RESERVE_MS) break;
-    Object.assign(nbs, { ...parseNbsListing(await readNbs(page)), ...nbs });   // the newer page's release stands
+    const releases = nbsReleases(await readNbs(page));
+    listing.push(...releases);
+    Object.assign(nbs, { ...newestNbsFigures(releases), ...nbs });   // the newer page's release stands
     if (nbs.cpi && nbs.ppi && nbs.pmi) break;
   }
   if (!Object.keys(nbs).length) fail('NBS releases', new Error('no CPI, PPI or PMI release in the listing'));
@@ -253,7 +255,7 @@ async function nbsFigure(kind) {
   const release = nbs[kind], label = 'NBS ' + kind.toUpperCase();
   if (!release || (release.yoy === null && msLeft() <= RETRY_RESERVE_MS)) return null;
   try {
-    const stated = release.yoy ?? nbsYearOnYear(stripTags(await readNbs(release.href)).replace(/\s+/g, ''), '全国' + NBS_SUBJECTS[kind]);
+    const stated = release.yoy ?? nbsYearOnYear(stripTags(await readNbs(release.url)).replace(/\s+/g, ''), '全国' + NBS_SUBJECTS[kind]);
     if (stated !== null && Math.abs(stated) <= 15) return { value: signedPct(stated, 1), month: monthLabel(release.year, release.month) };
     fail(label, new Error('no usable year-on-year figure in the release'));
   } catch (e) { fail(label, e); }
@@ -264,7 +266,7 @@ if (monthlyCpi) { results.cpiValue = monthlyCpi.value; results.cpiYear = monthly
 if (monthlyPpi) { results.ppiValue = monthlyPpi.value; results.ppiMonth = monthlyPpi.month; }
 try {
   if (nbs.pmi && msLeft() > RETRY_RESERVE_MS) {
-    const pmi = parseNbsPmi(await readNbs(nbs.pmi.href));
+    const pmi = parseNbsPmi(await readNbs(nbs.pmi.url));
     if (pmi) {
       results.pmiValue = pmi.pmi.toFixed(1);
       results.pmiMonth = monthLabel(nbs.pmi.year, nbs.pmi.month);
@@ -273,20 +275,11 @@ try {
   }
 } catch (e) { fail('NBS PMI', e); }
 
-// --- 4. FETCH NEWS HEADLINES (Google News RSS search, same-day items) ---
-
+// --- 4. OFFICIAL RELEASES SINCE THE LAST BRIEF (W77) ---
+// From the bureau's list read above, in place of a Google News search.
 try {
-  // Google News search RSS ranks by relevance unless the query carries when:1d. Without it the same
-  // May–August articles led the feed for a week in October 2026 and were cited as today's evidence.
-  const rssResponse = await this.helpers.httpRequest({
-    method: 'GET',
-    url: 'https://news.google.com/rss/search?q=China+economy+OR+China+stocks+when:1d&hl=en&gl=US&ceid=US:en',
-    timeout: 30000,
-    json: false
-  });
-
-  populateMarketHeadlines(results, rssResponse, true);
-} catch (e) { fail('RSS', e); }
+  Object.assign(results, await MP_RELEASES.gather('CN', { request: safeFetch, fail, hasTime: () => msLeft() > RETRY_RESERVE_MS, now: Date.now(), brief: results, listing }));
+} catch (e) { fail('Official releases', e); }
 
 // ===== HEALTH AUDIT: flag any critical field still N/A =====
 const CRITICAL = {

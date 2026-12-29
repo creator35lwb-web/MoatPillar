@@ -5,11 +5,12 @@ import {buildNodeSource} from '../../scripts/node-source.mjs';
 export const FETCH_NOW = 1789066800000;
 
 // Run an actual fetching Code-node body with local responses and immediate timers. There is no
-// network function in the sandbox: `respond(options, attempt)` answers every request.
-export async function runFetchingNode(name, respond, input = {watchlist: 'ACME'}, now = FETCH_NOW) {
+// network function in the sandbox: `respond(options, attempt)` answers every request. `edit` may change the body, to
+// see what the rest does when one part of it breaks.
+export async function runFetchingNode(name, respond, input = {watchlist: 'ACME'}, now = FETCH_NOW, edit = code => code) {
   const requested = [], delays = [], logs = [];
   class FixedDate extends Date { static now() { return now; } }
-  const output = await vm.runInNewContext('(async function(){\n' + buildNodeSource(name) + '\n}).call({helpers})', {
+  const output = await vm.runInNewContext('(async function(){\n' + edit(buildNodeSource(name)) + '\n}).call({helpers})', {
     helpers: {async httpRequest(options) {
       requested.push(structuredClone(options));
       return respond(options, requested.length);
