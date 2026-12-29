@@ -135,7 +135,7 @@ function dashboardBanner(health, news = {news: [{title: 'A headline'}]}) {
 test('the dashboard banner says an undated change reads N/A, whatever the edition\'s status', () => {
   const why = 'SSE Composite change reads N/A: the previous session\'s close could not be confirmed, and no change is measured from another day.';
   assert.equal(dashboardBanner({status: 'OK', missing: [], suspect: [sessionFlag('sseCompositeChange')]}), 'Data check. ' + why);
-  assert.equal(dashboardBanner({status: 'DEGRADED', missing: ['GDP'], suspect: [sessionFlag('sseCompositeChange')]}), 'Partial data. Some sources were unavailable this run. ' + why);
+  assert.equal(dashboardBanner({status: 'DEGRADED', missing: ['GDP'], suspect: [sessionFlag('sseCompositeChange')]}), 'Partial data. Not available this run: GDP. ' + why);
   assert.equal(dashboardBanner({status: 'OK', missing: [], suspect: [sessionFlag('sp500Change'), sessionFlag('dowJonesChange')]}),
     'Data check. S&P 500 change, Dow change read N/A: the previous session\'s close could not be confirmed, and no change is measured from another day.');
   assert.equal(dashboardBanner({status: 'OK', missing: [], suspect: [{field: 'goldChange', value: '+12.00%', bound: 10}, sessionFlag('hangSengChange')]}),
@@ -143,11 +143,16 @@ test('the dashboard banner says an undated change reads N/A, whatever the editio
   assert.equal(dashboardBanner({status: 'OK', missing: [], suspect: []}), null);
 });
 
+test('the dashboard banner names what a partial brief lacks, as the post does (W62)', () => {
+  assert.equal(dashboardBanner({status: 'DEGRADED', missing: ['monthly CPI', 'PPI', 'PMI'], suspect: []}), 'Partial data. Not available this run: monthly CPI, PPI, PMI.');
+  assert.equal(dashboardBanner({status: 'DEGRADED', missing: [], suspect: []}), 'Partial data. Some sources were unavailable this run.');
+});
+
 test('the dashboard banner reports a news source that could not be read, beside any other notice (W76)', () => {
   const missed = {news: [], newsCoverage: {source: 'Google News', status: 'failed'}};
   const why = 'Google News could not be read for this brief, so it has no headlines.';
   assert.equal(dashboardBanner({status: 'OK', missing: [], suspect: []}, missed), 'News unavailable. ' + why);
-  assert.equal(dashboardBanner({status: 'DEGRADED', missing: ['GDP'], suspect: []}, missed), 'Partial data. Some sources were unavailable this run. ' + why);
+  assert.equal(dashboardBanner({status: 'DEGRADED', missing: ['GDP'], suspect: []}, missed), 'Partial data. Not available this run: GDP. ' + why);
   assert.equal(dashboardBanner({status: 'OK', missing: [], suspect: [sessionFlag('hangSengChange')]}, missed),
     'Data check. Hang Seng change reads N/A: the previous session\'s close could not be confirmed, and no change is measured from another day. ' + why);
   // A quiet day is told in the headlines section, not in the banner.

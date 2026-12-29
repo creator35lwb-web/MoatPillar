@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runFetchingNode} from './helpers/fetch-node.mjs';
 import {epochAt, yuanChart, csiPerf, yahooChart, closeTime, EXCHANGE_OF, sessionsTo} from './helpers/sessions.mjs';
-import {groundTruth, pipeline, validAnalysis} from './helpers/n8n.mjs';
+import {groundTruth, pipeline, runNode, validAnalysis} from './helpers/n8n.mjs';
 
 // W62: China's monthly CPI, PPI and PMI are read from the statistics bureau's list of releases, which holds 15 a
 // page. On 29 December 2026 all three stood on the second page, and the brief printed the 2025 inflation figure in
@@ -19,8 +19,11 @@ const page = (...releases) => '<ul>' + releases.map(({title, id}) => '<li>' + ['
 // The bureau's own sentences of 30 November 2026.
 const RELEASES = {[PMI.id]: '<p>11 月份，制造业采购经理指数（ PMI ）为 49.4% ，比上月上升 0.1 个百分点，制造业景气水平略有回升。</p><p>11 月份，非制造业商务活动指数为 49.7% ，与上月持平。</p>'};
 
+// ChinaBond's table: the curve's name, the date, then the yields from three months to thirty years.
+const curve = date => '<table><tr>' + ['中债国债收益率曲线', date, 1.1, 1.15, 1.2, 1.3, 1.4, 1.5, 1.55, 2.0].map(cell => `<td>${cell}</td>`).join('') + '</tr></table>';
+
 // The China fetch with every other source answering, on the given list pages. A page given as an Error is refused.
-async function chinaWith(pages, {prices = true, releases = {}, day = '2026-12-29'} = {}) {
+async function chinaWith(pages, {prices = true, releases = {}, day = '2026-12-29', bond = true, valuation = true} = {}) {
   const [before] = sessionsTo('CN', day, 2);
   const {data, requested} = await runFetchingNode('Fetch All China Market Data', ({url}) => {
     if (url.startsWith(LISTING + '20')) return {...RELEASES, ...releases}[/(t\d+_\d+)\.html$/.exec(url)[1]];
@@ -30,7 +33,9 @@ async function chinaWith(pages, {prices = true, releases = {}, day = '2026-12-29
       return answer ?? page(other(1), other(2));
     }
     if (url.includes('worldbank.org')) return [{}, [{value: 0.0634, date: '2025'}]];
+    if (url.includes('chinabond.com.cn')) return bond ? curve(before) : '<html></html>';
     if (!prices) throw new Error('HTTP 503');
+    if (url.includes('csindex.com.cn') && !valuation) return {data: csiPerf([[before, 100], [day, 105]]).data.map(row => ({...row, peg: null}))};
     if (url.includes('csindex.com.cn')) return csiPerf([[before, 100], [day, 105]]);
     if (url.includes('CNY%3DX')) return yuanChart([[before, 6.6825], [day, 6.6722]]);
     const symbol = url.includes('/chart/') && decodeURIComponent(url.split('/chart/')[1].split('?')[0]);
@@ -152,6 +157,29 @@ test('when no monthly figure can be read, the brief says so and shows the annual
     assert.match(message, /⚠️ <b>PARTIAL DATA<\/b> - some sources unavailable: monthly CPI, PPI, PMI\./);
     assert.match(message, /CPI <code>0\.06%<\/code> \(2025\)/);
     assert.deepEqual([payload.health.status, payload.health.missing], ['DEGRADED', ['monthly CPI', 'PPI', 'PMI']], 'the dashboard keeps the same record');
+  }
+});
+
+// The two inputs of the China long-term reading. Without the P/E the reading confirmed before is held; without the
+// bond yield its comparison with stocks and the rates line are gone. Neither was named until W62.
+test('a missing P/E or bond yield is named, in the post and on the page', async () => {
+  const state = {};
+  const shownWith = async options => {
+    const {data} = await chinaWith([page(PMI, CPI, PPI)], options);
+    const combined = runNode('combine-all-data1', [{json: {...data, gold: '$2000', goldChange: '+0.30%'}}], {state})[0].json;
+    return {data, ...pipeline('CN', validAnalysis('CN'), {data: combined})};
+  };
+  const all = await shownWith({});
+  assert.deepEqual(health(all.data), ['OK', []]);
+  assert.match(all.message, /Valuation · FAIR[\s\S]*CSI 300 P\/E <code>13\.00<\/code>[\s\S]*Stocks vs bonds/);
+  for (const [options, label] of [[{valuation: false}, 'CSI 300 P/E'], [{bond: false}, '10Y government bond']]) {
+    const {data, message, payload} = await shownWith(options);
+    assert.deepEqual(health(data), ['DEGRADED', [label]]);
+    assert.ok(message.includes('⚠️ <b>PARTIAL DATA</b> - some sources unavailable: ' + label + '.'), label);
+    assert.deepEqual(payload.health.missing, [label]);
+    assert.match(message, /Valuation · FAIR/, 'the confirmed reading stays');
+    assert.doesNotMatch(message, /Stocks vs bonds ·/);
+    assert.equal(/Held since [A-Z][a-z]+ \d+ while today's inputs are checked/.test(message), label === 'CSI 300 P/E');
   }
 });
 

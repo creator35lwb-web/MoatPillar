@@ -315,6 +315,11 @@ import {additionalEvidence, calendarPresentation, citationEvidence, directionOf,
     return names.join(', ') + verb + ' N/A: the previous session\'s close could not be confirmed, and no change is measured from another day.';
   }
 
+  // A partial brief names what it lacks, as the post does (W62).
+  function partialNotice(missing) {
+    return Array.isArray(missing) && missing.length ? 'Not available this run: ' + missing.join(', ') + '.' : 'Some sources were unavailable this run.';
+  }
+
   function healthBanner(node, data) {
     var banner = node.querySelector('.data-health-banner');
     function set(bold, rest) {
@@ -332,7 +337,7 @@ import {additionalEvidence, calendarPresentation, citationEvidence, directionOf,
     var after = [undated, missedNews].filter(Boolean).map(function (notice) { return ' ' + notice; }).join('');
     suspect = suspect.filter(function (s) { return s.check !== 'session'; });
     if (h.status === 'OUTAGE') set('Data outage.', 'Most live sources failed to load this run. Values below may be missing.' + after);
-    else if (h.status === 'DEGRADED') set('Partial data.', 'Some sources were unavailable this run.' + after);
+    else if (h.status === 'DEGRADED') set('Partial data.', partialNotice(h.missing) + after);
     else if (suspect.length) {
       var parts = [], cross = [];
       suspect.forEach(function (s) {
