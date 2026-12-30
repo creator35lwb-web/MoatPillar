@@ -14,7 +14,7 @@ The workflow code in this repository fetches public data from these providers. T
 
 **United States**
 
--   [FRED](https://fred.stlouisfed.org/), Federal Reserve Bank of St. Louis: economic indicators and the release calendar
+-   [FRED](https://fred.stlouisfed.org/), Federal Reserve Bank of St. Louis: economic indicators and the release calendar. This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.
 -   [multpl](https://www.multpl.com/) and [Robert Shiller's data](https://shillerdata.com/): valuation measures
 -   [CNN Fear & Greed Index](https://www.cnn.com/markets/fear-and-greed): market sentiment
 -   [MarketWatch](https://www.marketwatch.com/): headlines

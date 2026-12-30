@@ -31,6 +31,8 @@ These checks establish **schema and citation availability**. They do not prove s
 
 The US edition includes market indices, commodities, currencies, FRED economic indicators, valuation measures, CNN Fear & Greed, headlines, and a configurable stock watchlist. The China edition includes mainland and Hong Kong indices, USD/CNY, World Bank economic indicators, headlines, and a configurable watchlist.
 
+This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis. All data sources are listed in [Credits](CREDITS.md#data-sources).
+
 The workflow template uses `Asia/Kuala_Lumpur` (UTC+8):
 
 | Trigger | MYT | UTC |
