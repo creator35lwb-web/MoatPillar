@@ -35,6 +35,8 @@ The steps that write and check AI commentary are still in the workflow, switched
 
 No figure needs an API key or a paid licence. [CREDITS.md](CREDITS.md) names every publisher, its terms, and the day we read them. Share indices, valuations and company prices are not in the briefs, because we found no free source that allows it. The briefs link to free pages where readers can look them up.
 
+The weekly job that builds the calendar of release dates asks FRED to confirm some of them. This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.
+
 The workflow template uses `Asia/Kuala_Lumpur` (UTC+8):
 
 | Trigger | MYT | UTC |
