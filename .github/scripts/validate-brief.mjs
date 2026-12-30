@@ -61,9 +61,11 @@ function compareFields(given, wanted, path, fail) {
   }
   for (const key of Object.keys(given)) if (!Object.hasOwn(wanted, key)) fail(`${path}.${key}`, 'does not belong here');
 }
+const kindOf = value => (Array.isArray(value) ? 'list' : typeof value);
 function compare(given, wanted, path, fail) {
-  if (Array.isArray(given) && Array.isArray(wanted)) compareLists(given, wanted, path, fail);
-  else if (record(given) && record(wanted)) compareFields(given, wanted, path, fail);
+  const kind = kindOf(wanted), alike = given !== null && kindOf(given) === kind;
+  if (alike && kind === 'list') compareLists(given, wanted, path, fail);
+  else if (alike && kind === 'object') compareFields(given, wanted, path, fail);
   else if (given !== wanted) fail(path, `must be ${JSON.stringify(wanted)}`);
 }
 function differences(data, writer) {
