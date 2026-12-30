@@ -2,9 +2,9 @@
 
 **The facts, dated and sourced. The judgment is yours.**
 
-MoatPillar is an open-source daily brief for value investors, covering the US and China, built with n8n. Each brief holds official figures that their publishers let everyone reuse, each with its day or period and its source, and the official releases since the brief before. Where a publisher doesn't allow its figures to be shown, the brief links to a free page instead. It ends with questions to think about, never with a verdict. The briefs go to a Telegram channel and a static dashboard, free of charge.
+MoatPillar is an open-source daily brief for value investors, covering the US and China, built with n8n. Each brief holds official figures that their publishers let everyone reuse, each with its day or period and its source, and selected official releases found since the brief before. Where a publisher doesn't allow its figures to be shown, the brief links to a free page instead. It ends with questions to think about, never with a verdict. The briefs go to a Telegram channel and a static dashboard, free of charge.
 
-Until its AI daily call has a yardstick that may be used, the call rests and nothing is graded. The long-term reading on fixed rules rests too, because the valuation figures it needs may not be shown.
+The AI's daily call is paused, and nothing is graded: it was judged by index prices that we may not show. The long-term reading on fixed rules is paused too, because the valuation figures it needs may not be shown.
 
 MoatPillar was called MarketPulse until its beta in October 2026. It is an independent open-source project, not affiliated with OANDA's MarketPulse or with n8n. The repository was renamed from MarketPulse at the same time; some folder names, such as `MarketPulse-Secure/`, keep the old name.
 
@@ -20,7 +20,7 @@ The original dashboard snapshots dated August 9, 2026 (US) and August 10, 2026 (
 
 Every figure is read from its publisher, with the day, month, quarter or year it is about. A figure that is missing, old or out of range is named at the top of the brief and never replaced by another one. When most figures are missing, the post says so and the dashboard keeps the last brief.
 
-Before a brief's file can reach the dashboard, a gate in this repository checks it against fixed lists: which figures a brief may show, whose credit each one needs, and which pages it may link to. A file with anything else in it is refused. The tests run both briefs and the Weekly from start to finish on made-up answers.
+Every figure has one definition: its name, its unit, the kind of period it is about, how old it may be, and which numbers it can have. It is applied before the post is sent. Before a brief's file can reach the dashboard, a gate in this repository writes the words again from the numbers in the file, and refuses the file if a label, a unit, a period, a credit or a link is another one. The tests run both briefs and the Weekly from start to finish on made-up answers.
 
 These checks establish **where a figure comes from and which day it is about**. They don't prove that a publisher's figure is right, and publishers revise theirs. Sources can be delayed, incomplete, or wrong.
 
@@ -31,7 +31,7 @@ The steps that write and check AI commentary are still in the workflow, switched
 | Edition | Figures | Official releases |
 |---|---|---|
 | US | Treasury yields, the Federal Reserve's target range and dollar index, the Financial Stress Index, gold and oil as monthly averages, GDP, consumer prices, unemployment | Federal Reserve, BEA, Census Bureau, BLS |
-| China | The 10-year government bond yield, yuan per US dollar, gold as a monthly average, consumer and producer prices, the factory survey, GDP, unemployment | National Bureau of Statistics |
+| China | The 10-year government bond yield, yuan per US dollar, gold as a monthly average, consumer and producer prices, the manufacturing PMI, and GDP and unemployment by the year | National Bureau of Statistics |
 
 No figure needs an API key or a paid licence. [CREDITS.md](CREDITS.md) names every publisher, its terms, and the day we read them. Share indices, valuations and company prices are not in the briefs, because we found no free source that allows it. The briefs link to free pages where readers can look them up.
 
@@ -43,7 +43,7 @@ The workflow template uses `Asia/Kuala_Lumpur` (UTC+8):
 | China digest | Monday–Friday at 16:30 | Monday–Friday at 08:30 |
 | Weekly summary | Sunday at 08:00 | Sunday at 00:00 |
 
-These are execution schedules, not promises that every source has a new figure. Publication monitoring allows one hour of grace. The weekly summary reads our own published files and the stored record: the week's official releases, and what is scheduled next. It fetches no market data and calls no model.
+These are execution schedules, not promises that every source has a new figure. Publication monitoring allows one hour of grace. The weekly summary reads our own published files and the stored record: which official releases our briefs listed for the first time that week, what they could not check, and what is scheduled next. It fetches no market data and calls no model.
 
 The commentary steps, switched off, select Google Gemini `gemini-3.8-flash` with Groq `openai/gpt-oss-120b` as the fallback.
 

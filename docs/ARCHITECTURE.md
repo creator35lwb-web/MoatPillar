@@ -28,7 +28,7 @@ flowchart TD
     G --> W[Repository freshness monitor]
 ```
 
-`fetch-market-helpers.js` and the readers of each edition ask the publishers and turn every answer into a figure with its day, month, quarter or year. An answer that is missing, old, out of range or contradicts itself gives no figure, and the brief names it as missing. `brief-sections.js` turns figures into sections, once for both outputs. `compose-telegram-runtime.js` prints them as a post, and `prepare-dashboard-runtime.js` as the page's file. Of everything a run carries they read three fields only: `figures`, `officialReleases` and `_health`.
+`fetch-market-helpers.js` and the readers of each edition ask the publishers and turn every answer into a figure with its day, month, quarter or year. An answer that is missing, old, out of range or contradicts itself gives no figure, and the brief names it as missing. `brief-sections.js` checks each figure once more against its definition and turns figures into sections, with the same code for both outputs. `compose-telegram-runtime.js` prints them as a post, and `prepare-dashboard-runtime.js` as the page's file. Of everything a run carries they read three fields only: `figures`, `officialReleases` and `_health`.
 
 The two delivery branches have separate outcomes. A Telegram success does not establish GitHub publication or Pages deployment. Recover a failed publisher using its saved output where possible, instead of repeating an already-delivered digest.
 
@@ -38,15 +38,27 @@ Channel failures are not fully isolated: under the configured n8n execution orde
 
 A figure needs three things: a publisher whose terms let everyone reuse it, the day or period it is about, and the credit its publisher asks for. [CREDITS.md](../CREDITS.md) lists the publishers and their terms.
 
-The rule is held in two places. The fetch code asks no other address. And [validate-brief.mjs](../.github/scripts/validate-brief.mjs), which runs before every deployment, holds the lists: the figures of each edition by section and label, whose credit each one needs, whose releases may be listed, and the pages a brief may link to. A new figure has to be added there on purpose, with its credit.
+The rule is held in three places. The fetch code asks no other address. [brief-sections.js](../src/n8n/brief-sections.js) has one definition for each figure: its name, the kind of period it is about, how old it may be, the numbers it can have, and its row with label, unit and period. A figure without a definition is not there for a brief, and one that does not fit its own is left out and named as missing, before the post is sent. And [validate-brief.mjs](../.github/scripts/validate-brief.mjs), which runs before every deployment, compares the file with what the same code makes of the file's own numbers. [source-credits.js](../src/n8n/source-credits.js) says whom a brief credits, for which figure, and in which words.
+
+GDP, consumer prices and unemployment of the US wait for their release. While a release was not read, is held until its hour has passed, or was due and is not found, its figure is not shown and is named as missing. So the economy and the list of releases never tell two stories. After a government shutdown or a new schedule such a figure can be missing for days or weeks, until the publisher's page or our calendar has caught up.
 
 For what may not be shown, the brief links to a free page and asks a question. No label, score or comparison may rest on such a figure either.
 
 The monthly prices of gold and oil come from a file of ours, `docs/data/monthly-prices.json`. A weekly job copies them from the World Bank's spreadsheet (`scripts/build-monthly-prices.mjs`), and refuses it at the first surprise.
 
+### Changing what a brief says
+
+The gate accepts only the words that the code on `main` writes. The running workflow gets new code by hand, later than `main`. Between the two, every file it publishes has the former words. So a change of a label, a unit, a sentence or a credit takes these steps:
+
+1. The pull request changes `brief-sections.js` or `source-credits.js`, copies both files as they were before into `.github/scripts/former/`, and adds the copies to `WRITERS` in `validate-brief.mjs`. Without the copies its own checks fail, because they read the files published last.
+2. After the merge the workflow is changed. The gate accepts a file that is written wholly by one of the two, and no mixture.
+3. Once both editions have published with the new words, a second pull request removes the copies.
+
+A rollback of the workflow before the third step needs nothing else.
+
 ## Commentary, switched off
 
-The AI's daily call was graded against index closes that may not be shown. Until there is a yardstick that may be used, its steps are switched off, no call is made and nothing is graded. The stored record is read and never written. The code and its tests stay in the repository; what they check is this.
+The AI's daily call was graded against index closes that may not be shown. So the call is paused: its steps are switched off, no call is made and nothing is graded. The stored record is read and never written. The code and its tests stay in the repository; what they check is this.
 
 The model response must be one JSON object with exactly:
 
@@ -75,8 +87,12 @@ Since W77 each brief lists what the Federal Reserve, BLS, BEA and the Census Bur
 - **BEA.** Its feed lies on a server that is closed to programs, and keeps only a part of its releases. So its two open pages, for GDP and for personal income, are read and judged one by one. A release counts when the page's title, words and day agree, and once its hour has passed for certain: by the release's own page, by our calendar's entry for that day, or when the day is over in New York. Until then it is held, and tried again in the next brief. A page is behind when a newer release was due since, by the day it names itself or by our calendar. A planned hour never proves a release; it only shows a gap.
 - **BLS.** Its data service gives the figures without a day, so consumer prices and unemployment are judged one by one by the department's schedule in our calendar. A month that the service shows before its planned hour is held, and a month that was due and is not there yet is named. The plan of a day on which the service still had nothing is never given as the day of a release.
 - **Outcome.** `delivered` lists something. `quiet` means every publisher was read and settled, and had nothing new. `partial` means nothing was found, and something is left open. `failed` means nobody could be read, and stands apart from the notice about missing readings.
-- **Gaps.** `checked` names who was read and settled, `gaps` who was not, down to the statistic for the BEA and the BLS. The lines under the list give the reason: not read, held, due and not found yet, or a page that does not say when the next release is due. They stand there also when other releases are listed. `pending` says the same of the brief's own figures that wait for a release, and the record keeps the gaps of the last ten days for the Weekly.
+- **Gaps.** `checked` names who was read and settled, `gaps` who was not, down to the statistic for the BEA and the BLS. The lines under the list give the reason: not read, held, due and not found yet, or a page that does not say when the next release is due. They stand there also when other releases are listed. `pending` says the same of the brief's own figures that wait for a release, and the record keeps for the last ten days what each brief left open, for the Weekly.
 - **Record.** Each published brief carries what the last 150 days of briefs listed, by statistic and period, and the next brief reads it from the repository, or from the website. So each release is listed once, also when its publisher gives it a new date, and one that was missed still follows. A publisher's later correction under the same period is not announced. When the record is out of reach or damaged the brief says that a release may be missing or repeated. A release that such a gap may hide says that it may repeat an earlier post.
+
+## The Weekly
+
+On Sunday it reads the last published file of each edition, our calendar and the stored record, and asks no other site. It names the releases that the briefs of its seven days listed for the first time. That is not the day they came out, and the post does not say so: a release that was missed for a week is listed late. Below the list stand the gaps of each day, down to the statistic, also when a later brief closed them, and the days for which there is no brief on record. What the calendar plans for the next seven days stands apart, as planned.
 
 ## Dashboard contract
 
@@ -87,9 +103,10 @@ Each new edition file uses `schemaVersion: 3` and is stored at `docs/data/latest
 | `edition`, `generatedAt`, `dateLabel` | Expected edition and real ISO UTC generation timestamp |
 | `phase` | `beta`, for the tag beside the project's name. It does not depend on the record |
 | `health` | `OK`, or `DEGRADED` with the names of the figures that are missing |
-| `sections` | In fixed order: rates, stress (US only), markets, economy, pages to look things up, the record. Each row has its label, value and day, month, quarter or year |
+| `figures` | The numbers themselves, each with its day or period (`2026-12-29`, `2026-11`, `2026-Q3`, `2025`), and nothing that has no definition |
+| `sections` | The same figures in words, in fixed order: rates, stress (US only), markets, economy, annual background (China only), pages to look things up, the record. Each row has its label, its value with the unit, and its day or period. The gate writes them again from `figures` |
 | `officialReleases` | The outcome (`delivered`, `quiet`, `partial`, `failed`), who was read and settled (`checked`) and who was not (`gaps`), which of the brief's figures wait for their release (`pending`), the lines under the list, each release with its period, publisher, day, text and link, and the record the next brief reads |
-| `trackRecord`, `history` | The record of the AI's daily calls as it stood when they were paused, with each call and its result, and without any market change |
+| `trackRecord`, `history` | The record of the AI's daily calls as it stood when they were paused, in counts, with each call and its result, and without any market change |
 | `credits` | Every publisher that supplied something, with its site, and its licence, day of access or sentence where it asks for one |
 
 No other field is accepted, at any depth.

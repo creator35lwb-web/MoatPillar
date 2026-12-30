@@ -17,13 +17,13 @@ MoatPillar shows a figure only where its publisher lets everyone reuse it, free 
 | [US Census Bureau](https://www.census.gov/) | Official releases | Free to use, [cited as the source](https://www.census.gov/about/policies/citation.html) |
 | [Office of Financial Research](https://www.financialresearch.gov/) | OFR Financial Stress Index | [No copyright claimed](https://www.financialresearch.gov/legal-notices/) for the work of its staff |
 | [World Bank](https://data.worldbank.org/) | China's GDP and unemployment; monthly prices of gold and oil | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| [National Bureau of Statistics of China](https://www.stats.gov.cn/) | Consumer and producer prices, factory survey, official releases | [Free public use](https://www.stats.gov.cn/wzgl/202302/t20230217_1912857.html) with a visible credit, and without changing the meaning |
+| [National Bureau of Statistics of China](https://www.stats.gov.cn/) | Consumer and producer prices, manufacturing PMI, official releases | [Free public use](https://www.stats.gov.cn/wzgl/202302/t20230217_1912857.html) with a visible credit, and without changing the meaning |
 | [Ministry of Finance of China](https://yield.chinabond.com.cn/cbweb-czb-web/czb/moreInfo?locale=cn_ZH&nameType=1) (中华人民共和国财政部) | 10-year government bond yield | May be reprinted with the source named |
 | [European Central Bank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) | Euro reference rates, from which we calculate yuan per US dollar | [Free use](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html) with the bank named, and a calculation called one |
 
 None of these publishers endorses MoatPillar.
 
-**Our own steps.** We calculate the yuan per US dollar, the curve between the two Treasury yields, the change in consumer prices over twelve months, and the changes beside a figure. The rest stands as published, apart from rounding.
+**Our own steps.** We calculate the yuan per US dollar, the difference between the two Treasury yields, the change in US consumer prices over twelve months, and the changes beside a figure. The rest stands as published, apart from rounding.
 
 **Pages we link to and take no figure from:** [FRED](https://fred.stlouisfed.org/) (Federal Reserve Bank of St. Louis), the stock exchanges of [Shanghai](https://www.sse.com.cn/) and [Shenzhen](https://www.szse.cn/), and [China Securities Index](https://www.csindex.com.cn/).
 
@@ -35,7 +35,7 @@ Briefs published before this list also used Yahoo Finance, FRED, multpl, Robert 
 
 ## AI models
 
-The AI commentary rests at present. It was written by:
+The AI commentary is paused. It was written by:
 
 -   [Google Gemini](https://ai.google.dev/) (`gemini-3.8-flash`)
 -   `openai/gpt-oss-120b` on [Groq](https://groq.com/), as the fallback
