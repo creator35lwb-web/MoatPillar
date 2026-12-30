@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {MP_SESSIONS, closeTime, epochAt, yahooChart} from './helpers/sessions.mjs';
 
 // W38/W39: a daily index change needs two dated, final closes of consecutive sessions of the index's
@@ -109,6 +108,17 @@ test('shortened sessions settle after their early close', () => {
   ok(pairAt({exchange: 'HK', session: '2026-12-24', list: [['2026-12-23', 100]], now: Date.parse('2026-12-24T08:30:00Z')}), '2026-12-24', '2026-12-23', '+5.00%');
 });
 
+// No step asks for this at present (W80). It dates what was published around a close, for the brief that shows one (W77).
+test('a session was due to close at the bell, however late its closing print comes', () => {
+  const due = (exchange, day, clock, seconds = 0) => new Date(MP_SESSIONS.scheduledClose(exchange, epochAt(exchange, day, clock) + seconds)).toISOString();
+  assert.equal(due('US', '2026-12-23', '16:26'), '2026-12-23T21:00:00.000Z');
+  assert.equal(due('US', '2026-11-27', '13:15'), '2026-11-27T18:00:00.000Z');
+  assert.equal(due('CN', '2026-12-15', '15:00', 24), '2026-12-15T07:00:00.000Z');
+  // A quote from before the bell counts with its own time. Without a time there is no close, and nothing came after it.
+  assert.equal(due('US', '2026-12-23', '14:00'), '2026-12-23T19:00:00.000Z');
+  for (const none of [undefined, null, 0, 'yesterday']) assert.equal(MP_SESSIONS.scheduledClose('US', none), Infinity);
+});
+
 test('a weekend repeats the same pair on Saturday, Sunday and Monday runs', () => {
   const list = [['2026-12-09', 97], ['2026-12-10', 98], ['2026-12-11', null]];
   const runs = ['2026-12-12T13:00:00Z', '2026-12-13T13:00:00Z', '2026-12-14T13:00:00Z']
@@ -156,13 +166,13 @@ test('the pairing never throws and always says why', () => {
 });
 
 test('Yahoo bars are dated on the exchange\'s calendar and China Securities Index rows count once, on sessions only', () => {
-  const chart = yahooChart({exchange: 'HK', bars: [['2026-12-16', 21956.81], ['2026-12-17', null]], price: 21872.67, marketTime: closeTime('HK', '2026-12-17')});
-  assert.deepEqual(plain(yahooBars(chart.chart.result[0], 'HK')), [{date: '2026-12-16', close: 21956.81}, {date: '2026-12-17', close: null}]);
+  const chart = yahooChart({exchange: 'HK', bars: [['2026-12-16', 100.5], ['2026-12-17', null]], price: 101, marketTime: closeTime('HK', '2026-12-17')});
+  assert.deepEqual(plain(yahooBars(chart.chart.result[0], 'HK')), [{date: '2026-12-16', close: 100.5}, {date: '2026-12-17', close: null}]);
   assert.deepEqual(plain(yahooBars({timestamp: [-1, 'x', 1e14], indicators: {quote: [{close: [1, 2, 3]}]}}, 'US').map(bar => bar.date)), [null, null, null]);
   assert.deepEqual(plain(yahooBars(null, 'US')), []);
-  // The October fixture: the first row repeats the Oct 8 session under the request's start date, Oct 1, a holiday.
-  const perf = JSON.parse(readFileSync('tests/fixtures/cn/csi-perf-october.json', 'utf8'));
-  assert.deepEqual(plain(csiBars(perf)), [{date: '2026-10-08', close: 4310.28}, {date: '2026-10-09', close: 4317.25}, {date: '2026-10-12', close: 4287.98}, {date: '2026-10-13', close: 4275.68}]);
+  // The first row of an answer repeats the Oct 8 session under the request's start date, Oct 1, a holiday.
+  const rows = [['20261001', 101.5], ['20261008', 101.5], ['20261009', 102], ['20261012', 100.25]].map(([tradeDate, close]) => ({tradeDate, indexCode: '000300', close}));
+  assert.deepEqual(plain(csiBars({code: '200', data: rows})), [{date: '2026-10-08', close: 101.5}, {date: '2026-10-09', close: 102}, {date: '2026-10-12', close: 100.25}]);
   assert.deepEqual(plain(csiBars({data: [{tradeDate: '20260230', close: 1}, {tradeDate: 'x', close: 2}, null]})), []);
   assert.deepEqual(plain(csiBars(null)), []);
 });

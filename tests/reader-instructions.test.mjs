@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
-import {validAnalysis, pipeline} from './helpers/n8n.mjs';
+import {validAnalysis, verify} from './helpers/n8n.mjs';
 
 // The brief describes the market and never tells readers what to do with their money. Every sentence in the
-// first two lists closed a published brief between July and December 2026.
+// first two lists closed a published brief between July and December 2026. The step that applies these rules is switched
+// off while the AI's daily call rests (W80).
 const reader = createRequire(import.meta.url)('../src/n8n/reader-instructions.js');
 
 const COMMANDS = [
@@ -80,49 +81,42 @@ test('verbs that can also open a description count only in the closing line', ()
 });
 
 for (const edition of ['US', 'CN']) {
-  test(`${edition}: a commanding closing line is left out and the rest is published word for word`, () => {
+  test(`${edition}: a commanding closing line is left out and the rest is handed on word for word`, () => {
     for (const wisdom of COMMANDS) {
       const analysis = {...validAnalysis(edition), wisdom};
-      const run = pipeline(edition, analysis);
-      assert.equal(run.data._verification.status, 'PASS', wisdom);
-      assert.equal(run.payload.analysis.wisdom, '');
-      assert.doesNotMatch(run.message, /💬/);
-      assert.equal(run.payload.analysis.interpretation, analysis.interpretation);
-      assert.deepEqual(run.payload.analysis.claims.map(claim => claim.text), analysis.claims.map(claim => claim.claim));
-      assert.equal(run.state.mpLedger[edition].at(-1).adviceTrimmed, true, 'the ledger records that a sentence was left out');
+      const {data, state} = verify(edition, analysis);
+      assert.equal(data._verification.status, 'PASS', wisdom);
+      assert.deepEqual(data.approvedAnalysis.analysis, {...analysis, wisdom: ''});
+      assert.equal(state.mpLedger[edition].at(-1).adviceTrimmed, true, 'the ledger records that a sentence was left out');
     }
   });
 
-  test(`${edition}: a describing closing line is still published`, () => {
-    const run = pipeline(edition, {...validAnalysis(edition), wisdom: DESCRIPTIONS[4]});
-    assert.equal(run.payload.analysis.wisdom, DESCRIPTIONS[4]);
-    assert.ok(run.message.includes('💬 <i>' + DESCRIPTIONS[4] + '</i>'));
-    assert.equal(run.state.mpLedger[edition].at(-1).adviceTrimmed, undefined);
+  test(`${edition}: a describing closing line is kept`, () => {
+    const {data, state} = verify(edition, {...validAnalysis(edition), wisdom: DESCRIPTIONS[4]});
+    assert.equal(data.approvedAnalysis.analysis.wisdom, DESCRIPTIONS[4]);
+    assert.equal(state.mpLedger[edition].at(-1).adviceTrimmed, undefined);
   });
 
   test(`${edition}: a closing line that names an investor is left out, and the receipt says why`, () => {
     for (const wisdom of [...ATTRIBUTED, ATTRIBUTED_PROBES[0], ATTRIBUTED_PROBES[4], 'Price is what you pay. Buffett said so. It still holds.']) {
       const analysis = {...validAnalysis(edition), wisdom};
-      const run = pipeline(edition, analysis);
-      assert.equal(run.data._verification.status, 'PASS', wisdom);
-      assert.deepEqual([...run.data._verification.notes], ['ATTRIBUTION_TRIMMED']);
-      assert.equal(run.payload.analysis.wisdom, '');
-      assert.doesNotMatch(run.message, /💬/);
-      assert.equal(run.payload.analysis.interpretation, analysis.interpretation);
-      assert.equal(run.state.mpLedger[edition].at(-1).adviceTrimmed, undefined, 'no advice was found, so none is recorded');
+      const {data, state} = verify(edition, analysis);
+      assert.equal(data._verification.status, 'PASS', wisdom);
+      assert.deepEqual(data._verification.notes, ['ATTRIBUTION_TRIMMED']);
+      assert.deepEqual(data.approvedAnalysis.analysis, {...analysis, wisdom: ''});
+      assert.equal(state.mpLedger[edition].at(-1).adviceTrimmed, undefined, 'no advice was found, so none is recorded');
     }
   });
 
   test(`${edition}: a command in the paragraph is left out; one in a claim withholds the commentary`, () => {
-    const paragraph = pipeline(edition, {...validAnalysis(edition), interpretation: 'Conditions remain uncertain. Avoid crowded trades. Breadth stayed narrow.'});
-    assert.equal(paragraph.payload.analysis.interpretation, 'Conditions remain uncertain. Breadth stayed narrow.');
-    const onlyCommands = pipeline(edition, {...validAnalysis(edition), interpretation: 'Stay patient. Seek quality.'});
-    assert.deepEqual([...onlyCommands.data._verification.reasonCodes], ['ADVICE_ONLY_TEXT']);
+    const paragraph = verify(edition, {...validAnalysis(edition), interpretation: 'Conditions remain uncertain. Avoid crowded trades. Breadth stayed narrow.'});
+    assert.equal(paragraph.data.approvedAnalysis.analysis.interpretation, 'Conditions remain uncertain. Breadth stayed narrow.');
+    const onlyCommands = verify(edition, {...validAnalysis(edition), interpretation: 'Stay patient. Seek quality.'});
+    assert.deepEqual(onlyCommands.data._verification.reasonCodes, ['ADVICE_ONLY_TEXT']);
     const claim = validAnalysis(edition);
     claim.claims[0].claim = 'Sell into strength while momentum lasts.';
-    const withheld = pipeline(edition, claim);
-    assert.deepEqual([...withheld.data._verification.reasonCodes], ['ADVICE_IN_CLAIM']);
-    assert.match(withheld.message, /it told readers what to do with their money, which this brief never publishes/);
+    const withheld = verify(edition, claim);
+    assert.deepEqual([withheld.data._verification.reasonCodes, withheld.data.approvedAnalysis], [['ADVICE_IN_CLAIM'], null]);
     assert.equal(withheld.state.mpLedger, undefined, 'a withheld commentary stores no call');
   });
 }

@@ -1,131 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MP_SESSIONS, EXCHANGE_OF, closeTime, csiPerf, epochAt, sessionsTo, yahooChart} from './helpers/sessions.mjs';
-import {runFetchingNode} from './helpers/fetch-node.mjs';
-import {runNode, groundTruth, pipeline, suffixFor} from './helpers/n8n.mjs';
-import {validateDashboardData} from '../.github/scripts/validate-dashboard-data.mjs';
+import {MP_SESSIONS, closeTime, epochAt} from './helpers/sessions.mjs';
 
 // W41 (2026-12-18): two ways a dated pair could still be wrong, and one calendar gap.
 //   1. Finality: a quote stamped before the bell is not a close, however long ago the session ended.
 //   2. Freshness: two consecutive dated closes are not today's change when the exchange has closed a
 //      newer session since.
 //   3. A year without a holiday table has no known sessions.
-// Each case runs through the actual nodes with local responses: fetch, combine (grading), verification,
-// the Telegram composer and the dashboard payload with its validator.
+// Since W80 the briefs show no index, so these rules rest. They stay for the day a source that may be shown is found.
 const {pair, latestSettledSession} = MP_SESSIONS;
 const MINUTE = 60000;
-const EDITIONS = {
-  US: {fetch: 'Fetch All Market Data', benchmark: 'sp500', symbols: {'^GSPC': 'sp500', '^DJI': 'dowJones'},
-    latest: '2026-12-15', run: Date.parse('2026-12-16T13:00:00Z')},
-  CN: {fetch: 'Fetch All China Market Data', benchmark: 'csi300', symbols: {'000300.SS': 'csi300', '000001.SS': 'sseComposite', '399001.SZ': 'szseComponent', '^HSI': 'hangSeng'},
-    latest: '2026-12-17', run: Date.parse('2026-12-17T08:30:00Z')},
-};
-const clockAt = now => class extends Date {
-  constructor(...args) { super(...(args.length ? args : [now])); }
-  static now() { return now; }
-};
-// Yahoo's answer for one index: bars of 99 then 100 up to the session before `quoted`, an empty bar for
-// `quoted` itself, and a quote of 101 stamped `secondsEarly` before that session's close.
-function chartFor(symbol, quoted, secondsEarly = 0) {
-  const exchange = EXCHANGE_OF[symbol], [older, base] = sessionsTo(exchange, MP_SESSIONS.previousSession(exchange, quoted), 2);
-  const bars = symbol === '000300.SS' ? [[quoted, 101]] : [[older, 99], [base, 100], [quoted, null]];
-  // The undated fields carry a wrong base on purpose: nothing may read them.
-  return yahooChart({exchange, bars, price: 101, marketTime: closeTime(exchange, quoted) - secondsEarly, meta: {chartPreviousClose: 90, previousClose: 90}});
-}
-// One edition through fetch, combine, verification, Telegram and the dashboard. `quotes` gives, per
-// index field, the session its quote is from and how many seconds before the close it is stamped.
-async function edition(name, quotes) {
-  const spec = EDITIONS[name], now = spec.run, context = {Date: clockAt(now)};
-  const of = field => ({session: spec.latest, secondsEarly: 0, ...quotes[field]});
-  const respond = options => {
-    const url = options.url;
-    if (url.includes('csindex.com.cn')) {
-      const [older, base] = sessionsTo('CN', MP_SESSIONS.previousSession('CN', of('csi300').session), 2);
-      return csiPerf([[older, 99], [base, 100]]);
-    }
-    if (!url.includes('finance.yahoo.com')) throw new Error('offline in this test');
-    const symbol = decodeURIComponent(url.split('/chart/')[1].split('?')[0]), field = spec.symbols[symbol];
-    if (!field) throw new Error('not part of this test');
-    return chartFor(symbol, of(field).session, of(field).secondsEarly);
-  };
-  const fetched = (await runFetchingNode(spec.fetch, respond, undefined, now)).data;
-  // An ungraded bearish call formed on the session before the benchmark quote's own session: only the
-  // dated pair stands between it and a grade.
-  const exchange = name === 'CN' ? 'CN' : 'US', callSession = MP_SESSIONS.previousSession(exchange, of(spec.benchmark).session);
-  const state = {mpLedger: {[name]: [{date: callSession, sentiment: 'Bearish', confidence: 'High', verdict: 'PASS',
-    marketTime: closeTime(exchange, callSession), claims: [], phase: 'beta'}]}, mpTrackRecord: {[name]: []}};
-  const extras = groundTruth(name);
-  for (const key of [spec.benchmark, spec.benchmark + 'Change', spec.benchmark + 'MarketTime', 'indexSessions', '_health']) delete extras[key];
-  const combined = runNode('combine-all-data' + suffixFor(name), [{json: {...extras, ...fetched}}], {state, context})[0].json;
-  const cited = Object.values(spec.symbols).map(field => field + 'Change');
-  const analysis = {sentiment: 'Bullish', confidence: 'High', claims: cited.map(field => ({claim: 'The index rose.', basedOn: [field], direction: 'supports_bullish'})),
-    interpretation: 'Conditions remain uncertain.', wisdom: 'Keep a margin of safety.'};
-  const out = pipeline(name, analysis, {data: combined, state, context});
-  return {fetched, combined, grades: state.mpTrackRecord[name], ...out, now};
-}
-const sessionFlags = data => (data._health.suspect || []).filter(item => item.check === 'session').map(item => item.field);
-// What a reader could see of `field`: the fact handed to the AI check, the Telegram text, the dashboard.
-function assertWithheld(run, field, reason) {
-  assert.equal(run.fetched[field + 'Change'], 'N/A', field);
-  assert.equal(run.fetched.indexSessions[field].status, 'unavailable');
-  assert.match(run.fetched.indexSessions[field].reason, reason);
-  assert.ok(sessionFlags(run.fetched).includes(field + 'Change'), field + ' is flagged');
-  assert.ok(!(run.data._verification?.approvedClaims || run.data.claims || []).some(claim => (claim.basedOn || []).includes(field + 'Change')),
-    'no approved claim cites the withheld change');
-  assert.match(run.message, /DATA CHECK<\/b> — [^\n]*N\/A: the previous session's close could not be confirmed/);
-  if (run.payload) {
-    assert.ok(!Object.hasOwn(run.payload.facts, field + 'Change'), 'the dashboard has no figure for ' + field);
-    assert.deepEqual(validateDashboardData(run.payload, {edition: run.payload.edition, now: run.now}).errors, []);
-  }
-}
-
-for (const name of ['US', 'CN']) {
-  const spec = EDITIONS[name], fields = Object.values(spec.symbols), exchange = name === 'CN' ? 'CN' : 'US';
-  const stale = MP_SESSIONS.previousSession(exchange, spec.latest);
-
-  test(name + ' control: a final quote of the latest closed session is published and grades the call', async () => {
-    const run = await edition(name, {});
-    for (const field of fields) assert.equal(run.fetched[field + 'Change'], '+1.00%', field);
-    assert.deepEqual(sessionFlags(run.fetched), []);
-    assert.equal(run.grades.length, 1);
-    assert.equal(run.grades[0].session, spec.latest);
-    assert.match(run.message, /\+1\.00%/);
-    assert.doesNotMatch(run.message, /DATA CHECK/);
-  });
-
-  test(name + ' finality: a quote stamped four minutes before the close gives N/A everywhere and no grade', async () => {
-    const run = await edition(name, Object.fromEntries(fields.map(field => [field, {secondsEarly: 240}])));
-    for (const field of fields) assertWithheld(run, field, /last updated before the \d{4}-\d\d-\d\d close/);
-    assert.equal(run.grades.length, 0);
-    assert.doesNotMatch(run.message, /\+1\.00%/);
-  });
-
-  test(name + ' freshness: a correct pair from the session before the latest gives N/A everywhere and no grade', async () => {
-    const run = await edition(name, Object.fromEntries(fields.map(field => [field, {session: stale}])));
-    for (const field of fields) assertWithheld(run, field, /and the latest closed session is \d{4}-\d\d-\d\d/);
-    assert.equal(run.grades.length, 0);
-    assert.doesNotMatch(run.message, /\+1\.00%/);
-  });
-
-  test(name + ': a withheld secondary index leaves a good benchmark published and graded', async () => {
-    const secondary = fields.find(field => field !== spec.benchmark);
-    for (const quote of [{secondsEarly: 240}, {session: stale}]) {
-      const run = await edition(name, {[secondary]: quote});
-      assert.equal(run.fetched[spec.benchmark + 'Change'], '+1.00%');
-      assert.deepEqual(sessionFlags(run.fetched), [secondary + 'Change']);
-      assert.equal(run.grades.length, 1);
-      assertWithheld(run, secondary, /./);
-    }
-  });
-
-  test(name + ': a repeated run of the same session adds no second grade', async () => {
-    const first = await edition(name, {});
-    assert.equal(first.grades.length, 1);
-    const context = {Date: clockAt(spec.run)};
-    runNode('combine-all-data' + suffixFor(name), [{json: first.combined}], {state: first.state, context});
-    assert.equal(first.state.mpTrackRecord[name].length, 1, 'the same session grades once');
-  });
-}
 
 test('the pairing itself: the bell is the earliest final stamp, on full and shortened days', () => {
   const at = (exchange, session, hhmm, now) => pair({exchange, price: 101, marketTime: epochAt(exchange, session, hhmm),
@@ -180,33 +64,4 @@ test('a year without a holiday table gives no change, for the quote, its base or
   assert.equal(at('2027-12-31', '2027-12-30', '2028-01-01T13:00:00Z').reason, 'no holiday table for the year of the run');
   assert.equal(pair({exchange: 'US', price: 101, marketTime: epochAt('US', '2026-01-02', '16:00'), bars: [{date: '2025-12-31', close: 100}],
     now: Date.parse('2026-01-03T13:00:00Z')}).reason, 'no holiday table for the previous session');
-});
-
-// W42: the China edition of Friday 18 December 2026, published by the code before the fix. Shanghai,
-// Shenzhen and Hong Kong were measured from the 16 December close. Official closes: SSE, SZSE and
-// China Securities Index (read 2026-12-18); the Hang Seng's from Yahoo's dated bars, HKEX pending.
-test('W42, China 18 Dec 2026: measured from 17 December, Shanghai rose 0.10%', async () => {
-  const closes = {
-    '000300.SS': {'2026-12-16': 3995.2, '2026-12-17': 3992.54, '2026-12-18': 3990.7},
-    '000001.SS': {'2026-12-16': 3622.14, '2026-12-17': 3616.04, '2026-12-18': 3619.74},
-    '399001.SZ': {'2026-12-16': 10806.19, '2026-12-17': 10813.23, '2026-12-18': 10722.55},
-    '^HSI': {'2026-12-16': 21956.81, '2026-12-17': 21872.67, '2026-12-18': 22006.64},
-  };
-  const now = Date.parse('2026-12-18T08:30:00Z');
-  const respond = options => {
-    const url = options.url;
-    if (url.includes('csindex.com.cn')) return csiPerf([['2026-12-16', 3995.2], ['2026-12-17', 3992.54]]);
-    if (!url.includes('finance.yahoo.com')) throw new Error('offline in this test');
-    const symbol = decodeURIComponent(url.split('/chart/')[1].split('?')[0]), own = closes[symbol];
-    if (!own) throw new Error('not part of this test');
-    const exchange = EXCHANGE_OF[symbol];
-    const bars = symbol === '000300.SS' ? [['2026-12-18', own['2026-12-18']]] : [['2026-12-16', own['2026-12-16']], ['2026-12-17', own['2026-12-17']], ['2026-12-18', null]];
-    // The undated field as it was that day: the 16 December close.
-    return yahooChart({exchange, bars, price: own['2026-12-18'], marketTime: closeTime(exchange, '2026-12-18') + 24, meta: {chartPreviousClose: own['2026-12-16']}});
-  };
-  const {data} = await runFetchingNode('Fetch All China Market Data', respond, undefined, now);
-  assert.deepEqual([data.csi300Change, data.sseCompositeChange, data.szseComponentChange, data.hangSengChange], ['-0.05%', '+0.10%', '-0.84%', '+0.61%']);
-  for (const field of ['csi300', 'sseComposite', 'szseComponent', 'hangSeng']) {
-    assert.deepEqual([data.indexSessions[field].status, data.indexSessions[field].session, data.indexSessions[field].prevSession], ['ok', '2026-12-18', '2026-12-17'], field);
-  }
 });

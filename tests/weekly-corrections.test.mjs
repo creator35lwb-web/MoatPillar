@@ -1,15 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import MP_CORRECTIONS from '../src/n8n/record-corrections.js';
-import {runNode, groundTruth} from './helpers/n8n.mjs';
+import {clockAt, runCodeStep} from './helpers/fetch-node.mjs';
+import {runNode, groundTruth, marketAt} from './helpers/n8n.mjs';
+import {publishers} from './helpers/publishers.mjs';
 
-// W39: the Weekly restates the record. A figure found wrong after publication is shown with its dated
-// correction and the original; the stored figure and grade are never rewritten.
+// W39: a figure of the record that was found wrong after publication is corrected with its date and the original; the
+// stored figure and grade are never rewritten. Since W80 the Weekly names the calls and their results, and no longer the
+// index's own move, so it has nothing to correct. The list stays on record.
 const at = iso => Date.parse(iso) / 1000;
-const clockAt = iso => class extends Date {
-  constructor(...args) { super(...(args.length ? args : [iso])); }
-  static now() { return Date.parse(iso); }
-};
 const call = (date, sentiment = 'Cautiously Bearish') => ({date, sentiment, confidence: 'High', verdict: 'PASS', marketTime: 0, claims: [], phase: 'beta'});
 const grade = (priorDate, scoredDate, session, priorSession, actualChange, result) =>
   ({priorDate, scoredDate, priorSentiment: 'Cautiously Bearish', actualChange, result, gapDays: 1, model: null, marketTime: 0, band: 0.25, session, priorSession, phase: 'beta'});
@@ -21,32 +20,21 @@ const weekState = (dec15 = {}) => ({
     {...grade('2026-12-15', '2026-12-16', '2026-12-15', '2026-12-14', '-2.44%', 'hit'), ...dec15},
     grade('2026-12-16', '2026-12-17', '2026-12-16', '2026-12-15', '+1.17%', 'miss')], CN: []},
 });
-// Sunday Dec 20, 08:00 in Kuala Lumpur: the scheduled Weekly.
-const weekly = state => runNode('compose-weekly-report', [], {state, context: {Date: clockAt('2026-12-20T00:00:00Z')}})[0].json.message;
 
-test('the Weekly shows the corrected S&P 500 move with the original and the date, and keeps the other lines', () => {
-  const message = weekly(weekState());
-  assert.match(message, /📅 <b>MoatPillar Weekly — Dec 13–19, 2026<\/b>/);
-  assert.ok(message.includes('✅ hit — Tue 12-15 called Cautiously Bearish, market moved -1.30% <i>(corrected Dec 18: first published as -2.44%, ' +
-    'measured from the Dec 11 close instead of the Dec 14 close; the grade is unchanged)</i>'), message);
-  assert.ok(message.includes('✅ hit — Sat 12-12 called Cautiously Bearish, market moved -1.15%\n'));
-  assert.ok(message.includes('❌ miss — Wed 12-16 called Cautiously Bearish, market moved +1.17%'));
-  assert.equal(message.split('-2.44%').length - 1, 1, 'the original appears once, labelled as first published');
-  assert.match(message, /Week: <b>2\/3<\/b>/);
-  assert.match(message, /For comparison, the market fell on 2 of 3 judged days this week/);
-});
-
-test('the record itself is not rewritten', () => {
-  const state = weekState(), before = structuredClone(state);
-  weekly(state);
+test('the Weekly of that week names the calls and their results, no market move, and leaves the record as it is', async () => {
+  // Sunday Dec 20, 08:00 in Kuala Lumpur.
+  const now = Date.parse('2026-12-20T00:00:00Z'), state = weekState(), before = structuredClone(state);
+  const {items: [{json: {message}}]} = await runCodeStep('Compose Weekly Report', {respond: publishers('weekly', now), now, state});
+  assert.match(message, /^📅 <b>MoatPillar Weekly<\/b> · Dec 13 to Dec 19 · /);
+  assert.ok(message.includes('\nThe AI\'s calls: Tue Dec 15 Cautiously Bearish ✅ · Wed Dec 16 Cautiously Bearish ❌\n🎯 2 of 3 calls right, up to Dec 17. '), message);
+  assert.doesNotMatch(message, /\d%|market moved|corrected/);
   assert.deepEqual(state, before);
 });
 
 test('a correction applies only to the exact grade it names', () => {
-  for (const other of [{actualChange: '-2.45%'}, {session: '2026-12-16'}, {priorDate: '2026-12-14'}]) {
-    const message = weekly(weekState(other));
-    assert.doesNotMatch(message, /corrected Dec 18/, JSON.stringify(other));
-  }
+  const corrected = grades => MP_CORRECTIONS.forGrade('US', grades.mpTrackRecord.US[1]);
+  assert.deepEqual([corrected(weekState()).published, corrected(weekState()).corrected], ['-2.44%', '-1.30%']);
+  for (const other of [{actualChange: '-2.45%'}, {session: '2026-12-16'}, {priorDate: '2026-12-14'}]) assert.equal(corrected(weekState(other)), null, JSON.stringify(other));
   assert.equal(MP_CORRECTIONS.forGrade('CN', weekState().mpTrackRecord.US[1]), null, 'and only to its own edition');
 });
 
@@ -63,19 +51,14 @@ test('each correction is well formed and dated after the session it corrects', (
   }
 });
 
-test('the S&P 500 correction matches the official closes, and the grade is the scorer\'s with either figure', () => {
-  // S&P Dow Jones Indices via FRED (series SP500), read 2026-12-18.
-  const close = {'2026-12-11': 7066.17, '2026-12-14': 6984.58, '2026-12-15': 6893.46};
-  const pct = (a, b) => ((close[b] / close[a] - 1) * 100).toFixed(2) + '%';
+// The correction was checked against the index's official closes on 2026-12-18; they are not ours to repeat here.
+test('the grade of the S&P 500 correction is the scorer\'s with either figure', () => {
   const [c] = MP_CORRECTIONS.LIST;
-  assert.equal(pct(c.baseCorrect, c.session), c.corrected);
-  assert.equal(pct(c.baseUsed, c.session), c.published);
-  for (const [change, expected] of [[c.published, 'hit'], [c.corrected, 'hit']]) {
+  for (const change of [c.published, c.corrected]) {
     const state = {mpLedger: {US: [{...call(c.priorDate), marketTime: at('2026-12-14T21:00:00Z')}]}, mpTrackRecord: {US: []}};
-    const data = {...groundTruth('US'), sp500Change: change, sp500MarketTime: at('2026-12-15T21:00:00Z'),
-      indexSessions: {sp500: {session: '2026-12-15', close: 6893.46, prevSession: '2026-12-14', prevClose: 6984.58, status: 'ok', reason: '', source: 'test'}}};
-    runNode('combine-all-data', [{json: data}], {state, context: {Date: clockAt('2026-12-16T13:00:05Z')}});
-    assert.equal(state.mpTrackRecord.US[0].result, expected, change);
+    const data = {...groundTruth('US'), sp500Change: change, ...marketAt('US', at('2026-12-15T21:00:00Z'))};
+    runNode('combine-all-data', [{json: data}], {state, context: {Date: clockAt(Date.parse('2026-12-16T13:00:05Z'))}});
+    assert.equal(state.mpTrackRecord.US[0].result, 'hit', change);
   }
   assert.equal(c.gradeChanged, false);
 });

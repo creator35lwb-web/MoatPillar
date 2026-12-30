@@ -23,6 +23,15 @@ test('the workflow timeout outlasts a hung primary model on every retry, with ro
   }
 });
 
+// W80: the AI's daily call rests until a yardstick for it may be used. Its steps keep their settings and connections,
+// switched off; tests/whole-brief.test.mjs runs the others. n8n starts a model's own node only for a chain that runs.
+test('the steps that ask a model, and those that prepare and check its answer, are switched off, and no others', () => {
+  const resting = ['Combine All Data', 'Basic LLM Chain', 'Groq Analyst', 'Verify AI Analysis', 'Combine All Data1', 'China Market LLM Chain', 'Groq Analyst1', 'Verify AI Analysis1'];
+  assert.deepEqual(new Set(workflow.nodes.filter(({disabled}) => disabled).map(({name}) => name)), new Set(resting));
+  const asking = Object.entries(workflow.connections).filter(([, outputs]) => outputs.ai_languageModel).flatMap(([, outputs]) => outputs.ai_languageModel.flat().map(({node}) => node));
+  assert.deepEqual(new Set(asking), new Set(['Basic LLM Chain', 'China Market LLM Chain', 'Groq Analyst', 'Groq Analyst1']));
+});
+
 // 2026-12-03: Alton switched both Gemini nodes to gemini-3.8-flash. The Verify nodes print the model
 // that wrote the brief and record it in the ledger, from a fixed name for the Gemini branch. If that
 // name and the model nodes ever differ, every brief and ledger entry names the wrong model.

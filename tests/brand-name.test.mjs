@@ -27,8 +27,8 @@ test('reader-facing text says MoatPillar, and MarketPulse remains only in old ad
 
 test('the posts, the share text and the dashboard carry the new name', () => {
   assert.match(read('src/n8n/compose-telegram-runtime.js'), /const header = '🏛️ <b>MoatPillar<\/b> · '/);
-  assert.match(read('src/n8n/compose-weekly-report.js'), /'📅 <b>MoatPillar Weekly — '/);
-  assert.match(read('src/n8n/public-links.js'), /const PITCH = 'MoatPillar: a free daily US and China market brief/);
+  assert.match(read('src/n8n/compose-weekly-report.js'), /'📅 <b>MoatPillar Weekly<\/b> · '/);
+  assert.match(read('src/n8n/public-links.js'), /const PITCH = 'MoatPillar: a free daily US and China brief for value investors\. /);
   assert.match(read('docs/index.html'), /<title>MoatPillar — Market Brief<\/title>/);
   assert.match(read('docs/index.html'), /<meta property="og:site_name" content="MoatPillar">/);
 });
