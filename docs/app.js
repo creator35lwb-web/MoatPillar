@@ -259,12 +259,13 @@ import {additionalEvidence, calendarPresentation, citationEvidence, directionOf,
     showTrend(tile, facts.csi300VsMa200);
     tile.querySelector('.trend-label').textContent = 'CSI 300 vs its 200-day average' + (facts.maSignal ? ' · ' + facts.maSignal : '');
   }
-  // The curve comes out at 17:30 in Beijing, after the China brief, so the yield shows its own date (W80).
+  // The curve comes out at 17:30 in Beijing, after the China brief, so the yield shows its own date (W80). A yield
+  // without a date is not shown (W83).
   function renderChinaRates(tile, bond) {
-    if (!bond) { tile.hidden = true; return; }
+    if (!bond || !/^\d{4}-\d{2}-\d{2}$/.test(bond.period)) { tile.hidden = true; return; }
     tile.dataset.factkey = 'cgb10Y';
     tile.querySelector('.curve-value').textContent = bond.value;
-    tile.querySelector('.curve-label').textContent = '10-year government bond' + (bond.period ? ' · as of ' + bond.period : '');
+    tile.querySelector('.curve-label').textContent = '10-year government bond · as of ' + bond.period;
   }
   function renderChinaContext(node, data) {
     var strip = node.querySelector('.context-strip');

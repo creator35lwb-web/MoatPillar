@@ -1,6 +1,7 @@
 // Who this brief may credit (W76). On 2026-12-28 Google News refused the China edition's request: the brief had no
 // headlines, did not say so, and still listed Google News as a source. A source is credited only when something in
 // the brief came from it.
+// It also decides which readings a brief may print at all (W80, W83).
 const MP_SOURCES = (function () {
   // name: on the dashboard. short: in the post, where it differs. readings: the values it supplies. publisher: the
   // name its official releases carry (W77).
@@ -19,7 +20,8 @@ const MP_SOURCES = (function () {
       // The monthly CPI is the NBS's; the World Bank's annual figure stands in when the NBS did not answer (W32).
       const monthlyCpi = data.cpiSource === 'NBS';
       return [
-        {name: 'Yahoo Finance', readings: ['csi300', 'sseComposite', 'szseComponent', 'hangSeng', 'gold', 'usdCny'], watchlist: true},
+        {name: 'Yahoo Finance', readings: ['csi300', 'sseComposite', 'szseComponent', 'hangSeng', 'gold'], watchlist: true},
+        {name: 'European Central Bank', readings: ['usdCny']},
         // The CSI 300's change is measured from this company's own previous close (W38).
         {name: 'China Securities Index Co.', short: 'CSI', readings: ['csi300PE', 'csi300Turnover', 'csi300VsMa200', 'csi300Change']},
         {name: 'ChinaBond', readings: ['cgb10Y']},
@@ -31,6 +33,26 @@ const MP_SOURCES = (function () {
     },
   };
 
+  // The loan prime rate's publisher allows no reuse without written consent. No run asks for it any more, and one that
+  // still carries it, such as a stored run, does not print it.
+  const WITHDRAWN = {US: [], CN: ['lpr1Y', 'lpr5Y', 'lprDate']};
+  // A bond yield is a statement about one day. Without that day it is left out, and so is what is built on it.
+  const isDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+  const withoutYield = reading => ({...reading, stocksVsBonds: null, rates: null,
+    changes: Array.isArray(reading.changes) ? reading.changes.filter(change => change?.kind !== 'bonds') : []});
+
+  // The run's items as a brief may use them. The post and the dashboard both start from here, before anything else
+  // reads the data, so a commentary that cites a withdrawn reading fails its citation check.
+  function printable(items, edition) {
+    const undated = edition === 'CN' && !isDay(Object.assign({}, ...items.map(item => item.json)).cgb10YDate);
+    const left = new Set([...WITHDRAWN[edition], ...(undated ? ['cgb10Y', 'cgb10YDate'] : [])]);
+    return items.map(item => {
+      const json = Object.fromEntries(Object.entries(item.json || {}).filter(([key]) => !left.has(key)));
+      if (undated && MP_POLICY.record(json.longTermReading)) json.longTermReading = withoutYield(json.longTermReading);
+      return {...item, json};
+    });
+  }
+
   const hasWatchlist = data => Array.isArray(data.stockDetails) && data.stockDetails.some(stock => MP_POLICY.isUsableFact(stock?.change));
   const released = (publisher, data) => (data.officialReleases?.items ?? []).some(item => item.publisher === publisher);
   const supplied = (row, data) => (row.readings ?? []).some(key => MP_POLICY.isUsableFact(data[key], key))
@@ -38,5 +60,5 @@ const MP_SOURCES = (function () {
   const credited = (data, edition) => ROWS[edition](data).filter(row => supplied(row, data))
     .map(row => ({name: row.name, short: row.short || row.name}));
 
-  return {credited};
+  return {credited, printable};
 })();

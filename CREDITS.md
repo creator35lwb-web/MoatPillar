@@ -22,6 +22,7 @@ The workflow code in this repository fetches public data from these providers. T
 
 **China**
 
+-   [European Central Bank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html): euro reference rates, from which we calculate yuan per US dollar
 -   [World Bank](https://data.worldbank.org/): economic indicators
 -   [National Bureau of Statistics of China](https://www.stats.gov.cn/): monthly figures and official releases
 -   [China Securities Index](https://www.csindex.com.cn/): index valuation
