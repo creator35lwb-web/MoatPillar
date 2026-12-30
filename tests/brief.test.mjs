@@ -20,10 +20,10 @@ const FIGURES = {
 };
 const RELEASE = {name: 'Durable goods orders', period: 'November 2026', publisher: 'Census Bureau', from: 'Census Bureau, Dec 30', published: '2026-12-30T13:30:00.000Z',
   text: 'New orders for manufactured durable goods in November 2026 rose 0.7 percent.', url: 'https://www.census.gov/durable'};
-const MEMORY = {since: '2026-12-01T13:00:00.000Z', shown: {}, months: {}};
+const MEMORY = {since: '2026-12-01T13:00:00.000Z', shown: {}, months: {}, days: {}};
 const LIST = {
-  US: {status: 'delivered', checked: ['Federal Reserve', 'BEA', 'Census Bureau', 'BLS'], notes: ['Census Bureau links open the newest release.'], items: [RELEASE], memory: MEMORY},
-  CN: {status: 'quiet', checked: ['National Bureau of Statistics'], notes: ['None. Checked: National Bureau of Statistics.'], items: [], memory: MEMORY},
+  US: {status: 'delivered', checked: ['Federal Reserve', 'BEA', 'Census Bureau', 'BLS'], gaps: [], pending: {}, notes: ['Census Bureau links open the newest release.'], items: [RELEASE], memory: MEMORY},
+  CN: {status: 'quiet', checked: ['National Bureau of Statistics'], gaps: [], pending: {}, notes: ['None. Checked: National Bureau of Statistics.'], items: [], memory: MEMORY},
 };
 const HEALTHY = {status: 'OK', missing: []};
 const call = (date, result, scoredDate, sentiment = 'Bearish') => ({date, sentiment, phase: 'beta', priorDate: date, scoredDate, result, actualChange: '-7.77%'});

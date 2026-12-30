@@ -58,13 +58,16 @@ function stressIndex(csv, now) {
 }
 
 // GDP from its page at the Bureau of Economic Analysis: the change on the quarter before, as a yearly rate. The page has
-// it twice, on a tile ("Q3 2026 (3rd)", "+4.3%") and in the release's words. If the two differ, neither is used.
-function growthOf({ tile: [name, value] = [], text }) {
+// it twice, on a tile ("Q3 2026 (3rd)", "+4.3%") and in the release's words. If the two differ, neither is used. The
+// release's title names the quarter as well, and which estimate it is ("3rd Quarter 2026, third estimate").
+function growthOf({ period, tile: [name, value] = [], text }) {
   const [, quarter, year] = /^Q([1-4]) (\d{4})\b/.exec(name) ?? [], change = usable(String(value).replace(/[−–]/, '-').replace('%', ''), -50, 50);
   const [, stated] = / at an annual rate of (\d+(?:\.\d+)?) percent/.exec(text) ?? [];
+  const [, titled, of, estimate] = /^([1-4])\w\w Quarter(?: and Year)? (\d{4})(?:, (\w+) estimate)?$/.exec(period) ?? [];
   if (!quarter) throw new Error('its quarter could not be read');
+  if (titled !== quarter || of !== year) throw new Error('its page is about two different quarters');
   if (stated && Number(stated) !== Math.abs(change)) throw new Error('its page gives two different figures');
-  return { at: year + '-Q' + quarter, value: change };
+  return { at: year + '-Q' + quarter, value: change, ...(estimate ? { estimate } : {}) };
 }
 
 // The labour department's data service, one series a request, as { '2026-11': 336.04 }. A month without a survey reads
@@ -82,10 +85,11 @@ function unemploymentRate(answer) {
   return { at, value: usable(read[at], 0.1, 60) };
 }
 // The change over twelve months to one decimal, from the index before seasonal adjustment, as the department states it.
-// A month whose same month a year earlier has no index is passed over: there was none for October 2025.
+// A month whose same month a year earlier has no index is passed over: there was none for October 2025. `latest` then
+// names the newer month, whose release is out all the same.
 function consumerPrices(answer) {
-  const { read, newestFirst } = laborMonths(answer), yearBefore = at => (Number(at.slice(0, 4)) - 1) + at.slice(4);
+  const { read, newestFirst } = laborMonths(answer), yearBefore = at => (Number(at.slice(0, 4)) - 1) + at.slice(4), [latest] = newestFirst;
   const at = newestFirst.find(month => read[yearBefore(month)]);
   if (!at) throw new Error('no month with the same month a year earlier');
-  return { at, value: usable(((read[at] / read[yearBefore(at)] - 1) * 100).toFixed(1), -20, 50) };
+  return { at, value: usable(((read[at] / read[yearBefore(at)] - 1) * 100).toFixed(1), -20, 50), ...(latest === at ? {} : { latest }) };
 }

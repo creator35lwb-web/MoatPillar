@@ -100,7 +100,7 @@ function allSections(sections, brief) {
   if (!ids.some(id => ['rates', 'stress', 'markets', 'economy'].includes(id))) brief.fail('sections', 'must hold at least one figure');
 }
 function releases(list, brief) {
-  officialReleases(list, brief);
+  officialReleases(list, brief, { ofFigures: true });
   for (const item of Array.isArray(list?.items) ? list.items : []) {
     if (!brief.credits.has(named(RELEASED_BY, item?.publisher))) brief.fail('credits', 'must name every publisher whose release is listed');
   }

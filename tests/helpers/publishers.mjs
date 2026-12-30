@@ -33,11 +33,25 @@ export function dollarTable(released, days) {
 }
 export const stressTable = days => 'Date,OFR FSI,Credit,Equity valuation,Safe assets,Funding,Volatility,United States,Other advanced economies,Emerging markets\n'
   + days.map(([day, value]) => [day, value, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1].join(',')).join('\n') + '\n';
-// tiles: ['Q3 2026 (3rd)', '+3.1%'].
-export const beaCard = ({title, released, text, path, tiles = []}) => '<div class="panel panel-default panel-shadow card card-news-release">\n<h2 class="panel-title">\n<div class="field field--type-string field--item">'
+// "December 23, 2026".
+export const inWords = time => new Date(time).toLocaleDateString('en-US', {timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric'});
+// The BEA's page for a statistic shows its newest release with the day it came out ("December 23, 2026"), and the day of
+// the next one: four weeks later, unless a test says otherwise. tiles: ['Q3 2026 (3rd)', '+3.1%'].
+export const beaCard = ({title, released, next = inWords(Date.parse(released + ' UTC') + 28 * DAY), text, path, tiles = []}) => '<div class="panel panel-default panel-shadow card card-news-release">\n<h2 class="panel-title">\n<div class="field field--type-string field--item">'
   + title + '</div>\n</h2>\n<table class="bea-special table-invisible"><tbody>\n' + tiles.map(pair => '<tr class="item-fact-row">' + pair.map(cell => `<td>\n<div class="field field--type-string field--item">${cell}</div>\n</td>`).join('') + '</tr>').join('\n')
   + `\n</tbody></table>\n<p>\n${text}\n</p>\n<a class="btn btn-default btn-block" href="${path}">\nCurrent Release\n</a>\n<div class="release-dates"><ul><li data-list-item-id="e2"><strong>Current release:</strong>&nbsp;${released}</li>`
-  + '<li data-list-item-id="e0"><strong>Next release:</strong>&nbsp;January 28, 2027</li></ul></div>\n</div>\n<p>Real GDP: Percent Change from Preceding Quarter</p>';
+  + (next ? `<li data-list-item-id="e0"><strong>Next release:</strong>&nbsp;${next}</li>` : '') + '</ul></div>\n</div>\n<p>Real GDP: Percent Change from Preceding Quarter</p>';
+// The release's own page, with its hour in the first line.
+export function beaOwnPage({title, released, clock = '8:30 a.m.'}) {
+  const zone = /^(?:November|December|January|February)/.test(released) ? 'EST' : 'EDT';
+  return `<html><head><title>${title} | U.S. Bureau of Economic Analysis (BEA)</title></head><body><h1>News Release</h1><div class="row release-embargo"><div class="field field--name-field-release-date field--item">`
+    + `EMBARGOED UNTIL RELEASE AT ${clock} ${zone}, Wednesday, ${released}</div></div><h1>${title} </h1></body></html>`;
+}
+// The own page of one of these cards, by its address.
+export const ownPageAmong = cards => url => {
+  const card = cards.find(({path}) => path && url === 'https://www.bea.gov' + path);
+  return card && beaOwnPage(card);
+};
 // {'2026-11': 330, …}, the newest first.
 export const laborSeries = (id, months) => JSON.stringify({status: 'REQUEST_SUCCEEDED', responseTime: 17, message: [], Results: {series: [{seriesID: id, data: Object.entries(months)
   .map(([at, value], i) => ({year: at.slice(0, 4), period: 'M' + at.slice(5), periodName: MONTHS[Number(at.slice(5)) - 1], ...(i ? {} : {latest: 'true'}), value: String(value), footnotes: [{}]}))}]}});
@@ -74,7 +88,7 @@ export const ADDRESSES = {
     fedRange: 'https://www.federalreserve.gov/monetarypolicy/openmarket.htm', dollar: 'https://www.federalreserve.gov/releases/h10/current/',
     fed: 'https://www.federalreserve.gov/feeds/press_monetary.xml', statement: 'https://www.federalreserve.gov/newsevents/pressreleases/',
     stress: 'https://www.financialresearch.gov/financial-stress-index/data/fsi.csv', census: 'https://www.census.gov/economic-indicators/indicator.xml',
-    gdp: 'https://www.bea.gov/data/gdp/gross-domestic-product', income: 'https://www.bea.gov/data/income-saving/personal-income',
+    gdp: 'https://www.bea.gov/data/gdp/gross-domestic-product', income: 'https://www.bea.gov/data/income-saving/personal-income', own: 'https://www.bea.gov/news/',
     cpi: 'https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0', unemployment: 'https://api.bls.gov/publicAPI/v1/timeseries/data/LNS14000000'},
   CN: {bond: 'https://yield.chinabond.com.cn/cbweb-czb-web/czb/historyQuery?', yuan: 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml',
     gdp: 'https://api.worldbank.org/v2/country/CHN/indicator/NY.GDP.MKTP.KD.ZG?', unemployment: 'https://api.worldbank.org/v2/country/CHN/indicator/SL.UEM.TOTL.ZS?',
@@ -104,15 +118,16 @@ function dollarOf(now) {
   };
   return dollarTable(spoken(monday) + ', ' + new Date(monday).getUTCFullYear(), [120, 120.2, 120.3, 120.4, 120.16].map((value, i) => [spoken(monday - (7 - i) * DAY, true), value.toFixed(4)]));
 }
+const GDP_CARD = {title: 'GDP (Third Estimate), 3rd Quarter 2026', released: 'December 23, 2026', path: '/news/2026/gdp-third-estimate', tiles: [['Q3 2026 (3rd)', '+3.1%'], ['Q2 2026', '+2.2%']],
+  text: 'Real gross domestic product (GDP) increased at an annual rate of 3.1 percent in the third quarter of 2026 (July, August, and September), according to the third estimate released today by the U.S. Bureau of Economic Analysis (BEA).'};
+const INCOME_CARD = {title: 'Personal Income and Outlays, November 2026', released: 'December 23, 2026', path: '/news/2026/personal-income-november-2026', tiles: [['November 2026', '+0.3%']],
+  text: 'Personal income increased $90.0 billion (0.3 percent at a monthly rate) in November, according to estimates released today by the U.S. Bureau of Economic Analysis (BEA).'};
 const ORDINARY = {
   US: now => ({
     treasury: url => treasuryXml(weekdays(now, 5).filter(day => day.startsWith(url.slice(-6, -2) + '-' + url.slice(-2))).map((day, i) => [day, 4.5 + i / 100, 4.9 + i / 100])),
     fedRange: fedChanges([[2026, [['December 10', 25, 0, '4.00-4.25'], ['September 17', 25, 0, '3.75-4.00']]], [2025, [['December 11', 0, 25, '3.50-3.75']]]]),
     dollar: dollarOf(now), stress: stressTable(weekdays(now, 6).slice(0, -2).map((day, i) => [day, (-1.1 - i / 10).toFixed(2)])),
-    gdp: beaCard({title: 'GDP (Third Estimate), 3rd Quarter 2026', released: 'December 23, 2026', path: '/news/2026/gdp-third-estimate', tiles: [['Q3 2026 (3rd)', '+3.1%'], ['Q2 2026', '+2.2%']],
-      text: 'Real gross domestic product (GDP) increased at an annual rate of 3.1 percent in the third quarter of 2026 (July, August, and September), according to the third estimate released today by the U.S. Bureau of Economic Analysis (BEA).'}),
-    income: beaCard({title: 'Personal Income and Outlays, November 2026', released: 'December 23, 2026', path: '/news/2026/personal-income-november-2026', tiles: [['November 2026', '+0.3%']],
-      text: 'Personal income increased $90.0 billion (0.3 percent at a monthly rate) in November, according to estimates released today by the U.S. Bureau of Economic Analysis (BEA).'}),
+    gdp: beaCard(GDP_CARD), income: beaCard(INCOME_CARD), own: ownPageAmong([GDP_CARD, INCOME_CARD]),
     cpi: laborSeries('CUUR0000SA0', {'2026-11': 330, '2026-10': 329.5, '2025-12': 321, '2025-11': 320}), unemployment: laborSeries('LNS14000000', {'2026-11': 4.4, '2026-10': 4.3}),
     fed: feed(item({title: 'Federal Reserve issues FOMC statement', at: OLD, link: 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20260501a.htm'})),
     census: feed(item({title: 'New Home Sales', at: OLD, text: '<p><br>March 2026: 1.0% Change<br></p>'})), statement: refused,

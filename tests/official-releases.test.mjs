@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {china, feed, follow, item, listing, planned, refused, releasePage, us} from './helpers/releases.mjs';
+import {beaOwnPage, china, feed, follow, item, laborSeries, listing, planned, refused, releasePage, us} from './helpers/releases.mjs';
 
 // W77. Official releases since the last brief, from the publishers to the field that the post, the page and the next
 // brief read. Every run below is the real fetch code; a brief after another reads what that one published.
 const news = ({data}) => data.officialReleases;
 const cards = run => news(run).items.map(({from, text}) => [from, text]);
+const names = run => news(run).items.map(({name}) => name);
 const sources = run => news(run).items.map(({from}) => from);
 const sentences = run => news(run).items.map(({text}) => text);
 const failures = ({data}) => data._health.failed.map(({source}) => source);
@@ -45,16 +46,16 @@ test('US: each release is quoted in its publisher\'s words, dated, linked and sh
   assert.deepEqual(news(run).items.map(({name, period}) => [name, period]), [['GDP', '3rd Quarter 2026, third estimate'], ['Personal income and spending', 'November 2026'],
     ['Durable goods orders', 'November 2026'], ['New home sales', 'November 2026']]);
   assert.deepEqual(news(run).items.map(({url}) => url).slice(0, 2), ['https://www.bea.gov/news/2026/gdp-third-estimate-3rd-quarter-2026', 'https://www.bea.gov/news/2026/personal-income-and-outlays-november-2026']);
-  // The BEA's pages give the day, and the Census Bureau's feed the time.
-  assert.deepEqual(news(run).items.map(({published}) => published), ['2026-12-23', '2026-12-23', '2026-12-23T13:30:00.000Z', '2026-12-23T15:00:00.000Z']);
-  assert.deepEqual([news(run).status, news(run).notes], ['delivered', [CENSUS_NOTE]]);
+  assert.deepEqual(news(run).items.map(({published}) => published), ['2026-12-23T13:30:00.000Z', '2026-12-23T13:30:00.000Z', '2026-12-23T13:30:00.000Z', '2026-12-23T15:00:00.000Z']);
+  assert.deepEqual([news(run).status, news(run).gaps, news(run).pending, news(run).notes], ['delivered', [], {}, [CENSUS_NOTE]]);
   // The next brief reads what this one published, and has nothing new.
-  const next = await us({...given, previous: follow(run, DEC24), now: DEC25});
-  assert.deepEqual(news(next), {status: 'quiet', checked: ['Federal Reserve', 'BEA', 'Census Bureau', 'BLS'], notes: [NOTHING_NEW], items: [], memory: news(run).memory});
+  const next = await us({...given, previous: follow(run, DEC24), now: DEC25}), days = {[DEC24]: [], [DEC25]: []};
+  assert.deepEqual(news(next), {status: 'quiet', checked: ['Federal Reserve', 'BEA', 'Census Bureau', 'BLS'], gaps: [], pending: {}, notes: [NOTHING_NEW], items: [], memory: {...news(run).memory, days}});
+  assert.ok(!next.asked.some(url => url.includes('bea.gov/news/')), 'a release that was listed needs no second look');
   // A second run on the same day repeats the list: its post is the one that readers keep.
   const again = await us({...given, previous: follow(run, DEC24), now: '2026-12-24T14:30:00Z'});
   assert.deepEqual(cards(again), cards(run));
-  assert.deepEqual(news(again).memory, news(run).memory, 'the time of the first listing stays');
+  assert.deepEqual(news(again).memory.shown, news(run).memory.shown, 'the time of the first listing stays');
 });
 
 test('US: a policy decision is read from the statement itself, and its companion notice adds no card', async () => {
@@ -82,14 +83,171 @@ test('US: the national GDP release is found under every title it has had, and an
     ['Gross Domestic Product, 3rd Quarter 2026 (Initial Estimate) and Corporate Profits (Preliminary)', '3rd Quarter 2026, initial estimate'],
     ['GDP by County and Personal Income by County, 2025'], ['Gross Domestic Product by State and Personal Income by State, 3rd Quarter 2025'], ['Gross Domestic Product for Guam, 2022']];
   for (const [title, period] of titles) {
-    const run = await us({gdp: {...GDP, title}, previous: withRecord(DEC23), now: DEC24});
-    assert.deepEqual([news(run).items.map(release => release.period), news(run).notes.at(-1)], period ? [[period], undefined] : [[], 'Not read: BEA.'], title);
+    const run = await us({gdp: {...GDP, title, text: 'Real GDP increased.'}, previous: withRecord(DEC23), now: DEC24});
+    assert.deepEqual([news(run).items.map(release => release.period), news(run).notes.at(-1)], period ? [[period], undefined] : [[], 'Not read: BEA (GDP).'], title);
   }
-  const year = await us({gdp: {...GDP, title: 'GDP (Advance Estimate), 4th Quarter and Year 2025', released: 'February 20, 2026'},
+  const year = await us({gdp: {...GDP, title: 'GDP (Advance Estimate), 4th Quarter and Year 2025', released: 'February 20, 2026', text: ''},
     previous: withRecord('2026-02-20T13:01:00Z', {since: '2026-01-01T13:00:00.000Z'}), now: '2026-02-21T13:01:00Z'});
   assert.deepEqual(news(year).items.map(({period}) => period), ['4th Quarter and Year 2025, advance estimate']);
   const text = 'Real GDP in the U.S. economy increased 2.1 percent, according to the advance estimate released today by the U.S. Bureau of Economic Analysis. More follows.';
   assert.deepEqual(sentences(await us({gdp: {...GDP, title: titles[0][0], text}, previous: withRecord(DEC23), now: DEC24})), ['Real GDP in the U.S. economy increased 2.1 percent (advance estimate).']);
+});
+
+// L's W89: one of the BEA's two pages proves nothing about the other.
+test('US: the BEA\'s two pages are read, judged and named one by one', async () => {
+  const given = {gdp: GDP, income: INCOME}, on = (change, more) => us({...given, ...change, previous: withRecord(DEC23), now: DEC24, ...more});
+  const titles = {gdp: 'GDP', income: 'Personal income and spending'}, parts = {gdp: 'GDP', income: 'personal income'};
+  for (const [page, other] of [['gdp', 'income'], ['income', 'gdp']]) {
+    // Refused, no page, nothing at all, no day, another form of the day, no period, a period that is not over, words about
+    // another period or estimate, and the page of the other statistic.
+    const answers = [refused, '<!doctype html><title>Before you continue</title>', '', ...['soon', '23 December 2026', 'Smarch 23, 2026'].map(released => ({...given[page], released, next: 'January 28, 2027'})),
+      {...given[page], title: given[page].title.replace(/(?:November|3rd Quarter) 2026/, 'data tables')}, {...given[page], title: given[page].title.replace('2026', '2027'), text: ''},
+      {...given[page], text: given[page].text.replace('in November', 'in October').replace('third quarter of 2026', 'second quarter of 2026')}, given[other]];
+    if (page === 'gdp') answers.push({...GDP, text: GDP.text.replace('third estimate', 'second estimate')}, {...GDP, text: GDP.text.replace('quarter of 2026', 'quarter of 2025')});
+    for (const answer of answers) {
+      const run = await on({[page]: answer}), report = news(run), what = page + ': ' + JSON.stringify(answer).slice(0, 90);
+      assert.deepEqual([names(run), report.status, report.checked, report.gaps, report.pending, report.notes], [[titles[other]], 'delivered', ['Federal Reserve', 'BEA (' + parts[other] + ')', 'Census Bureau', 'BLS'],
+        ['BEA (' + parts[page] + ')'], page === 'gdp' ? {gdp: 'unread'} : {}, ['Not read: BEA (' + parts[page] + ').']], what);
+      // Nothing is on record for it, so the next brief has it, and no brief after that.
+      const next = await us({...given, previous: follow(run, DEC24), now: DEC25});
+      assert.deepEqual([names(next), sources(next), news(next).pending], [[titles[page]], ['BEA, Dec 23 (missed by the last brief)'], {}], what);
+      assert.equal(news(await us({...given, previous: follow(next, DEC25), now: DEC26})).status, 'quiet', what);
+    }
+  }
+  // Both, and then everything else as well.
+  const both = await on({gdp: refused, income: refused});
+  assert.deepEqual([news(both).status, news(both).gaps, news(both).notes], ['partial', ['BEA'], ['None found. Checked: Federal Reserve, Census Bureau, BLS.', 'Not read: BEA.']]);
+  const only = await on({income: refused, census: refused, fed: refused, cpi: null, jobs: null});
+  assert.deepEqual([names(only), news(only).status, news(only).checked, news(only).pending, news(only).notes],
+    [['GDP'], 'delivered', ['BEA (GDP)'], {cpi: 'unread', unemployment: 'unread'}, ['Not read: Federal Reserve, BEA (personal income), Census Bureau, BLS.']]);
+});
+
+test('US: a page of the BEA that is behind the plan proves no quiet day', async () => {
+  const second = {...GDP, title: 'GDP (Second Estimate) and Corporate Profits, 3rd Quarter 2026', released: 'November 25, 2026', next: 'December 23, 2026', text: 'Real GDP increased.', path: '/news/2026/gdp-second-estimate'};
+  const october = {...INCOME, title: 'Personal Income and Outlays, October 2026', released: 'November 25, 2026', next: 'December 23, 2026', text: 'Personal income increased.', path: '/news/2026/income-october'};
+  const shown = {'GDP|3rd Quarter 2026, second estimate': '2026-11-26T13:01:00.000Z', 'Personal income and spending|October 2026': '2026-11-26T13:01:00.000Z'};
+  const plan = utc => ({events: [{id: 'us-census-2026-12-10', utc: '2026-12-10T13:30:00Z'}, {id: 'us-gdp-2026-12-23', utc}]});
+  const on = (change, now = DEC24) => us({gdp: second, income: october, previous: withRecord('2026-12-22T13:02:00.000Z', {shown}), now, ...change});
+  // Until the hour itself nothing is due: 8:30 in New York, or the hour in our calendar. The run of the 23rd is at 8:02.
+  assert.equal(news(await on({}, DEC23)).status, 'quiet');
+  const LATE = 'Due on Dec 23, but not found at the publisher yet: ', soon = 'January 28, 2027';
+  for (const [change, now, named] of [[{}, '2026-12-23T13:31:00Z', 'BEA'], [{calendar: plan('2026-12-23T15:00:00Z')}, '2026-12-23T14:59:00Z', 'BEA (personal income)'],
+    [{calendar: plan('2026-12-23T15:00:00Z')}, '2026-12-23T15:01:00Z', 'BEA'], [{}, DEC24, 'BEA'], [{calendar: refused}, DEC24, 'BEA'],
+    // The page can name a later day for the next release, or none, and our calendar still knows of one in between.
+    [{gdp: {...second, next: soon}, income: {...october, next: soon}, calendar: plan('2026-12-23T13:30:00Z')}, DEC24, 'BEA (GDP)'],
+    [{gdp: {...second, next: null}, calendar: plan('2026-12-23T13:30:00Z')}, DEC24, 'BEA']]) {
+    const report = news(await on(change, now));
+    assert.deepEqual([report.status, report.gaps, report.pending, report.notes.slice(1)], ['partial', [named], named === 'BEA (personal income)' ? {} : {gdp: 'due'}, [LATE + named + '.']], named + ' ' + now);
+  }
+  // Two releases behind, it is the first of them that a reader has missed since.
+  const twice = news(await on({gdp: {...second, next: 'December 22, 2026'}, calendar: plan('2026-12-23T13:30:00Z')}));
+  assert.equal(twice.notes[1], 'Due on Dec 22, but not found at the publisher yet: BEA (GDP).');
+  // Two pages behind two plans are two lines.
+  const apart = news(await on({gdp: {...second, next: 'December 22, 2026'}}));
+  assert.deepEqual([apart.gaps, apart.notes.slice(1)], [['BEA'], ['Due on Dec 22, but not found at the publisher yet: BEA (GDP).', LATE + 'BEA (personal income).']]);
+  // Without a day for the next release, from the page or from our calendar, nobody knows whether this one is the newest.
+  for (const next of [null, 'to be announced', 'November 25, 2026']) {
+    const open = news(await on({gdp: {...second, next}}, DEC23));
+    assert.deepEqual([open.status, open.gaps, open.pending, open.notes.slice(1)],
+      ['partial', ['BEA (GDP)'], {gdp: 'open'}, ['A newer release may be missing, because the page does not say when it is due: BEA (GDP).']], String(next));
+  }
+  assert.equal(news(await on({gdp: {...second, next: null}, calendar: plan('2026-12-23T13:30:00Z')}, DEC23)).status, 'quiet', 'our calendar says that nothing was due yet');
+  assert.equal(news(await on({gdp: {...second, next: null}, calendar: plan('on some day')}, DEC23)).status, 'partial', 'an entry without a time says nothing');
+  // Once the page has it, it is listed under its own day.
+  const late = await on({}), then = await us({gdp: GDP, income: INCOME, previous: follow(late, DEC24), now: DEC25});
+  assert.deepEqual([sources(then), news(then).pending], [['BEA, Dec 23 (missed by the last brief)', 'BEA, Dec 23 (missed by the last brief)'], {}]);
+});
+
+test('US: a release of the BEA counts once its hour has passed for certain, and is tried again until then', async () => {
+  const HELD = 'Held until the hour of release has passed for certain: ', given = {gdp: GDP, income: INCOME}, own = 'https://www.bea.gov' + GDP.path;
+  const plan = utc => ({events: [{id: 'us-gdp-2026-12-23', utc}]}), previous = withRecord('2026-12-22T13:02:00.000Z');
+  // A page that shows the release before its hour, at 8:02 in New York. That is a planted fault: no publisher did it.
+  const early = await us({...given, previous, now: DEC23});
+  assert.deepEqual([news(early).status, news(early).items, news(early).gaps, news(early).pending, news(early).notes.slice(1), news(early).memory.shown], ['partial', [], ['BEA'], {gdp: 'held'}, [HELD + 'BEA.'], {}]);
+  // The next brief lists both, and the one after it neither.
+  const next = await us({...given, previous: follow(early, DEC23), now: DEC24});
+  assert.deepEqual([sources(next), news(next).gaps, news(next).pending], [['BEA, Dec 23', 'BEA, Dec 23'], [], {}]);
+  assert.equal(news(await us({...given, previous: follow(next, DEC24), now: DEC25})).status, 'quiet');
+  // At 9:02 the hour has passed: by the release's own page, or by our calendar when that page cannot be read. With
+  // neither the brief waits until the day is over in New York.
+  const at9 = '2026-12-23T14:02:00Z', unread = {[own]: refused, ['https://www.bea.gov' + INCOME.path]: refused};
+  assert.deepEqual(sources(await us({...given, previous, now: at9})), ['BEA, Dec 23', 'BEA, Dec 23']);
+  const timed = await us({...given, pages: unread, calendar: plan('2026-12-23T13:30:00Z'), previous, now: at9});
+  assert.deepEqual([news(timed).items.map(({name, published}) => [name, published]), news(timed).notes], [[['GDP', '2026-12-23T13:30:00.000Z']], [HELD + 'BEA (personal income).']]);
+  assert.deepEqual(news(await us({...given, pages: unread, previous, now: at9})).notes.slice(1), [HELD + 'BEA.']);
+  // Only the plan for that day counts, not one for another.
+  const another = {events: [{id: 'us-gdp-2026-11-25', utc: '2026-11-25T13:30:00Z'}, {id: 'us-gdp-2026-12-23', utc: '2026-12-23T15:00:00Z'}]};
+  assert.deepEqual(news(await us({...given, pages: unread, calendar: another, previous, now: at9})).notes.slice(1), [HELD + 'BEA.']);
+  // A run short of time reads no more pages. It still has the hour of our calendar, or the day once it is over.
+  const short = more => us({...given, previous, edit: code => code.replace('hasTime, now, figures })', 'hasTime: () => false, now, figures })'), ...more});
+  const hurried = await short({calendar: plan('2026-12-23T13:30:00Z'), now: at9});
+  assert.deepEqual([names(hurried), hurried.asked.some(url => url.includes('bea.gov/news/'))], [['GDP'], false]);
+  assert.equal(news(await short({now: DEC24})).items.length, 2);
+  assert.deepEqual(news(await us({...given, pages: unread, previous, now: '2026-12-24T04:59:00Z'})).notes.slice(1), [HELD + 'BEA.'], 'one minute before midnight in New York');
+  assert.deepEqual(news(await us({...given, pages: unread, previous, now: '2026-12-24T05:00:00Z'})).items.map(({published}) => published), ['2026-12-23', '2026-12-23'], 'then the day alone is known');
+  // The publisher's own hour goes before our calendar's.
+  const late = {[own]: beaOwnPage({...GDP, clock: '10:00 a.m.'})};
+  assert.deepEqual(news(await us({...given, pages: late, calendar: plan('2026-12-23T13:30:00Z'), previous, now: at9})).notes, [HELD + 'BEA (GDP).']);
+  assert.equal(news(await us({...given, pages: late, previous, now: '2026-12-23T15:01:00Z'})).items[0].published, '2026-12-23T15:00:00.000Z');
+  // An own page about another release, or another day, proves nothing: the release is held until the two agree.
+  for (const other of [{...GDP, title: 'GDP by State, 3rd Quarter 2026'}, {...GDP, released: 'December 22, 2026'}, {...GDP, released: 'December 23, 2025'}]) {
+    const run = await us({...given, pages: {[own]: beaOwnPage(other)}, previous: withRecord(DEC23), now: DEC24});
+    assert.deepEqual([names(run), news(run).pending, news(run).notes], [['Personal income and spending'], {gdp: 'held'}, [HELD + 'BEA (GDP).']]);
+    assert.deepEqual(sources(await us({...given, previous: follow(run, DEC24), now: DEC25})), ['BEA, Dec 23 (missed by the last brief)']);
+  }
+  // A comma more in the title is the same release.
+  const comma = beaOwnPage({...GDP, title: GDP.title.replace('GDP (', 'GDP, (')});
+  assert.deepEqual(news(await us({...given, pages: {[own]: comma}, previous: withRecord(DEC23), now: DEC24})).gaps, []);
+  // An own page of another form is as good as none. Noon and the afternoon are hours too.
+  for (const [clock, published] of [['8:30', '2026-12-23'], ['12:00 p.m.', '2026-12-23T17:00:00.000Z'], ['2:00 p.m.', '2026-12-23T19:00:00.000Z']]) {
+    assert.equal(news(await us({...given, pages: {[own]: beaOwnPage({...GDP, clock})}, previous: withRecord(DEC23), now: DEC24})).items[0].published, published);
+  }
+  // A page dated tomorrow is held as well.
+  const tomorrow = await us({income: INCOME, gdp: {...GDP, released: 'December 25, 2026'}, previous: withRecord(DEC23), now: DEC24});
+  assert.deepEqual([names(tomorrow), news(tomorrow).notes], [['Personal income and spending'], [HELD + 'BEA (GDP).']]);
+});
+
+// The three estimates of the third quarter as the BEA published them, 3.4, 4.3 and 4.3 percent, from the table in its
+// release of 23 December 2026. Every daily brief from 28 October to 26 December, on the page as it stood at that hour.
+test('US: the three estimates of a quarter are listed once each, with the figure of their own day', async () => {
+  const estimate = ([stage, released, figure], next, clock) => ({title: 'GDP (' + stage + ' Estimate), 3rd Quarter 2026', released, next, path: '/news/2026/gdp-' + stage.toLowerCase(), out: Date.parse(released + ' ' + clock),
+    tiles: [['Q3 2026 (' + {Advance: 'Adv.', Second: '2nd', Third: '3rd'}[stage] + ')', '+' + figure + '%']], text: GDP.text.replace('3.1 percent', figure + ' percent').replace('third estimate', stage.toLowerCase() + ' estimate')});
+  const pages = [{...GDP, title: 'GDP (Third Estimate), 2nd Quarter 2026', released: 'September 24, 2026', next: 'October 29, 2026', tiles: [['Q2 2026 (3rd)', '+2.2%']], text: 'Real GDP increased.', out: 0},
+    estimate(['Advance', 'October 29, 2026', '3.4'], 'November 25, 2026', '08:30 EDT'), estimate(['Second', 'November 25, 2026', '4.3'], 'December 23, 2026', '08:30 EST'),
+    estimate(['Third', 'December 23, 2026', '4.3'], 'January 28, 2027', '08:30 EST')];
+  const listed = [], shown = [], line = (figure, stage) => 'Real gross domestic product (GDP) increased at an annual rate of ' + figure + ' percent in the third quarter of 2026 (' + stage + ' estimate).';
+  let previous = withRecord('2026-10-27T13:01:00.000Z');
+  for (let time = Date.parse('2026-10-28T13:01:00Z'); time < Date.parse('2026-12-27T00:00:00Z'); time += 86400000) {
+    const now = new Date(time).toISOString(), run = await us({gdp: pages.findLast(({out}) => out <= time), previous, now}), {items, gaps, pending} = news(run), {at, value, estimate: stage} = run.data.figures.gdp;
+    assert.deepEqual([gaps, pending], [[], {}], now);
+    listed.push(...items.map(({from, text}) => [now.slice(0, 10), from, text]));
+    if (shown.at(-1)?.[3] !== stage || shown.at(-1)?.[1] !== at) shown.push([now.slice(0, 10), at, value, stage]);
+    previous = follow(run, now);
+  }
+  // In October 8:30 in New York is before the brief of the same day. From November it is after it.
+  assert.deepEqual(listed, [['2026-10-29', 'BEA, Oct 29', line('3.4', 'advance')], ['2026-11-26', 'BEA, Nov 25', line('4.3', 'second')], ['2026-12-24', 'BEA, Dec 23', line('4.3', 'third')]]);
+  // The brief's own figure changes on the same days, and says which estimate it is.
+  assert.deepEqual(shown, [['2026-10-28', '2026-Q2', 2.2, 'third'], ['2026-10-29', '2026-Q3', 3.4, 'advance'], ['2026-11-26', '2026-Q3', 4.3, 'second'], ['2026-12-24', '2026-Q3', 4.3, 'third']]);
+});
+
+test('US: 28 January 2027, when both come out half an hour after the brief, and a summer morning, when they come out before it', async () => {
+  const titles = {gdp: 'GDP (Advance Estimate), 4th Quarter and Year 2026', income: 'Personal Income and Outlays, December 2026'}, next = 'January 28, 2027';
+  const old = {gdp: {...GDP, next}, income: {...INCOME, next}}, calendar = {events: [{id: 'us-gdp-2027-01-28', utc: '2027-01-28T13:30:00Z'}]}, months = {cpi: '2026-12', jobs: '2026-12'};
+  const fresh = Object.fromEntries(Object.entries(titles).map(([page, title]) => [page, {title, released: next, next: 'February 26, 2027', text: 'It increased.', path: '/news/2027/' + page, tiles: [['Q4 2026 (Adv.)', '+2.0%']]}]));
+  const shown = {'GDP|3rd Quarter 2026, third estimate': DEC24, 'Personal income and spending|November 2026': DEC24}, settled = {'Consumer prices (CPI)': 'Dec 2026', Unemployment: 'Dec 2026'};
+  const first = await us({...old, ...months, calendar, previous: withRecord('2027-01-27T13:01:00.000Z', {shown, months: settled}), now: '2027-01-28T13:01:00Z'});
+  assert.deepEqual([news(first).status, news(first).notes], ['quiet', [NOTHING_NEW]], '21:01 in Malaysia: they are due at 21:30');
+  const second = await us({...fresh, ...months, calendar, previous: follow(first, '2027-01-28T13:01:00.000Z'), now: '2027-01-29T13:01:00Z'});
+  assert.deepEqual(news(second).items.map(({name, period, from}) => [name, period, from]), [['GDP', '4th Quarter and Year 2026, advance estimate', 'BEA, Jan 28'], ['Personal income and spending', 'December 2026', 'BEA, Jan 28']]);
+  const third = await us({...fresh, ...months, calendar, previous: follow(second, '2027-01-29T13:01:00.000Z'), now: '2027-01-30T13:01:00Z'});
+  assert.deepEqual([news(third).status, news(third).gaps], ['quiet', []]);
+  // The figure under Economy changes on the same day as the list.
+  assert.deepEqual([first, second, third].map(({data}) => data.figures.gdp.at), ['2026-Q3', '2026-Q4', '2026-Q4']);
+  // In summer 8:30 in New York is 20:30 in Malaysia, half an hour before the brief.
+  const july = {gdp: {...GDP, title: 'GDP (Advance Estimate), 2nd Quarter 2026', released: 'July 30, 2026', text: 'It increased.'}, calendar: {events: [{id: 'us-gdp-2026-07-30', utc: '2026-07-30T12:30:00Z'}]}};
+  const summer = await us({...july, previous: withRecord('2026-07-29T13:01:00Z', {since: '2026-06-01T13:00:00.000Z'}), now: '2026-07-30T13:01:00Z'});
+  assert.deepEqual([sources(summer), news(summer).items[0].published], [['BEA, Jul 30'], '2026-07-30T12:30:00.000Z']);
+  assert.equal(news(await us({...july, previous: follow(summer, '2026-07-30T13:01:00Z'), now: '2026-07-31T13:01:00Z'})).status, 'quiet');
 });
 
 test('US: a summary of an unexpected form is left out, and the release is named all the same', async () => {
@@ -118,8 +276,8 @@ test('a figure is quoted only with a link to the publisher\'s own website', asyn
   }
   // The BEA's page links within its own website, or it proves nothing.
   for (const path of ['https://example.org/news/2026/income', '/data/income', '#', '/news/<b>']) {
-    const [release] = news(await us({income: {...INCOME, path}, previous: withRecord(DEC23), now: DEC24})).items;
-    assert.deepEqual([release.url, release.text], [null, unproven('Personal income and spending, November 2026')], path);
+    const run = await us({income: {...INCOME, path}, previous: withRecord(DEC23), now: DEC24}), [release] = news(run).items;
+    assert.deepEqual([release.url, release.text, run.asked.some(url => url.includes('/news/'))], [null, unproven('Personal income and spending, November 2026'), false], path);
   }
   // A page elsewhere is never opened: not for a decision, and not for a figure of the bureau's.
   const elsewhere = 'https://example.org/monetary20261209a.htm', at = 'Wed, 09 Dec 2026 19:00:00 GMT';
@@ -152,34 +310,33 @@ test('US: a release that is given a new date is not listed again', async () => {
   assert.equal(news(await us({...decision('Thu, 24 Dec 2026 10:00:00 EST'), previous: follow(decided, DEC24), now: DEC25})).status, 'quiet');
   // The next month and the next estimate are releases of their own.
   const known = await us({gdp: GDP, income: INCOME, previous: withRecord(DEC23), now: DEC24}), released = 'January 29, 2027';
-  const january = {income: {...INCOME, title: INCOME.title.replace('November', 'December'), released}, gdp: {...GDP, title: GDP.title.replace('Third', 'Fourth'), released}};
+  const january = {income: {...INCOME, title: INCOME.title.replace('November', 'December'), text: '', released}, gdp: {...GDP, title: GDP.title.replace('Third', 'Fourth'), text: '', released}};
   assert.equal(news(await us({...january, previous: follow(known, '2027-01-29T13:01:00Z'), now: '2027-01-30T13:01:00Z'})).items.length, 2);
 });
 
 test('US: a release that names no period, or one that is not over, is left out by name and not placed by guess', async () => {
-  const income = LEFT_OUT + 'Personal income and spending.';
-  for (const title of ['Personal Income and Outlays, data tables', 'Personal Income and Outlays, December 2027', 'Personal Income and Outlays, Smarch 2026']) {
-    const odd = {gdp: GDP, income: {...INCOME, title}}, run = await us({...odd, previous: withRecord(DEC23), now: DEC24});
-    assert.deepEqual([news(run).items.map(({name}) => name), news(run).notes], [['GDP'], [income]], title);
-    // It has its date, so one brief is enough to name it; and once its title is mended it is listed, late.
+  const homes = LEFT_OUT + 'New home sales.', table = /<p><br>.*<\/p>/, tableless = HOMES.replace(table, '');
+  for (const words of ['', '<p><br>December 2027: 1.0% Change<br></p>', '<p><br>Smarch 2026: 1.0% Change<br></p>']) {
+    const odd = {census: [HOMES.replace(table, words), DURABLE]}, run = await us({...odd, previous: withRecord(DEC23), now: DEC24});
+    assert.deepEqual([names(run), news(run).notes], [['Durable goods orders'], [homes, CENSUS_NOTE]], words);
+    // It has its date, so one brief is enough to name it; and once its table is mended it is listed, late.
     const quiet = await us({...odd, previous: follow(run, DEC24), now: DEC25});
     assert.deepEqual([news(quiet).status, news(quiet).notes.length], ['quiet', 1]);
-    assert.deepEqual(sources(await us({gdp: GDP, income: INCOME, previous: follow(quiet, DEC25), now: DEC26})), ['BEA, Dec 23 (missed by the last brief)']);
+    assert.deepEqual(sources(await us({census: [HOMES, DURABLE], previous: follow(quiet, DEC25), now: DEC26})), ['Census Bureau, Dec 23 (missed by the last brief)']);
   }
   // A feed whose entries are all dated was read, whatever else is missing from them.
-  const tableless = HOMES.replace(/<p><br>.*<\/p>/, '');
-  for (const [at, notes] of [['Mon, 23 Nov 2026 10:00:00 EST', [NOTHING_NEW]], ['Wed, 23 Dec 2026 10:00:00 EST', [NONE_FOUND, LEFT_OUT + 'New home sales.']]]) {
+  for (const [at, notes] of [['Mon, 23 Nov 2026 10:00:00 EST', [NOTHING_NEW]], ['Wed, 23 Dec 2026 10:00:00 EST', [NONE_FOUND, homes]]]) {
     const answer = feed(tableless.replace('Wed, 23 Dec 2026 10:00:00 EST', at));
     assert.deepEqual(news(await us({census: answer, previous: withRecord(DEC23), now: DEC24})).notes, notes);
   }
   // One from before the list began is not named at all, and hides none that comes later.
-  const nameless = released => ({...INCOME, title: 'Personal Income and Outlays, data tables', released});
-  const long = await us({gdp: GDP, income: nameless('October 28, 2026'), previous: withRecord(DEC23), now: DEC24});
+  const nameless = at => tableless.replace('Wed, 23 Dec 2026 10:00:00 EST', at);
+  const long = await us({gdp: GDP, census: [nameless('Wed, 28 Oct 2026 08:30:00 EDT')], previous: withRecord(DEC23), now: DEC24});
   assert.deepEqual([news(long).notes, Object.keys(news(long).memory.shown)], [[], ['GDP|3rd Quarter 2026, third estimate']]);
-  const fresh = await us({gdp: GDP, income: nameless('December 24, 2026'), previous: follow(long, DEC24), now: DEC25});
-  assert.deepEqual([news(fresh).status, news(fresh).notes[1]], ['partial', income]);
+  const fresh = await us({gdp: GDP, census: [nameless('Thu, 24 Dec 2026 08:30:00 EST')], previous: follow(long, DEC24), now: DEC25});
+  assert.deepEqual([news(fresh).status, news(fresh).notes[1]], ['partial', homes]);
   // Nor is a month of the labour department's that lies ahead listed.
-  const ahead = await us({cpi: '2027-12', calendar: planned('2027-12', '2026-12-10T13:30:00Z'), previous: withRecord('2026-12-10T13:01:00Z'), now: '2026-12-11T13:01:00Z'});
+  const ahead = await us({cpi: '2027-12', calendar: planned('2027-12', '2026-12-10T13:30:00Z', ['cpi']), previous: withRecord('2026-12-10T13:01:00Z'), now: '2026-12-11T13:01:00Z'});
   assert.deepEqual([news(ahead).items, news(ahead).notes[1]], [[], LEFT_OUT + 'Consumer prices (CPI).']);
 });
 
@@ -200,39 +357,27 @@ test('US: a time without a zone is not trusted, and a release stamped after the 
   assert.deepEqual(sources(await stamped('Thu, 24 Dec 2026 08:30:00 EST', follow(early, DEC24), DEC25)), ['Census Bureau, Dec 24']);
 });
 
-test('US: the BEA gives a day without a time: its release of the same morning is listed at once, and only once', async () => {
-  // In summer 08:30 in New York is 12:30 in Greenwich, half an hour before the brief.
-  const summer = {gdp: {...GDP, title: 'GDP (Advance Estimate), 2nd Quarter 2026', released: 'July 30, 2026'}, previous: withRecord('2026-07-29T13:01:00Z', {since: '2026-06-01T13:00:00.000Z'})};
-  const run = await us({...summer, now: '2026-07-30T13:01:00Z'});
-  assert.deepEqual([sources(run), news(run).items[0].published], [['BEA, Jul 30'], '2026-07-30']);
-  assert.equal(news(await us({...summer, previous: follow(run, '2026-07-30T13:01:00Z'), now: '2026-07-31T13:01:00Z'})).status, 'quiet');
-  // A page dated tomorrow is misprinted or early: it waits.
-  const tomorrow = await us({...summer, gdp: {...summer.gdp, released: 'July 31, 2026'}, now: '2026-07-30T13:01:00Z'});
-  assert.equal(news(tomorrow).status, 'quiet');
-});
-
 test('US: a publisher that could not be read is named, and its release follows in the next brief, marked as missed', async () => {
-  const census = [DURABLE];
-  // Refused, a web page, nothing at all, a card without a day, and a page about none of the releases.
-  for (const failure of [refused, '<!doctype html><title>Before you continue</title>', '', {...INCOME, released: 'soon'}, {...INCOME, title: 'Data tools, updated'}]) {
+  const read = {income: INCOME, census: [DURABLE]};
+  // Refused, a web page, nothing at all, a feed without entries, and one whose titles name none of the releases.
+  for (const failure of [refused, '<!doctype html><title>Before you continue</title>', '', feed(), feed(item({title: 'Data tools, updated', at: RELEASED}))]) {
     // The first brief of this kind has no record of earlier ones: a failure then loses nothing either.
     for (const previous of [before(DEC23), withRecord(DEC23)]) {
-      const first = await us({income: failure, census, previous, now: DEC24});
-      assert.deepEqual([sources(first), news(first).notes, news(first).status], [['Census Bureau, Dec 23'], ['Not read: BEA.', CENSUS_NOTE], 'delivered']);
-      const next = await us({income: INCOME, census, previous: follow(first, DEC24), now: DEC25});
-      assert.deepEqual(sources(next), ['BEA, Dec 23 (missed by the last brief)']);
-      assert.equal(news(await us({income: INCOME, census, previous: follow(next, DEC25), now: DEC26})).status, 'quiet');
+      const first = await us({...read, census: failure, previous, now: DEC24});
+      assert.deepEqual([sources(first), news(first).notes, news(first).gaps, news(first).status], [['BEA, Dec 23'], ['Not read: Census Bureau.'], ['Census Bureau'], 'delivered']);
+      const next = await us({...read, previous: follow(first, DEC24), now: DEC25});
+      assert.deepEqual(sources(next), ['Census Bureau, Dec 23 (missed by the last brief)']);
+      assert.equal(news(await us({...read, previous: follow(next, DEC25), now: DEC26})).status, 'quiet');
     }
   }
-  // One of the BEA's two pages hides nothing of the other.
-  const half = await us({gdp: refused, income: INCOME, previous: withRecord(DEC23), now: DEC24});
-  assert.deepEqual([sources(half), news(half).notes], [['BEA, Dec 23'], ['Not read: BEA.']]);
-  // A feed without entries, and one whose titles name none of the releases, were not read either.
-  for (const answer of [feed(), feed(item({title: 'Data tools, updated', at: RELEASED}))]) {
-    assert.deepEqual(news(await us({census: answer, previous: withRecord(DEC23), now: DEC24})).notes[1], 'Not read: Census Bureau.');
-  }
-  const none = await us({gdp: refused, income: refused, census: refused, fed: refused, cpi: null, jobs: null, previous: withRecord(DEC23), now: DEC24});
-  assert.deepEqual([news(none).status, news(none).checked, news(none).notes], ['failed', [], ['None listed: no publisher could be read.']]);
+  const others = {income: refused, census: refused, fed: refused, cpi: null, jobs: null}, waits = {cpi: 'unread', unemployment: 'unread'};
+  const none = await us({...others, gdp: refused, previous: withRecord(DEC23), now: DEC24});
+  assert.deepEqual([news(none).status, news(none).checked, news(none).gaps, news(none).pending, news(none).notes],
+    ['failed', [], ['Federal Reserve', 'BEA', 'Census Bureau', 'BLS'], {gdp: 'unread', ...waits}, ['None listed: no publisher could be read.']]);
+  // One held, the others unread, and nobody settled: that is no quiet day, and nobody is called checked.
+  const nobody = await us({...others, gdp: GDP, previous: withRecord('2026-12-22T13:02:00.000Z'), now: DEC23});
+  assert.deepEqual([news(nobody).status, news(nobody).checked, news(nobody).pending, news(nobody).notes], ['partial', [], {gdp: 'held', ...waits}, ['None found in what could be read.',
+    'Not read: Federal Reserve, BEA (personal income), Census Bureau, BLS.', 'Held until the hour of release has passed for certain: BEA (GDP).']]);
 });
 
 test('US: one release at two addresses is one card, and a new estimate of a quarter is a release of its own', async () => {
@@ -247,7 +392,7 @@ test('US: one release at two addresses is one card, and a new estimate of a quar
 
 const calendarReads = ({asked}) => asked.filter(url => url.endsWith('/calendar.json')).length;
 const DEC10 = '2026-12-10T13:01:00.000Z', DEC11 = '2026-12-11T13:01:00.000Z', DEC12 = '2026-12-12T13:01:00.000Z', DEC13 = '2026-12-13T13:01:00.000Z', DEC14 = '2026-12-14T13:01:00.000Z';
-const november = {cpi: '2026-11', calendar: planned('2026-11', '2026-12-10T13:30:00Z')};
+const november = {cpi: '2026-11', calendar: planned('2026-11', '2026-12-10T13:30:00Z', ['cpi'])};
 const NOVEMBER_CPI = ['BLS, Dec 10', 'Consumer prices (CPI): the Nov 2026 figure is out, shown under Economy.'];
 
 test('US: a new month of the labour department\'s figures is a release, dated by the department\'s own schedule', async () => {
@@ -258,28 +403,60 @@ test('US: a new month of the labour department\'s figures is a release, dated by
     assert.ok(!run.asked.some(url => url.includes('www.bls.gov')), 'its website refuses programs, and is not asked');
     assert.deepEqual(cards(await us({...november, previous: follow(run, DEC11), now: '2026-12-11T14:30:00Z'})), [NOVEMBER_CPI], 'a second run on the same day shows it again');
     const next = await us({...november, previous: follow(run, DEC11), now: DEC12});
-    assert.deepEqual([news(next).status, calendarReads(next)], ['quiet', 0], 'a settled month needs no calendar');
-    // Nor is an earlier month a release, when the service holds the newest one back for a day.
+    assert.deepEqual([news(next).status, calendarReads(next)], ['quiet', 1], 'our calendar is read once in each run');
+    // An earlier month is no release, when the service holds the newest one back for a day. It is behind the plan again.
     const earlier = await us({...november, cpi: '2026-10', previous: follow(run, DEC11), now: DEC12});
-    assert.deepEqual([news(earlier).status, calendarReads(earlier), news(earlier).memory.months['Consumer prices (CPI)']], ['quiet', 0, 'Nov 2026']);
-    // Nor a figure that is missing for a day.
+    assert.deepEqual([news(earlier).items, news(earlier).pending, news(earlier).memory.months['Consumer prices (CPI)']], [[], {cpi: 'due'}, 'Nov 2026']);
+    // Nor is a figure that is missing for a day.
     const gone = await us({...november, cpi: null, previous: follow(next, DEC12), now: DEC13});
-    assert.deepEqual([news(gone).status, news(gone).notes[1]], ['partial', 'Not read: BLS.']);
+    assert.deepEqual([news(gone).status, news(gone).pending, news(gone).notes[1]], ['partial', {cpi: 'unread'}, 'Not read: BLS (consumer prices).']);
     const back = await us({...november, previous: follow(gone, DEC13), now: DEC14});
-    assert.deepEqual([news(back).status, calendarReads(back)], ['quiet', 0]);
+    assert.equal(news(back).status, 'quiet');
   }
-  // One figure missing: the department counts as not read, and the other figure's release is still shown.
+  // One figure missing: it is named, and the other figure's release is still shown.
   const half = await us({...november, jobs: null, previous: withRecord(DEC10), now: DEC11});
-  assert.deepEqual([cards(half), news(half).notes[0]], [[NOVEMBER_CPI], 'Not read: BLS.']);
+  assert.deepEqual([cards(half), news(half).checked.at(-1), news(half).pending, news(half).notes[0]], [[NOVEMBER_CPI], 'BLS (consumer prices)', {unemployment: 'unread'}, 'Not read: BLS (unemployment).']);
   assert.ok(failures(half).includes('BLS Unemployment'));
 });
 
+// L's W89: the same for the labour department as for the BEA. Its data service gives no day, so our calendar's plan for
+// the month decides whether the newest figure is out, and whether a newer one is overdue.
+test('US: a figure of the labour department waits for the hour of its release, and is behind once a newer one was due', async () => {
+  const HELD = 'Held until the hour of release has passed for certain: ', LATE = 'Due on Dec 10, but not found at the publisher yet: ';
+  // The service shows November at 8:01 in New York, half an hour before the department releases it: a planted fault.
+  const calendar = planned('2026-11', '2026-12-10T13:30:00Z'), both = {cpi: '2026-11', jobs: '2026-11', calendar}, early = await us({...both, previous: withRecord('2026-12-09T13:01:00.000Z'), now: DEC10});
+  assert.deepEqual([news(early).status, news(early).items, news(early).gaps, news(early).pending, news(early).notes.slice(1)], ['partial', [], ['BLS'], {cpi: 'held', unemployment: 'held'}, [HELD + 'BLS.']]);
+  assert.deepEqual(news(early).memory.months, {'Consumer prices (CPI)': 'Oct 2026', Unemployment: 'Oct 2026'}, 'nothing is settled');
+  const next = await us({...both, previous: follow(early, DEC10), now: DEC11});
+  assert.deepEqual([sources(next), news(next).pending], [['BLS, Dec 10', 'BLS, Dec 10'], {}]);
+  // The hour has passed, and the service still has October alone, for one figure or for both.
+  for (const [months, named, waits] of [[{cpi: '2026-10', jobs: '2026-10'}, 'BLS', {cpi: 'due', unemployment: 'due'}], [{cpi: '2026-11', jobs: '2026-10'}, 'BLS (unemployment)', {unemployment: 'due'}]]) {
+    const late = await us({...months, calendar, previous: withRecord(DEC10), now: DEC11}), report = news(late);
+    assert.deepEqual([report.gaps, report.pending, report.notes.at(named === 'BLS' ? -1 : 0)], [[named], waits, LATE + named + '.']);
+    // The brief after it has the figure, and says that it is late. The plan of a day that was not kept is not its day.
+    const then = await us({...both, previous: follow(late, DEC11), now: DEC12});
+    assert.deepEqual([sources(then).at(-1), news(then).pending], ['BLS, Dec 10 (missed by the last brief)', {}]);
+    const weeks = await us({...both, previous: follow(late, DEC13), now: DEC14});
+    assert.deepEqual([cards(weeks), news(weeks).notes.at(-1).startsWith(LEFT_OUT), news(weeks).pending], [[], true, {}], 'overdue on the 13th, so the 10th was not its day');
+  }
+  // An entry of the calendar for a month still to come changes nothing, and neither does a calendar that cannot be read.
+  for (const other of [planned('2026-11', '2026-12-12T13:30:00Z'), {events: []}, refused]) assert.equal(news(await us({calendar: other, previous: withRecord(DEC10), now: DEC11})).status, 'quiet');
+});
+
+// In October 2026 the department gave no change over twelve months, because October 2025 was never surveyed.
+test('US: a month without a change over twelve months is released all the same, and the brief\'s figure stays the month before', async () => {
+  const index = laborSeries('CUUR0000SA0', {'2026-10': 337.5, '2026-09': 336.9, '2025-10': '-', '2025-09': 324.8}), calendar = planned('2026-10', '2026-11-13T13:30:00Z', ['cpi']);
+  const run = await us({cpi: index, jobs: '2026-10', calendar, previous: withRecord('2026-11-13T13:01:00Z', {months: {'Consumer prices (CPI)': 'Sep 2026', Unemployment: 'Oct 2026'}}), now: '2026-11-14T13:01:00Z'});
+  assert.deepEqual([cards(run), news(run).pending], [[['BLS, Nov 13', 'Consumer prices (CPI): the Oct 2026 figure is out.']], {}], 'it is not said to stand under Economy');
+  assert.deepEqual(run.data.figures.cpi, {at: '2026-09', value: 3.7, latest: '2026-10'});
+});
+
 test('US: a labour release without a day in our calendar is named once, and tried again while the calendar cannot be read', async () => {
-  for (const [label, months] of [['Consumer prices (CPI)', {cpi: '2026-11'}], ['Unemployment', {jobs: '2026-11'}]]) {
-    const named = LEFT_OUT + label + '.', {calendar} = november;
+  for (const [label, months, series] of [['Consumer prices (CPI)', {cpi: '2026-11'}, 'cpi'], ['Unemployment', {jobs: '2026-11'}, 'empsit']]) {
+    const named = LEFT_OUT + label + '.', calendar = planned('2026-11', '2026-12-10T13:30:00Z', [series]);
     for (const previous of [before(DEC10), withRecord(DEC10)]) {
-      // No entry for the month, one for a day to come, and one whose time cannot be read: the month is settled without a day.
-      for (const known of [{events: []}, planned('2026-10', '2026-11-13T13:30:00Z'), planned('2026-11', '2026-12-18T13:30:00Z'), planned('2026-11', 'soon'), {events: 'none'}]) {
+      // No entry for the month, and one whose time cannot be read: the month is settled without a day.
+      for (const known of [{events: []}, planned('2026-10', '2026-11-13T13:30:00Z'), planned('2026-11', 'soon'), {events: 'none'}]) {
         const first = await us({...months, calendar: known, previous, now: DEC11});
         assert.deepEqual([cards(first), news(first).status, news(first).notes[1], news(first).memory.months[label]], [[], 'partial', named, 'Nov 2026']);
         assert.ok(failures(first).includes('BLS ' + label), 'the run notes it for us as well');
@@ -357,12 +534,12 @@ test('the first brief of this kind starts from the one before it, and the record
   // The brief before it was written on the 24th, after the day of this release: that is older than the list.
   assert.equal(news(await us({income: INCOME, previous: before('2026-12-24T14:00:00Z'), now: DEC25})).status, 'quiet');
   assert.deepEqual(news(await us({income: INCOME, previous: before(DEC23), now: DEC24})).memory, {since: DEC23, shown: {'Personal income and spending|November 2026': DEC24},
-    months: {'Consumer prices (CPI)': 'Oct 2026', Unemployment: 'Oct 2026'}});
+    months: {'Consumer prices (CPI)': 'Oct 2026', Unemployment: 'Oct 2026'}, days: {[DEC24]: []}});
   // After 150 days an entry is dropped, and its release is too old to come back.
   const shown = {'Personal income and spending|November 2026': DEC24, 'Retail sales|June 2026': '2026-07-18T12:01:00.000Z'};
   const later = await us({income: INCOME, previous: withRecord('2027-01-05T13:01:00Z', {shown}), now: '2027-01-06T13:01:00Z'});
   assert.deepEqual(Object.keys(news(later).memory.shown), ['Personal income and spending|November 2026']);
-  const summer = await us({income: INCOME, previous: withRecord('2027-06-05T13:01:00Z', {shown}), now: '2027-06-06T13:01:00Z'});
+  const summer = await us({income: {...INCOME, next: 'June 25, 2027'}, previous: withRecord('2027-06-05T13:01:00Z', {shown}), now: '2027-06-06T13:01:00Z'});
   assert.deepEqual([news(summer).status, news(summer).memory.shown], ['quiet', {}]);
 });
 
@@ -536,7 +713,8 @@ test('China: a weekend release appears once, in Monday\'s brief, and the rest of
   const pages = [listing(other), listing(...rows)];
   assert.deepEqual(cards(await china({pages, releases: PROFITS_PAGE, previous: before(FRIDAY), now: MONDAY})), [PROFITS_CARD]);
   const tuesday = await china({rows, releases: PROFITS_PAGE, previous: follow(monday, MONDAY), now: TUESDAY});
-  assert.deepEqual(news(tuesday), {status: 'quiet', checked: ['National Bureau of Statistics'], notes: ['None. Checked: National Bureau of Statistics.'], items: [], memory: news(monday).memory});
+  assert.deepEqual(news(tuesday), {status: 'quiet', checked: ['National Bureau of Statistics'], gaps: [], pending: {}, notes: ['None. Checked: National Bureau of Statistics.'], items: [],
+    memory: {...news(monday).memory, days: {[MONDAY]: [], [TUESDAY]: []}}});
   assert.ok(!tuesday.asked.some(url => url.includes('t20261227')), 'its page is not read again');
   // Without a record the days since Friday count, and on a Tuesday only the day before.
   assert.equal(news(await china({rows, releases: PROFITS_PAGE, previous: refused, now: MONDAY})).items.length, 1);
@@ -549,7 +727,7 @@ test('China: a list that could not be read on the first day loses nothing', asyn
   for (const page of [refused, '<p>页面维护中</p>', dateless, listing(['2026-12-28', '2026年12月中旬流通领域重要生产资料市场价格变动情况'])]) {
     for (const previous of [before(FRIDAY), withRecord(FRIDAY)]) {
       const monday = await china({pages: [page], previous, now: MONDAY});
-      assert.deepEqual([news(monday).status, news(monday).notes], ['failed', ['None listed: no publisher could be read.']]);
+      assert.deepEqual([news(monday).status, news(monday).gaps, news(monday).notes], ['failed', ['National Bureau of Statistics'], ['None listed: no publisher could be read.']]);
       assert.deepEqual(news(monday).memory.shown, {}, 'nothing is marked as shown');
       const tuesday = await china({rows: [PROFITS], releases: PROFITS_PAGE, previous: follow(monday, MONDAY), now: TUESDAY});
       assert.deepEqual(cards(tuesday), [[PROFITS_CARD[0] + ' (missed by the last brief)', PROFITS_CARD[1]]]);
@@ -598,11 +776,34 @@ test('China: a release that proves older than the list is not shown, and its pag
   assert.deepEqual(news(later).memory.shown, {});
 });
 
+// For the Weekly: what each brief of the last days could not settle.
+test('the record keeps what the briefs of the last ten days left open', async () => {
+  const given = {gdp: refused, previous: withRecord(DEC23), now: DEC24}, first = await us(given), second = await us({previous: follow(first, DEC24), now: DEC25});
+  assert.deepEqual(news(second).memory.days, {[DEC24]: ['BEA (GDP)'], [DEC25]: []});
+  // A second brief of the same day stands beside the first, and what is older than ten days goes.
+  const again = await us({previous: follow(second, DEC25), now: '2026-12-25T15:00:00.000Z'});
+  assert.deepEqual(Object.keys(news(again).memory.days), [DEC24, DEC25, '2026-12-25T15:00:00.000Z']);
+  assert.deepEqual(Object.keys(news(await us({previous: follow(again, '2027-01-03T13:01:00.000Z'), now: '2027-01-03T13:02:00.000Z'})).memory.days), [DEC25, '2026-12-25T15:00:00.000Z', '2027-01-03T13:02:00.000Z']);
+  // A damaged part of it is dropped, and is no reason to doubt the record of releases.
+  for (const days of [7, null, ['x'], {soon: []}, {[DEC25]: 'BEA'}, {[DEC25]: [7]}, {'2027-05-01T00:00:00.000Z': []}]) {
+    const previous = follow(first, DEC24);
+    previous.officialReleases = {...previous.officialReleases, memory: {...previous.officialReleases.memory, days}};
+    const run = await us({previous, now: DEC26});
+    assert.deepEqual([news(run).memory.days, news(run).notes], [{[DEC26]: []}, [NOTHING_NEW]], JSON.stringify(days));
+  }
+  // China's too, and a step that broke left everything open.
+  const cn = await china({pages: [refused], previous: withRecord(MONDAY), now: TUESDAY});
+  assert.deepEqual(news(cn).memory.days, {[TUESDAY]: ['National Bureau of Statistics']});
+});
+
 test('if the step itself breaks, the brief says so and carries the record on', async () => {
   const shown = {'GDP|3rd Quarter 2026, second estimate': '2026-11-26T13:01:00.000Z'};
   const edit = code => code.replace('const shown = remembered(record, now)', "throw new Error('broken'); const shown = remembered(record, now)");
   for (const run of [await us({previous: withRecord(DEC23, {shown}), now: DEC24, edit}), await china({previous: withRecord(MONDAY, {shown}), now: TUESDAY, edit})]) {
     assert.deepEqual([news(run).status, news(run).items, news(run).notes, news(run).memory.shown], ['failed', [], ['None listed: this step did not finish.'], shown]);
     assert.equal(failures(run).at(-1), 'Official releases');
+    // Every publisher is open then, and so are the three US figures that wait for a release.
+    const us3 = {gdp: 'unread', cpi: 'unread', unemployment: 'unread'}, [gaps, pending] = run.data.figures.bond ? [['National Bureau of Statistics'], {}] : [['BEA', 'BLS', 'Census Bureau', 'Federal Reserve'], us3];
+    assert.deepEqual([[...news(run).gaps].sort(), news(run).pending, Object.values(news(run).memory.days)], [gaps, pending, [news(run).gaps]]);
   }
 });

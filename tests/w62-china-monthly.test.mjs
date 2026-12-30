@@ -97,7 +97,7 @@ test('a title that tells the change in words: the figure comes from the release\
 test('a release whose figure cannot be read is named as missing, and no older month takes its place', async () => {
   const title = '2026年12月份工业生产者出厂价格同比涨幅回落';
   for (const body of ['<p>页面维护中</p>', pageOf(title, '全国工业生产者出厂价格同比上涨 53% ，'), new Error('HTTP 404')]) {
-    const {data} = await chinaWith([[['2027-01-09', title, 't20270109_1'], CPI, PMI], [PPI]], {releases: {t20270109_1: body}});
+    const {data} = await chinaWith([[['2027-01-09', title, 't20270109_1'], CPI, PMI], [PPI]], {releases: {t20270109_1: body}, day: '2027-01-09'});
     assert.deepEqual([data.figures.ppi, health(data)], [undefined, ['DEGRADED', ['producer prices']]]);
   }
   for (const body of ['<p>页面维护中</p>', survey(11, 4.94, 49.7), new Error('HTTP 404')]) {
@@ -105,6 +105,16 @@ test('a release whose figure cannot be read is named as missing, and no older mo
   }
   // The second index alone may be missing: only the releases' sentence shows it.
   assert.deepEqual((await chinaWith([[CPI, PPI, PMI]], {releases: {t20261130_3: survey(11, 49.4, 4.97)}})).data.figures.pmi, {at: '2026-11', value: 49.4});
+});
+
+// The figures and the list of releases have one clock (W89): what is dated after today is out for neither.
+test('a release that is dated after today gives no figure yet, and the month before it stands', async () => {
+  const tomorrow = ['2027-01-09', '2026年12月份居民消费价格同比上涨0.9%', 't20270109_1'];
+  for (const [day, at] of [['2027-01-08', '2026-11'], ['2027-01-09', '2026-12']]) {
+    const {data} = await chinaWith([[tomorrow, CPI, PPI, PMI]], {day});
+    assert.equal(data.figures.cpi.at, at);
+    assert.equal(data.officialReleases.items.some(({period}) => period === 'December 2026'), at === '2026-12', 'the list says the same');
+  }
 });
 
 test('a release\'s page is opened on the bureau\'s own website only', async () => {

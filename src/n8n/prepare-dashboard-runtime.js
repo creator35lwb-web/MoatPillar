@@ -1,8 +1,8 @@
 // The list of releases as the file holds it: known fields only.
 function listedReleases(list) {
-  if (!list) return {status: 'failed', checked: [], notes: ['None listed: this brief kept no record of the step.'], items: [], memory: null};
-  const {status, checked, notes, items, memory} = list;
-  return {status, checked, notes, memory, items: items.map(({name, period, publisher, from, published, text, url}) =>
+  if (!list) return {status: 'failed', checked: [], gaps: [], pending: {}, notes: ['None listed: this brief kept no record of the step.'], items: [], memory: null};
+  const {status, checked, gaps = [], pending = {}, notes, items, memory} = list;
+  return {status, checked, gaps, pending, notes, memory: memory && {days: {}, ...memory}, items: items.map(({name, period, publisher, from, published, text, url}) =>
     ({name, period, publisher, from, published, text, url: MP_BRIEF.httpUrl(url)}))};
 }
 

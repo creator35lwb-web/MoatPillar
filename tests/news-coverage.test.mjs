@@ -40,7 +40,7 @@ const NOTES = {
   US: {
     delivered: ['Census Bureau links open the newest release.'],
     quiet: ['None. Checked: Federal Reserve, BEA, Census Bureau, BLS.'],
-    partial: ['None found. Checked: Federal Reserve, BLS.', 'Not read: BEA, Census Bureau.'],
+    partial: ['None found. Checked: Federal Reserve, BEA (personal income), BLS.', 'Not read: BEA (GDP), Census Bureau.'],
     failed: ['None listed: no publisher could be read.'],
   },
   CN: {
@@ -126,7 +126,7 @@ for (const edition of ['US', 'CN']) {
   const UNREAD = 'Not read: Census Bureau.', NOTE = '\n<i>' + UNREAD + '</i>';
   async function withReleases(items) {
     const {data} = await CASES[edition].quiet();
-    return written(edition, {...data, officialReleases: {...data.officialReleases, status: 'delivered', notes: [UNREAD], items}});
+    return written(edition, {...data, officialReleases: {...data.officialReleases, status: 'delivered', gaps: ['Census Bureau'], notes: [UNREAD], items}});
   }
   // Telegram counts what is left of a message once its markup is read.
   const lengthOf = message => message.replaceAll(/<[^>]*>/g, '').replaceAll(/&(?:amp|lt|gt);/g, '_').length;
@@ -220,7 +220,9 @@ test('the data contract refuses a list that contradicts itself, in a brief of ei
   const lists = Object.fromEntries(await Promise.all(STATUSES.map(async status => [status, written('US', (await CASES.US[status]()).data).payload])));
   const {officialReleases: listed, ...withAi} = {...approvedPayload('US'), officialReleases: null};
   assert.equal(listed, null);
-  const FORMATS = [[brief => brief, contractErrors], [({officialReleases}) => ({...withAi, officialReleases}), (edition, payload) => validateDashboardData(payload, {edition, now: NOW}).errors]];
+  // The briefs with an AI commentary have no figures of their own that wait, and their Weekly reads no list of gaps.
+  const earlier = ({officialReleases: {pending, memory: {days, ...memory} = {}, ...list}}) => ({...withAi, officialReleases: {...list, memory}});
+  const FORMATS = [[brief => brief, contractErrors], [earlier, (edition, payload) => validateDashboardData(payload, {edition, now: NOW}).errors]];
   for (const [format, check] of FORMATS) {
     const errorsAfter = (change, status) => {
       const copy = structuredClone(format(lists[status]));
@@ -232,6 +234,17 @@ test('the data contract refuses a list that contradicts itself, in a brief of ei
       for (const claimed of wrong) assert.match(errorsAfter(releases => { releases.status = claimed; }, status), /officialReleases\.status/, status + ' as ' + claimed);
     }
     assert.match(errorsAfter(releases => { releases.notes = []; }, 'quiet'), /officialReleases\.status/);
+    // Who was not settled is a list of its own, and the lines under the releases name it (W89).
+    assert.match(errorsAfter(releases => { delete releases.gaps; }, 'quiet'), /officialReleases\.gaps: required/);
+    assert.match(errorsAfter(releases => { releases.gaps = 'BEA'; }, 'quiet'), /officialReleases\.gaps/);
+    assert.match(errorsAfter(releases => { releases.gaps = ['Census Bureau']; }, 'quiet'), /officialReleases\.status.*officialReleases\.gaps/, 'no quiet day with a gap');
+    for (const base of ['delivered', 'partial']) {
+      assert.match(errorsAfter(releases => { releases.gaps = ['Census Bureau']; releases.notes = releases.notes.filter(note => !note.includes('Census')); releases.notes.push('One more line.'); }, base), /officialReleases\.gaps: must be named/, 'a gap that no line names');
+      assert.match(errorsAfter(releases => { releases.gaps = [releases.checked[0]]; releases.notes.push('Not read: ' + releases.checked[0] + '.'); }, base), /officialReleases\.gaps: names a publisher that was settled/);
+      assert.match(errorsAfter(releases => { releases.checked = []; releases.gaps = []; }, base), /officialReleases\.status/, 'nobody read, and nobody missing');
+    }
+    // Nobody settled, and one release found all the same: its publisher's other statistic is the gap.
+    assert.equal(errorsAfter(releases => { releases.checked = []; releases.gaps = ['BEA']; releases.notes = ['Not read: BEA.']; }, 'delivered'), '');
     assert.match(errorsAfter(releases => { releases.code = '429'; }, 'partial'), /officialReleases\.code/);
     assert.match(errorsAfter(releases => { releases.items = 'none'; }, 'quiet'), /officialReleases\.items/);
     for (const [field, value] of [['published', 'soon'], ['from', ''], ['url', 'javascript:alert(1)'], ['period', ''], ['text', null], ['extra', 1]]) {
@@ -245,6 +258,16 @@ test('the data contract refuses a list that contradicts itself, in a brief of ei
     assert.match(errorsAfter(releases => { releases.memory = null; }, 'quiet'), /officialReleases\.memory/);
     assert.match(errorsAfter((_, copy) => { copy.officialReleases = null; }, 'quiet'), /officialReleases/);
   }
+  // Only a brief of official figures says why one of its figures waits, and what the briefs of the last days left open.
+  assert.deepEqual([lists.partial.officialReleases.checked, lists.partial.officialReleases.gaps, lists.partial.officialReleases.pending], [['Federal Reserve', 'BEA (personal income)', 'BLS'], ['BEA (GDP)', 'Census Bureau'], {gdp: 'unread'}]);
+  const alone = (change, status = 'partial') => {
+    const copy = structuredClone(lists[status]);
+    change(copy.officialReleases);
+    return contractErrors('US', copy).join(' ');
+  };
+  for (const pending of [undefined, null, [], {gdp: 'late'}, {gdp: ''}]) assert.match(alone(releases => { releases.pending = pending; }), /officialReleases\.pending/, JSON.stringify(pending));
+  for (const days of [undefined, null, {soon: []}, {[RUN]: 'BEA'}, {[RUN]: ['']}, {[RUN]: Array(11).fill('BEA')}]) assert.match(alone(releases => { releases.memory.days = days; }), /officialReleases\.memory\.days/, JSON.stringify(days));
+  assert.match(FORMATS[1][1]('US', {...withAi, officialReleases: lists.quiet.officialReleases}).join(' '), /officialReleases\.pending: unexpected field.*officialReleases\.memory\.days: unexpected field/);
   // A brief of official figures always has the list. Those published before W77 name their news feed, and those before
   // W76 name nothing: both stay valid.
   assert.match(contractErrors('US', {...lists.quiet, officialReleases: undefined}).join(' '), /officialReleases/);

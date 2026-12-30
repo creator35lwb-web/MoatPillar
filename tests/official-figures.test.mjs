@@ -21,17 +21,17 @@ async function missing(edition, label, changes, reason, options) {
   assert.ok(logs.some(line => line.startsWith('🔴 [MarketPulse][FETCH-FAIL] ' + label + ' :: ')));
 }
 
-test('US: nine figures, each with its day or period, from twelve requests without a key', async () => {
+test('US: nine figures, each with its day or period, from thirteen requests without a key', async () => {
   const {data, asked, requested, logs} = await read('US');
   assert.deepEqual(data.figures, {
     yields: {at: '2026-12-29', y2: 4.54, y10: 4.94}, fedRange: {at: '2026-12-10', low: 4, high: 4.25}, stress: {at: '2026-12-25', value: -1.4},
     dollar: {at: '2026-12-25', value: 120.16, beforeAt: '2026-12-24', before: 120.4},
     gold: {at: '2026-11', value: 3500, beforeAt: '2026-10', before: 3600}, oil: {at: '2026-11', value: 80.5, beforeAt: '2026-10', before: 82.25},
-    gdp: {at: '2026-Q3', value: 3.1}, cpi: {at: '2026-11', value: 3.1}, unemployment: {at: '2026-11', value: 4.4},
+    gdp: {at: '2026-Q3', value: 3.1, estimate: 'third'}, cpi: {at: '2026-11', value: 3.1}, unemployment: {at: '2026-11', value: 4.4},
   });
   assert.deepEqual([data._health.status, data._health.failed, data._health.missing, data.officialReleases.status], ['OK', [], [], 'quiet']);
   const {treasury, fedRange, stress, dollar, gdp, cpi, unemployment, fed, census, income} = ADDRESSES.US;
-  assert.deepEqual(asked, [treasury + '202612', fedRange, stress, dollar, COMMITTED + 'monthly-prices.json', gdp, cpi, unemployment, COMMITTED + 'latest-us.json', fed, census, income]);
+  assert.deepEqual(asked, [treasury + '202612', fedRange, stress, dollar, COMMITTED + 'monthly-prices.json', gdp, cpi, unemployment, COMMITTED + 'latest-us.json', COMMITTED + 'calendar.json', fed, income, census]);
   // As text, or n8n hands over what is JSON already parsed. Nothing in a request says who asks.
   for (const options of requested) assert.deepEqual(options, {method: 'GET', url: options.url, timeout: 20000, encoding: 'text'});
   assert.ok(logs.includes('✅ [MarketPulse][DATA-HEALTH] OK - all 9 figures read'));
@@ -102,12 +102,18 @@ test('the stress index: the newest day with a value, from the table as it was re
 
 test('GDP: the page gives it twice, and only a figure that both agree on is used', async () => {
   const card = {title: 'GDP (Third Estimate), 3rd Quarter 2026', released: 'December 23, 2026', path: '/news/2026/gdp'}, words = (verb, rate) => 'Real gross domestic product (GDP) ' + verb + ' at an annual rate of ' + rate + ' percent in the third quarter.';
-  const gdp = (tile, text) => ({gdp: beaCard({...card, tiles: [tile, ['Q2 2026', '+9.9%']], text})});
-  assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026 (3rd)', '+3.1%'], words('increased', '3.1'))), {at: '2026-Q3', value: 3.1});
+  const gdp = (tile, text, title = card.title) => ({gdp: beaCard({...card, title, tiles: [tile, ['Q2 2026', '+9.9%']], text})}), third = {at: '2026-Q3', estimate: 'third'};
+  assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026 (3rd)', '+3.1%'], words('increased', '3.1'))), {...third, value: 3.1});
   // A fall, with either minus sign, and a text that gives no rate.
-  for (const minus of ['-', '−', '–']) assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026 (Adv.)', minus + '0.6%'], words('decreased', '0.6'))), {at: '2026-Q3', value: -0.6});
-  assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026', '0.0%'], 'Real GDP was unchanged.')), {at: '2026-Q3', value: 0});
+  for (const minus of ['-', '−', '–']) assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026 (Adv.)', minus + '0.6%'], words('decreased', '0.6'))), {...third, value: -0.6});
+  assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026', '0.0%'], 'Real GDP was unchanged.')), {...third, value: 0});
+  // Which estimate it is stands in the title, and so does its quarter once more.
+  for (const [title, estimate] of [['GDP (Advance Estimate), 3rd Quarter 2026', 'advance'], ['Gross Domestic Product, 3rd Quarter 2026 (Initial Estimate) and Corporate Profits', 'initial'], ['GDP, 3rd Quarter 2026', undefined]]) {
+    assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026', '+3.1%'], 'Real GDP increased.', title)), {at: '2026-Q3', value: 3.1, ...(estimate && {estimate})}, title);
+  }
   for (const [changes, reason] of [[gdp(['Q3 2026 (3rd)', '+3.1%'], words('increased', '3.4')), /^its page gives two different figures$/], [gdp(['2026', '+3.1%'], words('increased', '3.1')), /^its quarter could not be read$/],
+    [gdp(['Q2 2026 (3rd)', '+3.1%'], words('increased', '3.1')), /^its page is about two different quarters$/], [gdp(['Q3 2025 (3rd)', '+3.1%'], ''), /^its page is about two different quarters$/],
+    [gdp(['Q3 2026 (3rd)', '+3.1%'], '', 'GDP (Third Estimate), data tables'), /^its page is about two different quarters$/],
     [gdp(['Q3 2026 (3rd)', 'n.a.'], words('increased', '3.1')), /^no usable figure/], [{gdp: '<p>We are down for maintenance</p>'}, /^the page does not show its newest release$/]]) await missing('US', 'GDP', changes, reason);
 });
 
@@ -118,8 +124,8 @@ const cpiFrom = start => Object.fromEntries(CPI_INDEX.map((value, i) => [new Dat
 test('consumer prices: the change over twelve months, as the labour department states it', async () => {
   // The headline of each of its releases: the month, and the change before seasonal adjustment. In October 2026 there
   // was none, because October 2025 has no index: September's stands.
-  for (const [start, at, value] of [[0, '2026-11', 3.7], [1, '2026-09', 3.7], [2, '2026-09', 3.7], [3, '2026-08', 3.4], [4, '2026-07', 3.4], [5, '2026-06', 3.5], [6, '2026-05', 4.2]]) {
-    assert.deepEqual(await figure('US', 'cpi', {cpi: laborSeries('CUUR0000SA0', cpiFrom(start))}), {at, value}, String(start));
+  for (const [start, at, value, latest] of [[0, '2026-11', 3.7], [1, '2026-09', 3.7, '2026-10'], [2, '2026-09', 3.7], [3, '2026-08', 3.4], [4, '2026-07', 3.4], [5, '2026-06', 3.5], [6, '2026-05', 4.2]]) {
+    assert.deepEqual(await figure('US', 'cpi', {cpi: laborSeries('CUUR0000SA0', cpiFrom(start))}), {at, value, ...(latest && {latest})}, String(start));
   }
   for (const [answer, reason] of [[laborSeries('CUUR0000SA0', {'2026-11': 330, '2025-10': 320}), /^no month with the same month a year earlier$/], [laborSeries('CUUR0000SA0', {'2026-11': 330, '2025-11': 0}), /^no month/],
     [laborSeries('CUUR0000SA0', {'2026-13': 330, '2025-13': 320}), /^no month/],   // the average of a year stands under a thirteenth month

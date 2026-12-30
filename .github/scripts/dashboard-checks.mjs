@@ -43,8 +43,9 @@ export function heading(data, { edition, now }, { fail, text }) {
   text(data.dateLabel, 'dateLabel', 200);
 }
 
-// Selected official releases (W77): the outcome, who was read, the lines under the list, the releases, and the record
-// of what earlier briefs listed, which the next brief reads.
+// Selected official releases (W77): the outcome, who was read and settled, who was not, the lines under the list, the
+// releases, and the record of what earlier briefs listed, which the next brief reads. In a brief of official figures (W80)
+// also why some of its own figures wait for their release, and what the briefs of the last days left open.
 function releaseItem(item, path, { fail, keys, object, text }) {
   if (!object(item, path)) return;
   keys(item, ['name', 'period', 'publisher', 'from', 'published', 'text', 'url'], path);
@@ -53,31 +54,39 @@ function releaseItem(item, path, { fail, keys, object, text }) {
   if (!isoDate(item.published) && !isoTime(item.published)) fail(`${path}.published`, 'must be a day or a time');
   if (item.url !== null && !httpUrl(item.url)) fail(`${path}.url`, 'must be null or an HTTP(S) URL without credentials');
 }
-function releaseMemory(memory, { fail, keys, object }) {
-  const path = 'officialReleases.memory';
+// A map from names to values of one kind.
+function entriesOf(map, path, max, valid, { fail, object }) {
+  if (!object(map, path)) return;
+  const entries = Object.entries(map);
+  if (entries.length > max) fail(path, `at most ${max} entries are supported`);
+  if (!entries.every(([key, value]) => nonempty(key, 300) && valid(value, key))) fail(path, 'holds an invalid entry');
+}
+function releaseMemory(memory, checks, ofFigures) {
+  const path = 'officialReleases.memory', { fail, keys, object } = checks;
   if (!object(memory, path)) return;
-  keys(memory, ['since', 'shown', 'months'], path);
+  keys(memory, ['since', 'shown', 'months', ...(ofFigures ? ['days'] : [])], path);
   if (!isoTime(memory.since)) fail(`${path}.since`, 'must be a time');
   // A release that came out before the list began was never listed: null.
-  for (const [name, max, valid] of [['shown', 200, time => time === null || isoTime(time)], ['months', 10, month => nonempty(month, 20) && /^[A-Z][a-z]{2} \d{4}$/.test(month)]]) {
-    if (!object(memory[name], `${path}.${name}`)) continue;
-    const entries = Object.entries(memory[name]);
-    if (entries.length > max) fail(`${path}.${name}`, `at most ${max} entries are supported`);
-    if (!entries.every(([key, value]) => nonempty(key, 300) && valid(value))) fail(`${path}.${name}`, 'holds an invalid entry');
-  }
+  entriesOf(memory.shown, `${path}.shown`, 200, time => time === null || isoTime(time), checks);
+  entriesOf(memory.months, `${path}.months`, 10, month => nonempty(month, 20) && /^[A-Z][a-z]{2} \d{4}$/.test(month), checks);
+  if (ofFigures) entriesOf(memory.days, `${path}.days`, 40, (gaps, time) => isoTime(time) && Array.isArray(gaps) && gaps.length <= 10 && gaps.every(name => nonempty(name, 100)), checks);
 }
-export function officialReleases(releases, checks) {
+export function officialReleases(releases, checks, { ofFigures = false } = {}) {
   const { fail, keys, strings, object } = checks;
   if (!object(releases, 'officialReleases')) return;
-  keys(releases, ['status', 'checked', 'notes', 'items', 'memory'], 'officialReleases');
-  const read = strings(releases.checked, 'officialReleases.checked', 0, 10) && releases.checked.length > 0;
-  strings(releases.notes, 'officialReleases.notes', 0, 10);
+  keys(releases, ['status', 'checked', 'gaps', ...(ofFigures ? ['pending'] : []), 'notes', 'items', 'memory'], 'officialReleases');
+  const lists = [strings(releases.checked, 'officialReleases.checked', 0, 10), strings(releases.gaps, 'officialReleases.gaps', 0, 10), strings(releases.notes, 'officialReleases.notes', 0, 10)];
+  if (ofFigures) entriesOf(releases.pending, 'officialReleases.pending', 10, reason => ['unread', 'held', 'due', 'open'].includes(reason), checks);
+  if (!lists.every(Boolean)) return;
   if (!Array.isArray(releases.items) || releases.items.length > 50) { fail('officialReleases.items', 'must be an array of at most 50 releases'); return; }
   releases.items.forEach((item, i) => releaseItem(item, `officialReleases.items[${i}]`, checks));
-  // The outcome follows from the list, from who was read, and from whether anything is left open.
-  const { status, items, notes } = releases, lines = Array.isArray(notes) ? notes.length : 0;
-  const possible = { delivered: read && items.length > 0, quiet: read && !items.length && lines === 1, partial: read && !items.length && lines > 1, failed: !read && !items.length && lines > 0 };
+  // The outcome follows from the list, from who was read, and from whether anything is left open. A gap is no quiet day,
+  // and a line under the list names it. When nobody could be read, one line says it of all (W89).
+  const { status, items, notes, checked, gaps } = releases, any = items.length > 0, lines = notes.length, read = checked.length > 0;
+  const possible = { delivered: any && (read || gaps.length > 0), quiet: !any && read && !gaps.length && lines === 1, partial: !any && lines > 1 && (read || gaps.length > 0), failed: !any && !read && lines > 0 };
   if (possible[status] !== true) fail('officialReleases.status', 'must agree with the releases, the notes and who was read');
-  if (releases.memory !== null) releaseMemory(releases.memory, checks);
+  if (checked.some(name => gaps.includes(name))) fail('officialReleases.gaps', 'names a publisher that was settled');
+  if (status !== 'failed' && !gaps.every(name => notes.some(note => String(note).includes(name)))) fail('officialReleases.gaps', 'must be named under the list');
+  if (releases.memory !== null) releaseMemory(releases.memory, checks, ofFigures);
   else if (status !== 'failed') fail('officialReleases.memory', 'is needed by the next brief');
 }

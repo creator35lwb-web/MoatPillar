@@ -82,15 +82,16 @@ function newestNbsFigures(releases) {
 }
 // The listing holds 15 releases a page, and newer ones push these three on to the second (W62): the brief lost a figure
 // this way on 7 of 27 days to 2026-12-29. So older pages are read, up to the fourth, until all three are found. Over
-// the year to that day the second page was always enough. `listing` keeps every release read, for the brief's list.
-async function readNbsList({ text, fail, hasTime }) {
-  const nbs = {}, listing = [];
+// the year to that day the second page was always enough. `listing` keeps every release read, for the brief's list. One
+// that is dated after today gives no figure, just as the brief's list does not name it yet.
+async function readNbsList({ text, fail, hasTime, now }) {
+  const nbs = {}, listing = [], today = new Date(now + 8 * 3600000).toISOString().slice(0, 10);
   try {
     for (const page of ['', 'index_1.html', 'index_2.html', 'index_3.html']) {
       if (!hasTime() || (nbs.cpi && nbs.ppi && nbs.pmi)) break;
       const releases = nbsReleases(await text(NBS_URL + page));
       listing.push(...releases);
-      Object.assign(nbs, { ...newestNbsFigures(releases), ...nbs });   // the newer page's release stands
+      Object.assign(nbs, { ...newestNbsFigures(releases.filter(({ date }) => !(date > today))), ...nbs });   // the newer page's release stands
     }
   } catch (e) { fail('Statistics bureau, list of releases', e); }
   return { nbs, listing };
