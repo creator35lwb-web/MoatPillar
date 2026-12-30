@@ -52,6 +52,14 @@ export function yahooChart({exchange, bars, price, marketTime, meta = {}}) {
     indicators: {quote: [{close: bars.map(([, close]) => close)}]},
   }]}};
 }
+// The European Central Bank's file of daily reference rates for [day, dollars, yuan] per euro, oldest first: the file
+// lists the newest day first, with other currencies around the two.
+export function ecbRates(days) {
+  const day = ([date, usd, cny]) => `<Cube time="${date}"><Cube currency="USD" rate="${usd}"/><Cube currency="JPY" rate="173.57"/>` +
+    `<Cube currency="CNY" rate="${cny}"/><Cube currency="HKD" rate="8.3012"/></Cube>`;
+  return '<?xml version="1.0" encoding="UTF-8"?><gesmes:Envelope><gesmes:subject>Reference rates</gesmes:subject><Cube>' +
+    days.map(day).reverse().join('') + '</Cube></gesmes:Envelope>';
+}
 // China Securities Index's index-perf answer for [day, close] pairs, oldest first.
 export const csiPerf = rows => ({code: '200', data: rows.map(([day, close]) => ({
   tradeDate: day.replaceAll('-', ''), close, peg: 13, tradingVol: 1e9, tradingValue: 4.2e11,

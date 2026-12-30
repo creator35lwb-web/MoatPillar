@@ -30,7 +30,19 @@ test('Telegram names an undated change as N/A and says why, apart from the other
   assert.doesNotMatch(one.message, /exceeds|Treat these readings with care/);
   const two = chinaRun([sessionFlag('sseCompositeChange'), sessionFlag('hangSengChange'), {field: 'goldChange', value: '+12.00%', bound: 10}]);
   assert.match(two.message, /SSE Composite change, Hang Seng change read N\/A: the previous session's close/);
-  assert.match(two.message, /goldChange \(\+12\.00%, exceeds ±10%\)\. Treat these readings with care until confirmed\./);
+  assert.match(two.message, /Gold change \(\+12\.00%, exceeds ±10%\)\. Treat these readings with care until confirmed\./);
+});
+
+// W71: until then the post had names for the six index changes only, and would have printed "goldChange".
+test('the post and the dashboard give every change that can be withheld or questioned the same plain name', () => {
+  const names = vm.runInNewContext('(' + FIELD_SOURCE + ')');
+  const policy = vm.runInNewContext(readFileSync('src/n8n/analysis-policy.js', 'utf8') + '\nMP_POLICY');
+  const changes = ['US', 'CN'].flatMap(edition => [...policy.factKeysFor(edition)]).filter(key => key.endsWith('Change'));
+  assert.ok(changes.length >= 12, changes.join());
+  for (const key of new Set(changes)) {
+    const {message} = chinaRun([sessionFlag(key)]);
+    assert.ok(names[key] && message.includes('DATA CHECK</b> — ' + names[key].replace('&', '&amp;') + ' reads N/A'), key);
+  }
 });
 
 test('the dashboard payload carries the flag, leaves the change out of the facts, and passes the validator', () => {

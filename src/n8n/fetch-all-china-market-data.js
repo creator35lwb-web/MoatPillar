@@ -1,7 +1,7 @@
 // ============================================
 // FETCH ALL MARKET DATA - MarketPulse v6.0 (CN)
 // China Market Edition
-// Data Sources: Yahoo Finance, World Bank, China Securities Index Co., ChinaBond, NIFC, NBS, Google News
+// Data Sources: Yahoo Finance, European Central Bank, World Bank, China Securities Index Co., ChinaBond, NIFC, NBS, Google News
 // ============================================
 
 
@@ -37,6 +37,7 @@ const results = {
   goldChange: 'N/A',
   usdCny: 'N/A',
   usdCnyChange: 'N/A',
+  usdCnyTime: 'N/A',
   // Economic Indicators (World Bank - China)
   gdpValue: 'N/A',
   gdpYear: 'N/A',
@@ -59,11 +60,11 @@ const results = {
 
 // --- Helper Functions ---
 
-function formatPct(price, prevClose) {
-  if (!price || !prevClose || prevClose === 0) return 'N/A';
-  const changePct = ((price - prevClose) / prevClose) * 100;
-  const sign = changePct >= 0 ? '+' : '';
-  return sign + changePct.toFixed(2) + '%';
+// A change that two dated prices cannot prove reads N/A, with the reason on record (W38).
+function withholdChange(field, dated) {
+  health.suspect = health.suspect || [];
+  health.suspect.push(MP_SESSIONS.flag(field, dated));
+  console.error('🟠 [MarketPulse][SESSION] ' + field + ' unavailable: ' + dated.reason);
 }
 
 // --- 1. FETCH CHINA MARKET INDICES (Yahoo Finance) ---
@@ -71,40 +72,26 @@ function formatPct(price, prevClose) {
 // exchange (market-sessions.js, W38/W39), computed in section 2a below. Yahoo's chartPreviousClose
 // on a one-day chart was often two or three sessions old for Shanghai, Shenzhen and Hong Kong:
 // 38 of 54 of their published changes from 2026-11-24 to 12-17 used an older base, 10 with the
-// wrong sign. Gold is a US market and has its own step below. The yuan keeps its earlier rule until it has
-// a dated source: Yahoo's daily history for it repeated one value from 2026-12-18 to 12-24 (W69).
+// wrong sign. Gold is a US market and the yuan comes from the European Central Bank: each has its own step below.
 const indices = [
   { symbol: '000300.SS', namePrice: 'csi300', nameChange: 'csi300Change', label: 'CSI 300', exchange: 'CN', range: '1mo' },
   { symbol: '000001.SS', namePrice: 'sseComposite', nameChange: 'sseCompositeChange', label: 'SSE Composite', exchange: 'CN', range: '1mo' },
   { symbol: '399001.SZ', namePrice: 'szseComponent', nameChange: 'szseComponentChange', label: 'SZSE Component', exchange: 'CN', range: '1mo' },
-  { symbol: '^HSI', namePrice: 'hangSeng', nameChange: 'hangSengChange', label: 'Hang Seng', exchange: 'HK', range: '1mo' },
-  { symbol: 'CNY=X', namePrice: 'usdCny', nameChange: 'usdCnyChange', label: 'USD/CNY' }
+  { symbol: '^HSI', namePrice: 'hangSeng', nameChange: 'hangSengChange', label: 'Hang Seng', exchange: 'HK', range: '1mo' }
 ];
 const indexCharts = [];
 
 for (const idx of indices) {
   try {
     // Through the same retrying request as every other China source and the US quotes (W38).
-    const result = yahooChartResult(await safeFetch(yahooChartRequest(idx.symbol, idx.range || '1d')));
+    const result = yahooChartResult(await safeFetch(yahooChartRequest(idx.symbol, idx.range)));
     if (result) {
       const meta = result.meta;
       const price = meta.regularMarketPrice;
       // The exchange timestamp distinguishes a new trading session from a rerun.
       if (idx.symbol === '000300.SS' && meta.regularMarketTime) results.csi300MarketTime = meta.regularMarketTime;
-      if (price) {
-        const formatted = idx.symbol === 'CNY=X' ? price.toFixed(4)
-          : price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        results[idx.namePrice] = formatted;
-      }
-      if (idx.exchange) indexCharts.push({ idx, result });
-      else {
-        // A prior close below half or above double today's price is broken source data, not a
-        // market move: on 2026-10-09 Yahoo gave SSE and SZSE a prior close of 0.0002050505, and
-        // the post printed +1859927722.66%. Treat it as missing, so the change reads N/A.
-        const prevClose = [meta.chartPreviousClose, meta.previousClose]
-          .find(value => typeof value === 'number' && value > price / 2 && value < price * 2);
-        if (price && prevClose && prevClose > 0) results[idx.nameChange] = formatPct(price, prevClose);
-      }
+      if (price) results[idx.namePrice] = price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      indexCharts.push({ idx, result });
     }
     await fetchDelay(500);
   } catch (e) { fail(idx.label, e); }
@@ -140,6 +127,19 @@ try {
     format: close => '$' + close.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
   { results, health, request: safeFetch, now: Date.now() });
 } catch (e) { fail('Gold', e); }
+// The yuan from the European Central Bank's dated reference rates (W71, W80). The change used Yahoo's undated previous
+// close until then, and from 2026-12-01 to 12-29 the brief named the wrong direction on 5 of 21 days. The bank
+// publishes at around 16:00 in Frankfurt, so an afternoon brief shows the rate of the working day before, with its date.
+try {
+  const dated = ecbYuan(await safeFetch({ method: 'GET', url: ECB_RATES_URL, timeout: 20000, json: false }), Date.now());
+  results.indexSessions.usdCny = MP_SESSIONS.evidence(dated, dated.source);
+  if (dated.close) {
+    results.usdCny = dated.close.toFixed(3);
+    results.usdCnyTime = ecbYuanLabel(dated);
+  }
+  if (dated.ok) results.usdCnyChange = dated.change;
+  else withholdChange('usdCnyChange', dated);
+} catch (e) { fail('USD/CNY', e); }
 for (const { idx, result } of indexCharts) {
   const meta = result.meta;
   const fromCsi = idx.symbol === '000300.SS';
@@ -149,11 +149,7 @@ for (const { idx, result } of indexCharts) {
     ? 'China Securities Index daily closes (previous session); Yahoo Finance 000300.SS (current price)'
     : 'Yahoo Finance ' + idx.symbol + ' daily bars');
   if (meta.regularMarketPrice && dated.ok) results[idx.nameChange] = dated.change;
-  else if (meta.regularMarketPrice) {
-    health.suspect = health.suspect || [];
-    health.suspect.push(MP_SESSIONS.flag(idx.nameChange, dated));
-    console.error('🟠 [MarketPulse][SESSION] ' + idx.nameChange + ' unavailable: ' + dated.reason);
-  }
+  else if (meta.regularMarketPrice) withholdChange(idx.nameChange, dated);
 }
 
 // --- 2b. CHINA 10-YEAR GOVERNMENT BOND YIELD (ChinaBond, CCDC) ---

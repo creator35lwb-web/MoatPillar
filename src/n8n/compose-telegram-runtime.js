@@ -1,3 +1,18 @@
+// More yuan for a dollar is a weaker yuan. A change that rounds to 0.00% is neither, whatever its sign (W71).
+function yuanWord(change) {
+  const move = Number.parseFloat(change);
+  if (move === 0) return 'steady';
+  return move > 0 ? 'weaker' : 'stronger';
+}
+
+// A change that rounds to zero has no direction, so it is printed without the sign it was rounded from: the arrow
+// in front of it follows that sign (W71). The published facts keep the string as fetched.
+function plainZero(value) { return String(value).replace(/^[+-](?=0(?:\.0+)?%?$)/, ''); }
+// The watchlist as one fetched text, used when no structured prices came: each line's arrow and sign follow the same rule.
+function plainLines(text) {
+  return String(text).replaceAll(/^[▲▼](?=.*\([+-]0\.0+%\)$)/gm, '•').replaceAll(/\([+-](0\.0+%)\)$/gm, '($1)');
+}
+
 // Shared Telegram renderer: facts, evidence, approval and truncation have one path.
 function MP_COMPOSE(EDITION, {$input, Date: RuntimeDate, console}) {
 const items = $input.all();
@@ -8,7 +23,7 @@ function oneLine(s) { return String(s).replace(/\s*\n+\s*/g,' ').trim(); }
 const d = {
   ...Object.fromEntries(MP_POLICY.factKeysFor(EDITION).map(key => [key,'N/A'])),
   gdpYear:'N/A',cpiYear:'N/A',unemploymentYear:'N/A',watchlistSummary:'N/A',
-  ppiMonth:'N/A',pmiMonth:'N/A',lprDate:'N/A',cgb10YDate:'N/A',csi300PEDate:'N/A',
+  ppiMonth:'N/A',pmiMonth:'N/A',lprDate:'N/A',cgb10YDate:'N/A',csi300PEDate:'N/A',usdCnyTime:'N/A',
   trackRecordAccuracy:'Building history',trackRecordLast:'',trackRecordBaseline:'',trackRecordSince:'',
   headlinesList:[],headlinesLinks:[],
   ...(isUS ? {
@@ -36,7 +51,7 @@ for (const key of [...MP_POLICY.factKeysFor(EDITION),...(isUS ? ['fearGreedChang
 // without a final blanket-escape stripping them back out.
 // headlinesList stays an array (escaped per-element where it's actually used) - String()-ing
 // it here would collapse it to a comma-joined string and break headline_N index lookups.
-for (const k of Object.keys(d)) { if (k !== 'headlinesList' && k !== 'headlinesLinks') d[k] = esc(d[k]); }
+for (const k of Object.keys(d)) { if (k !== 'headlinesList' && k !== 'headlinesLinks') d[k] = esc(plainZero(d[k])); }
 
 
 // ===== DATA HEALTH BANNER (hardening) =====
@@ -54,7 +69,8 @@ if (_health && _health.suspect && _health.suspect.length) {
   const FIELD = {buffettIndicator:'Buffett Indicator', shillerPE:'Shiller CAPE', treasury10Y:'10Y Treasury', treasury2Y:'2Y Treasury', cpiValue:'CPI', yieldCurve:'Yield curve',
     csi300PE:'CSI 300 P/E', cgb10Y:'10Y government bond', lpr1Y:'LPR 1Y', lpr5Y:'LPR 5Y',
     sp500Change:'S&P 500 change', dowJonesChange:'Dow change', csi300Change:'CSI 300 change', sseCompositeChange:'SSE Composite change',
-    szseComponentChange:'SZSE Component change', hangSengChange:'Hang Seng change'};
+    szseComponentChange:'SZSE Component change', hangSengChange:'Hang Seng change',
+    vixChange:'VIX change', goldChange:'Gold change', oilChange:'Oil change', dxyChange:'US Dollar change', btcChange:'Bitcoin change', usdCnyChange:'USD/CNY change'};
   const named = f => esc(FIELD[f.field] || String(f.field));
   const parts = [], crossNames = [], undated = [];
   for (const f of _health.suspect) {
@@ -132,7 +148,7 @@ if (_structured) {
     csi300: ['CSI 300', null], csi300Change: ['CSI 300 change', null], sseComposite: ['SSE Composite', null],
     sseCompositeChange: ['SSE change', null], szseComponent: ['SZSE Component', null], szseComponentChange: ['SZSE change', null],
     hangSeng: ['Hang Seng', null], hangSengChange: ['Hang Seng change', null],
-    usdCny: ['USD/CNY', null], usdCnyChange: ['USD/CNY change', null],
+    usdCny: ['USD/CNY', 'usdCnyTime'], usdCnyChange: ['USD/CNY change', 'usdCnyTime'],
     // China's valuation, trend, rates and monthly prices (W32); each carries its date in the tables.
     csi300PE: ['CSI 300 P/E', null], csi300VsMa200: ['CSI 300 vs 200D-MA', null], csi300Turnover: ['CSI 300 turnover ¥bn', null],
     cgb10Y: ['10Y gov bond', null], lpr1Y: ['LPR 1Y', null], lpr5Y: ['LPR 5Y', null], ppiValue: ['PPI', null], pmiValue: ['PMI', null]
@@ -169,7 +185,7 @@ if (_structured) {
     }
     const m = LBL[k]; if (!m) return null;
     if (!MP_POLICY.own(evidenceFacts, k)) return null;
-    const val = esc(evidenceFacts[k]);
+    const val = esc(plainZero(evidenceFacts[k]));
     const st = m[1] && d[m[1]] && d[m[1]] !== 'N/A' ? ' (' + d[m[1]] + ')' : '';
     return m[0] + ' ' + val + st;
   }).filter(Boolean).join('; ');
@@ -224,7 +240,7 @@ function grouped(v) {
   for (let i = 0; i < whole.length; i++) out += (i && (whole.length - i) % 3 === 0 ? ',' : '') + whole[i];
   return prefix + sign + out + (fraction === undefined ? '' : '.' + fraction);
 }
-// The change is shown exactly as fetched, with a direction mark in front.
+// The change is shown as fetched, with its direction in front; a zero, already without a sign, has none.
 function changeCell(v) {
   if (isNA(v)) return 'N/A';
   const s = String(v);
@@ -319,9 +335,13 @@ const marketRows = isUS
      ['Oil WTI', d.oil, d.oilChange], ['US Dollar', d.dxy, d.dxyChange], ['Bitcoin', d.btc, d.btcChange]]
   : [['CSI 300', d.csi300, d.csi300Change], ['SSE Composite', d.sseComposite, d.sseCompositeChange], ['SZSE Component', d.szseComponent, d.szseComponentChange],
      ['Hang Seng', d.hangSeng, d.hangSengChange], ['Gold', d.gold, d.goldChange], ['USD/CNY', d.usdCny, d.usdCnyChange]];
-const cnyNote = !isUS && !isNA(d.usdCnyChange)
-  ? '\n<i>' + (String(d.usdCnyChange).startsWith('+') ? 'Yuan weaker against the dollar' : String(d.usdCnyChange).startsWith('-') ? 'Yuan stronger against the dollar' : 'Yuan steady against the dollar') + '</i>'
-  : '';
+// Under the table: which way the yuan went, and between which days. Its rate is older than the closes above it (W71).
+function yuanNote() {
+  const parts = isNA(d.usdCnyChange) ? [] : ['Yuan ' + yuanWord(d.usdCnyChange) + ' against the dollar'];
+  if (!isNA(d.usdCnyTime)) parts.push((parts.length ? '' : 'USD/CNY on ') + d.usdCnyTime);
+  return parts.length ? '\n<i>' + parts.join(' · ') + '</i>' : '';
+}
+const cnyNote = isUS ? '' : yuanNote();
 const economyFields = [['GDP', 'gdpValue', 'gdpYear'], ['CPI', 'cpiValue', 'cpiYear'], ['Unemployment', 'unemploymentValue', 'unemploymentYear'],
   ...(isUS ? [] : [['PPI', 'ppiValue', 'ppiMonth'], ['PMI', 'pmiValue', 'pmiMonth']])];
 const economy = economyFields.filter(([label, key]) => !['PPI', 'PMI'].includes(label) || !isNA(d[key]))
@@ -333,10 +353,11 @@ for (const item of items) {
   const sdl = item.json && item.json.stockDetails;
   if (Array.isArray(sdl) && sdl.length) {
     watchRows = sdl.filter(s => s && (s.symbol || s.name))
-      .map(s => [esc(String(s.name || s.symbol)), esc(String(s.price === undefined || s.price === null ? 'N/A' : s.price)), esc(String(s.change === undefined || s.change === null ? 'N/A' : s.change))]);
+      .map(s => [esc(String(s.name || s.symbol)), esc(String(s.price === undefined || s.price === null ? 'N/A' : s.price)), esc(plainZero(s.change === undefined || s.change === null ? 'N/A' : s.change))]);
   }
 }
-const watchlist = watchRows.length ? table(watchRows) : (isNA(d.watchlistSummary) ? '<i>Unavailable today</i>' : '<pre>' + d.watchlistSummary + '</pre>');
+const watchText = isNA(d.watchlistSummary) ? '<i>Unavailable today</i>' : '<pre>' + plainLines(d.watchlistSummary) + '</pre>';
+const watchlist = watchRows.length ? table(watchRows) : watchText;
 
 // The beta record (W25) names the call date it covers from; the record before the beta is archived.
 const recordSince = MP_PHASE.dateLabel(d.trackRecordSince);
@@ -373,7 +394,7 @@ let message = header + healthBanner + body + ANALYSIS + analysisBlock + '\n\n' +
 if (telegramLength(message) > 4096) {
   message = header + healthBanner + body + ANALYSIS + compactAnalysis + '\n\n' + trackRecord + '\n\n' + footer;
   if (telegramLength(message) > 4096) {
-    const sourceValue = key => MP_POLICY.own(evidenceFacts, key) ? esc(evidenceFacts[key]) : 'N/A';
+    const sourceValue = key => MP_POLICY.own(evidenceFacts, key) ? esc(plainZero(evidenceFacts[key])) : 'N/A';
     const sourceStatus = _health && ['OK','DEGRADED','OUTAGE'].includes(_health.status) ? _health.status : 'OUTAGE';
     message = '🏛️ <b>MoatPillar Daily Brief (' + EDITION + ')</b> · <i>' + MP_PHASE.LABEL + '</i>\n📅 ' + dateStr +
       '\n<b>Source health:</b> ' + sourceStatus +

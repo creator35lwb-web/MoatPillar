@@ -36,9 +36,10 @@ function MP_PREPARE(EDITION, {$input, $getWorkflowStaticData, Date: RuntimeDate,
     : null;
   const markets = isUS
     ? [['sp500','S&P 500'],['dowJones','Dow Jones'],['vix','VIX'],['gold','Gold'],['oil','Oil (WTI)'],['dxy','US Dollar'],['btc','Bitcoin']]
-    : [['csi300','CSI 300'],['sseComposite','SSE Composite'],['szseComponent','SZSE Component'],['hangSeng','Hang Seng'],['gold','Gold'],['usdCny','USD/CNY']];
-  const screener = markets.map(([key,label]) => ({
-    label,factKey:key + 'Change',value:safe(d[key]),change:safe(d[key + 'Change'],''),
+    : [['csi300','CSI 300'],['sseComposite','SSE Composite'],['szseComponent','SZSE Component'],['hangSeng','Hang Seng'],['gold','Gold'],['usdCny','USD/CNY','usdCnyTime']];
+  // The yuan's row carries the days of its rates, which are older than the closes beside it (W71).
+  const screener = markets.map(([key,label,periodKey]) => ({
+    label,...(periodKey && safe(d[periodKey],'') ? {period:d[periodKey]} : {}),factKey:key + 'Change',value:safe(d[key]),change:safe(d[key + 'Change'],''),
   }));
   const economicFields = [
     ['gdpValue','GDP Growth','gdpYear'],
