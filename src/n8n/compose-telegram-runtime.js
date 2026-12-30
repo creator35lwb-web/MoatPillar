@@ -8,6 +8,10 @@ function yuanWord(change) {
 // A change that rounds to zero has no direction, so it is printed without the sign it was rounded from: the arrow
 // in front of it follows that sign (W71). The published facts keep the string as fetched.
 function plainZero(value) { return String(value).replace(/^[+-](?=0(?:\.0+)?%?$)/, ''); }
+// The watchlist as one fetched text, used when no structured prices came: each line's arrow and sign follow the same rule.
+function plainLines(text) {
+  return String(text).replaceAll(/^[▲▼](?=.*\([+-]0\.0+%\)$)/gm, '•').replaceAll(/\([+-](0\.0+%)\)$/gm, '($1)');
+}
 
 // Shared Telegram renderer: facts, evidence, approval and truncation have one path.
 function MP_COMPOSE(EDITION, {$input, Date: RuntimeDate, console}) {
@@ -144,7 +148,7 @@ if (_structured) {
     csi300: ['CSI 300', null], csi300Change: ['CSI 300 change', null], sseComposite: ['SSE Composite', null],
     sseCompositeChange: ['SSE change', null], szseComponent: ['SZSE Component', null], szseComponentChange: ['SZSE change', null],
     hangSeng: ['Hang Seng', null], hangSengChange: ['Hang Seng change', null],
-    usdCny: ['USD/CNY', null], usdCnyChange: ['USD/CNY change', null],
+    usdCny: ['USD/CNY', 'usdCnyTime'], usdCnyChange: ['USD/CNY change', 'usdCnyTime'],
     // China's valuation, trend, rates and monthly prices (W32); each carries its date in the tables.
     csi300PE: ['CSI 300 P/E', null], csi300VsMa200: ['CSI 300 vs 200D-MA', null], csi300Turnover: ['CSI 300 turnover ¥bn', null],
     cgb10Y: ['10Y gov bond', null], ppiValue: ['PPI', null], pmiValue: ['PMI', null]
@@ -329,10 +333,10 @@ const marketRows = isUS
      ['Oil WTI', d.oil, d.oilChange], ['US Dollar', d.dxy, d.dxyChange], ['Bitcoin', d.btc, d.btcChange]]
   : [['CSI 300', d.csi300, d.csi300Change], ['SSE Composite', d.sseComposite, d.sseCompositeChange], ['SZSE Component', d.szseComponent, d.szseComponentChange],
      ['Hang Seng', d.hangSeng, d.hangSengChange], ['Gold', d.gold, d.goldChange], ['USD/CNY', d.usdCny, d.usdCnyChange]];
-// Under the table: which way the yuan went, and the time of its price. The indices above it close at 15:00 (W71).
+// Under the table: which way the yuan went, and between which days. Its rate is older than the closes above it (W71).
 function yuanNote() {
   const parts = isNA(d.usdCnyChange) ? [] : ['Yuan ' + yuanWord(d.usdCnyChange) + ' against the dollar'];
-  if (!isNA(d.usdCnyTime)) parts.push((parts.length ? '' : 'USD/CNY at ') + d.usdCnyTime);
+  if (!isNA(d.usdCnyTime)) parts.push((parts.length ? '' : 'USD/CNY on ') + d.usdCnyTime);
   return parts.length ? '\n<i>' + parts.join(' · ') + '</i>' : '';
 }
 const cnyNote = isUS ? '' : yuanNote();
@@ -350,7 +354,7 @@ for (const item of items) {
       .map(s => [esc(String(s.name || s.symbol)), esc(String(s.price === undefined || s.price === null ? 'N/A' : s.price)), esc(plainZero(s.change === undefined || s.change === null ? 'N/A' : s.change))]);
   }
 }
-const watchlist = watchRows.length ? table(watchRows) : (isNA(d.watchlistSummary) ? '<i>Unavailable today</i>' : '<pre>' + d.watchlistSummary + '</pre>');
+const watchlist = watchRows.length ? table(watchRows) : (isNA(d.watchlistSummary) ? '<i>Unavailable today</i>' : '<pre>' + plainLines(d.watchlistSummary) + '</pre>');
 
 // The beta record (W25) names the call date it covers from; the record before the beta is archived.
 const recordSince = MP_PHASE.dateLabel(d.trackRecordSince);

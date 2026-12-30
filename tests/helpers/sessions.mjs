@@ -52,16 +52,13 @@ export function yahooChart({exchange, bars, price, marketTime, meta = {}}) {
     indicators: {quote: [{close: bars.map(([, close]) => close)}]},
   }]}};
 }
-// Yahoo's half-hour chart of the yuan for [day, price at 16:00 in Shanghai] pairs, oldest first. The half hours
-// around that price hold others, so a rule that reads the wrong one shows; `live` is the running quote at the end.
-export function yuanChart(prices, live) {
-  const bars = prices.flatMap(([day, price]) => [['15:00', 5.5], ['15:30', price], ['16:00', 7.5], ['21:00', 7.9]]
-    .map(([opens, close]) => [epochAt('CN', day, opens), close]));
-  if (live) bars.push([live.time, live.price]);
-  return {chart: {result: [{
-    meta: {regularMarketPrice: live?.price ?? 7.9, regularMarketTime: live?.time, chartPreviousClose: 7.9, previousClose: 7.9},
-    timestamp: bars.map(([time]) => time), indicators: {quote: [{close: bars.map(([, close]) => close)}]},
-  }]}};
+// The European Central Bank's file of daily reference rates for [day, dollars, yuan] per euro, oldest first: the file
+// lists the newest day first, with other currencies around the two.
+export function ecbRates(days) {
+  const day = ([date, usd, cny]) => `<Cube time="${date}"><Cube currency="USD" rate="${usd}"/><Cube currency="JPY" rate="173.57"/>` +
+    `<Cube currency="CNY" rate="${cny}"/><Cube currency="HKD" rate="8.3012"/></Cube>`;
+  return '<?xml version="1.0" encoding="UTF-8"?><gesmes:Envelope><gesmes:subject>Reference rates</gesmes:subject><Cube>' +
+    days.map(day).reverse().join('') + '</Cube></gesmes:Envelope>';
 }
 // China Securities Index's index-perf answer for [day, close] pairs, oldest first.
 export const csiPerf = rows => ({code: '200', data: rows.map(([day, close]) => ({

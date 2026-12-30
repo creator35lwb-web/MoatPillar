@@ -98,7 +98,7 @@ test('pipeline: the China digest and dashboard carry the reading, the new rows a
   assert.equal(r.payload.longTermReading.stocksVsBonds.basis, 'nominal'); assert.equal(r.payload.longTermReading.measures.csi300PE.asOf, '2026-10-13');
   assert.deepEqual(r.payload.economic.map(row => row.factKey), ['gdpValue', 'cpiValue', 'unemploymentValue', 'ppiValue', 'pmiValue', 'cgb10Y', 'csi300PE', 'csi300Turnover']);
   assert.deepEqual(r.payload.economic.find(row => row.factKey === 'cpiValue'), {label: 'Inflation/CPI', period: 'Sep 2026', factKey: 'cpiValue', value: '+0.9%'});
-  assert.deepEqual(r.payload.sources, ['Yahoo Finance', 'China Securities Index Co.', 'ChinaBond', 'National Bureau of Statistics of China (www.stats.gov.cn)', 'World Bank', 'Google News']);
+  assert.deepEqual(r.payload.sources, ['Yahoo Finance', 'European Central Bank', 'China Securities Index Co.', 'ChinaBond', 'National Bureau of Statistics of China (www.stats.gov.cn)', 'World Bank', 'Google News']);
   assert.match(r.message, /🧭 <b>LONG-TERM READING<\/b>/); assert.match(r.message, /CSI 300 P\/E <code>13\.10<\/code> <i>\(2026-10-13\)<\/i>/);
   assert.match(r.message, /vs 10Y government bond <code>1\.65%<\/code> <i>\(nominal\)<\/i>/);
   assert.match(r.message, /📈 <b>TREND<\/b> CSI 300 <code>-9\.9%<\/code>/); assert.match(r.message, /🏦 <b>RATES<\/b> 10Y bond <code>1\.65%<\/code> <i>\(2026-10-14\)<\/i>\n/); assert.match(r.message, /TURNOVER<\/b> CSI 300 <code>¥368bn<\/code>/);
@@ -106,7 +106,7 @@ test('pipeline: the China digest and dashboard carry the reading, the new rows a
   // Every cited new key renders its evidence under the claim, with a reader-facing label.
   assert.match(r.message, /evidence: CSI 300 vs 200D-MA -9\.9%; Trend Signal Death Cross/);
   assert.match(r.message, /evidence: PPI \+5\.0%; CPI \+0\.9%/); assert.match(r.message, /evidence: CSI 300 P\/E 13\.10/);
-  assert.match(r.message, /Yahoo Finance · CSI · ChinaBond · NBS \(www\.stats\.gov\.cn\) · World Bank · Google News/);
+  assert.match(r.message, /Yahoo Finance · European Central Bank · CSI · ChinaBond · NBS \(www\.stats\.gov\.cn\) · World Bank · Google News/);
   assert.ok(r.message.length <= 3900, 'message is ' + r.message.length + ' characters');
   for (const tag of ['b', 'i', 'code', 'pre', 'blockquote']) {
     assert.equal((r.message.match(new RegExp('<' + tag + '[ >]', 'g')) || []).length, (r.message.match(new RegExp('</' + tag + '>', 'g')) || []).length, tag + ' tags balance');

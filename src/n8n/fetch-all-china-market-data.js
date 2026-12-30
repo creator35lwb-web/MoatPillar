@@ -1,7 +1,7 @@
 // ============================================
 // FETCH ALL MARKET DATA - MarketPulse v6.0 (CN)
 // China Market Edition
-// Data Sources: Yahoo Finance, World Bank, China Securities Index Co., ChinaBond, NBS, Google News
+// Data Sources: Yahoo Finance, European Central Bank, World Bank, China Securities Index Co., ChinaBond, NBS, Google News
 // ============================================
 
 
@@ -74,7 +74,7 @@ function withholdChange(field, dated) {
 // exchange (market-sessions.js, W38/W39), computed in section 2a below. Yahoo's chartPreviousClose
 // on a one-day chart was often two or three sessions old for Shanghai, Shenzhen and Hong Kong:
 // 38 of 54 of their published changes from 2026-11-24 to 12-17 used an older base, 10 with the
-// wrong sign. Gold is a US market and the yuan trades into the night: each has its own step below.
+// wrong sign. Gold is a US market and the yuan comes from the European Central Bank: each has its own step below.
 const indices = [
   { symbol: '000300.SS', namePrice: 'csi300', nameChange: 'csi300Change', label: 'CSI 300', exchange: 'CN', range: '1mo' },
   { symbol: '000001.SS', namePrice: 'sseComposite', nameChange: 'sseCompositeChange', label: 'SSE Composite', exchange: 'CN', range: '1mo' },
@@ -129,22 +129,15 @@ try {
     format: close => '$' + close.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
   { results, health, request: safeFetch, now: Date.now() });
 } catch (e) { fail('Gold', e); }
-// The yuan at 16:00 in Shanghai on the latest closed mainland session, and its change since 16:00 on the session
-// before: Yahoo's half-hour prices, which carry their own times (W71). The change used Yahoo's undated previous
-// close until then, and from 2026-12-01 to 12-29 the brief named the wrong direction on 5 of 21 days. On each of
-// those days the 16:00 price stood within 0.02% of the interbank reference rate; Yahoo's quote at night strayed.
+// The yuan from the European Central Bank's dated reference rates (W71, W80). The change used Yahoo's undated previous
+// close until then, and from 2026-12-01 to 12-29 the brief named the wrong direction on 5 of 21 days. The bank
+// publishes at around 16:00 in Frankfurt, so an afternoon brief shows the rate of the working day before, with its date.
 try {
-  const halfHours = yahooChartRequest('CNY=X', '1mo');
-  halfHours.url = halfHours.url.replace('interval=1d', 'interval=30m');
-  const chart = yahooChartResult(await safeFetch(halfHours));
-  const now = Date.now();
-  const prices = yuanAtFour(chart, now);
-  const latest = prices.at(-1);
-  const dated = MP_SESSIONS.pair({ exchange: 'CN', price: latest?.close, marketTime: latest?.time, bars: prices, now });
-  results.indexSessions.usdCny = MP_SESSIONS.evidence(dated, 'Yahoo Finance CNY=X half-hour prices, 16:00 in Shanghai');
-  if (dated.session === MP_SESSIONS.latestSettledSession('CN', now)) {
-    results.usdCny = latest.close.toFixed(4);
-    results.usdCnyTime = yuanTimeLabel(dated.session);
+  const dated = ecbYuan(await safeFetch({ method: 'GET', url: ECB_RATES_URL, timeout: 20000, json: false }), Date.now());
+  results.indexSessions.usdCny = MP_SESSIONS.evidence(dated, dated.source);
+  if (dated.close) {
+    results.usdCny = dated.close.toFixed(3);
+    results.usdCnyTime = ecbYuanLabel(dated);
   }
   if (dated.ok) results.usdCnyChange = dated.change;
   else withholdChange('usdCnyChange', dated);
