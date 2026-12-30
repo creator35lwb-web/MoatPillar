@@ -30,7 +30,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 export const RECORD_FIELDS = ['edition', 'generatedAt', 'trackRecord', 'history'];
 export const recordOf = data => Object.fromEntries(RECORD_FIELDS.filter(k => data[k] !== undefined).map(k => [k, data[k]]));
-export const isPreBeta = data => !!data && typeof data === 'object' && data.trackRecord?.phase === undefined;
+// Since W80 the phase stands at the top of a file, and in its record before that.
+export const isPreBeta = data => !!data && typeof data === 'object' && (data.phase ?? data.trackRecord?.phase) === undefined;
 const esc = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
 // '2026-10-07T13:40:49Z' becomes 'Oct 7, 2026, 21:40 MYT' (Malaysia is UTC+8, with no daylight saving).

@@ -11,8 +11,8 @@ const MP_LINKS = (() => {
   // that empties them shows no feedback link.
   const FEEDBACK_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSfxD7YzmLxOOCP580jiIK81aNF_Ky1S4QNpr6JdO0c9JT5cJQ/viewform';
   const FEEDBACK_DETAILS_FIELD = 'entry.857131096';
-  const PITCH = 'MoatPillar: a free daily US and China market brief for value investors. ' +
-    'A long-term reading on fixed rules, and an AI short-term read that cites its data.';
+  const PITCH = 'MoatPillar: a free daily US and China brief for value investors. ' +
+    'Official figures, each with its day and its source, and a question to think about.';
 
   const EDITION_HASH = {US: '#us', CN: '#cn'};
   const dashboard = edition => DASHBOARD + (EDITION_HASH[edition] || '');

@@ -109,7 +109,8 @@
       "position": [
         736,
         576
-      ]
+      ],
+      "disabled": true
     },
     {
       "parameters": {
@@ -127,7 +128,8 @@
       "retryOnFail": true,
       "maxTries": 5,
       "waitBetweenTries": 5000,
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "disabled": true
     },
     {
       "parameters": {
@@ -474,7 +476,8 @@
       "retryOnFail": true,
       "maxTries": 5,
       "waitBetweenTries": 5000,
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "disabled": true
     },
     {
       "parameters": {
@@ -502,7 +505,8 @@
       "position": [
         688,
         96
-      ]
+      ],
+      "disabled": true
     },
     {
       "parameters": {
@@ -643,7 +647,8 @@
         1216,
         752
       ],
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "disabled": true
     },
     {
       "parameters": {
@@ -657,7 +662,8 @@
         1184,
         272
       ],
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "disabled": true
     },
     {
       "parameters": {
@@ -840,7 +846,8 @@
         1392,
         1024
       ],
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "disabled": true
     },
     {
       "parameters": {
@@ -910,7 +917,8 @@
         1392,
         544
       ],
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "disabled": true
     },
     {
       "parameters": {

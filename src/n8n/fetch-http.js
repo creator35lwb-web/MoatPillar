@@ -1,19 +1,6 @@
-// Shared request construction and retry policy, embedded by build-workflow.mjs.
+// Shared request and retry policy, embedded by build-workflow.mjs.
 function fetchDelay(milliseconds) {
   return new Promise(resolve => setTimeout(resolve, milliseconds));
-}
-
-function yahooChartRequest(symbol, range = '1d') {
-  return {
-    method: 'GET',
-    url: 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol) + '?interval=1d&range=' + range,
-    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
-    timeout: 15000
-  };
-}
-
-function yahooChartResult(data) {
-  return data && data.chart && data.chart.result && data.chart.result[0];
 }
 
 function retrySourceFetch(request, { msLeft = () => Infinity, reserveMs = 0, includeNetwork = false, logRetry } = {}) {
@@ -35,4 +22,24 @@ function retrySourceFetch(request, { msLeft = () => Infinity, reserveMs = 0, inc
       }
     }
   };
+}
+
+// Every source is read as text. Without `encoding`, n8n hands over an answer that is JSON already parsed.
+// A page that two parts of a brief need is asked for once. Only an answer is kept: a page that failed can be asked again.
+function textReader(request) {
+  const answers = new Map();
+  return async function (url) {
+    if (!answers.has(url)) answers.set(url, await request({ method: 'GET', url, timeout: 20000, encoding: 'text' }));
+    return answers.get(url);
+  };
+}
+
+// A file of ours as last published: as committed, or the copy that the dashboard's website serves. Null when neither
+// can be read.
+const PUBLISHED = ['https://raw.githubusercontent.com/creator35lwb-web/MoatPillar/main/docs/data/', 'https://creator35lwb-web.github.io/MoatPillar/data/'];
+async function publishedFile(name, label, { text, fail }) {
+  for (const place of PUBLISHED) {
+    try { return JSON.parse(await text(place + name)); } catch (e) { fail(label, e); }
+  }
+  return null;
 }
