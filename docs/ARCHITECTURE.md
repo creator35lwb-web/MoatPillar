@@ -19,8 +19,7 @@ flowchart TD
     S[Edition schedule] --> F[Fetch figures and official releases]
     F --> T[Compose the Telegram post]
     F --> D[Prepare the dashboard's file]
-    L[(Stored record)] --> T
-    L --> D
+    L[(Stored record)] --> D
     T --> TG[Telegram delivery]
     D --> G[Commit edition JSON to repository]
     G --> Q[Tests, export check, and payload validation]
@@ -28,7 +27,7 @@ flowchart TD
     G --> W[Repository freshness monitor]
 ```
 
-`fetch-market-helpers.js` and the readers of each edition ask the publishers and turn every answer into a figure with its day, month, quarter or year. An answer that is missing, old, out of range or contradicts itself gives no figure, and the brief names it as missing. `brief-sections.js` checks each figure once more against its definition and turns figures into sections, with the same code for both outputs. `compose-telegram-runtime.js` prints them as a post, and `prepare-dashboard-runtime.js` as the page's file. Of everything a run carries they read three fields only: `figures`, `officialReleases` and `_health`.
+`fetch-market-helpers.js` and the readers of each edition ask the publishers and turn every answer into a figure with its day, month, quarter or year. An answer that is missing, old, out of range or contradicts itself gives no figure, and the brief names it as missing. `brief-sections.js` checks each figure once more against its definition and turns figures into sections, with the same code for both outputs. `compose-telegram-runtime.js` prints them as a post, and `prepare-dashboard-runtime.js` as the page's file. The file alone has the record of the AI's past calls: the page shows it as paused, and the daily posts leave it out. Of everything a run carries they read three fields only: `figures`, `officialReleases` and `_health`.
 
 The two delivery branches have separate outcomes. A Telegram success does not establish GitHub publication or Pages deployment. Recover a failed publisher using its saved output where possible, instead of repeating an already-delivered digest.
 

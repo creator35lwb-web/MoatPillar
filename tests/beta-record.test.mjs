@@ -46,8 +46,8 @@ test('deploy replay: the beta ignores the calls before it, then grades its own f
   verify('US', validAnalysis('US'), {data: combined, state, ...clock('2026-10-12T13:00:10Z')});
   assert.equal(state.mpLedger.US.at(-1).date, '2026-10-12');
   assert.equal(state.mpLedger.US.at(-1).phase, 'beta', 'the first beta call carries the phase');
-  const first = writeBrief('US', RUN, {state, now: '2026-10-12T13:00:20Z'});
-  assert.doesNotMatch(first.message, /calls right/);
+  const first = writeBrief('US', RUN, {state, now: '2026-10-12T13:00:20Z'}), recordOf = ({payload}) => payload.sections.find(({id}) => id === 'record').text;
+  assert.equal(recordOf(first), 'Daily AI calls are paused.');
   assert.deepEqual(first.payload.history, [{date: '2026-10-12', sentiment: 'Bearish', result: null}]);
   assert.deepEqual([first.payload.phase, first.payload.trackRecord], ['beta', {status: 'paused', since: '', upTo: '', hits: 0, misses: 0, flat: 0}]);
 
@@ -63,7 +63,7 @@ test('deploy replay: the beta ignores the calls before it, then grades its own f
   assert.match(next.previousAnalysis, /^On 2026-10-12 your sentiment was Bearish/);
   verify('US', validAnalysis('US'), {data: next, state, ...clock('2026-10-13T13:00:10Z')});
   const second = writeBrief('US', RUN, {state, now: '2026-10-13T13:00:20Z'});
-  assert.match(second.message, /🎯 <b>TRACK RECORD<\/b>\nDaily AI calls are paused\. The figures below cover past calls only\.\n1 of 1 calls right, up to Oct 13\.\n/);
+  assert.equal(recordOf(second), 'Daily AI calls are paused. The figures below cover past calls only.\n1 of 1 calls right, up to Oct 13.');
   assert.deepEqual(second.payload.trackRecord, {status: 'paused', since: '2026-10-12', upTo: '2026-10-13', hits: 1, misses: 0, flat: 0});
   assert.deepEqual(second.payload.history.map(h => [h.date, h.result]), [['2026-10-12', 'hit'], ['2026-10-13', null]]);
 });

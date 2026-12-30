@@ -4,7 +4,7 @@
 
 MoatPillar is an open-source daily brief for value investors, covering the US and China, built with n8n. Each brief holds official figures that their publishers let everyone reuse, each with its day or period and its source, and selected official releases found since the brief before. Where a publisher doesn't allow its figures to be shown, the brief links to a free page instead. It ends with questions to think about, never with a verdict. The briefs go to a Telegram channel and a static dashboard, free of charge.
 
-The AI's daily call is paused, and nothing is graded: it was judged by index prices that we may not show. The long-term reading on fixed rules is paused too, because the valuation figures it needs may not be shown.
+The AI's daily call is paused, and nothing is graded: it was judged by index prices that we may not show. Its record so far stays on the dashboard. The long-term reading on fixed rules is paused too, because the valuation figures it needs may not be shown.
 
 MoatPillar was called MarketPulse until its beta in October 2026. It is an independent open-source project, not affiliated with OANDA's MarketPulse or with n8n. The repository was renamed from MarketPulse at the same time; some folder names, such as `MarketPulse-Secure/`, keep the old name.
 

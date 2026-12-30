@@ -76,10 +76,6 @@ Unemployment rate <code>4.4%</code> <i>(Nov 2026)</i>
 US shares, at FRED: <a href="https://fred.stlouisfed.org/series/SP500">S&amp;P 500</a> · <a href="https://fred.stlouisfed.org/series/DJIA">Dow</a>
 <i>If a share price moved, which filing would you check for a change in the company's earning power? What else could explain the move?</i>
 
-🎯 <b>TRACK RECORD</b>
-Daily AI calls are paused. The figures below cover past calls only.
-2 of 3 calls right, 1 more too flat to judge, up to Dec 28.
-
 ℹ️ <b>ABOUT THIS BRIEF</b>
 📎 <i>Federal Reserve · US Treasury · Office of Financial Research, accessed Dec 30, 2026 · US Bureau of Economic Analysis · US Census Bureau · World Bank, CC BY 4.0 · US Bureau of Labor Statistics, accessed Dec 30, 2026</i>
 <i>BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.</i>
@@ -117,21 +113,27 @@ China's shares: Shanghai (<a href="https://www.sse.com.cn/">上海证券交易�
 Price against earnings of the CSI 300: China Securities Index (<a href="https://www.csindex.com.cn/">中证指数有限公司</a>)
 <i>China's 10-year government bond yield was 1.62% on Dec 29. A company's cash flows are less certain. What would you want to know about its customers, debt and equipment costs before comparing it with a bond?</i>
 
-🎯 <b>TRACK RECORD</b>
-Daily AI calls are paused. The figures below cover past calls only.
-2 of 3 calls right, 1 more too flat to judge, up to Dec 28.
-
 ℹ️ <b>ABOUT THIS BRIEF</b>
 📎 <i>中华人民共和国财政部 (Ministry of Finance) · National Bureau of Statistics of China (www.stats.gov.cn) · European Central Bank · World Bank, CC BY 4.0</i>
 🔗 <a href="https://creator35lwb-web.github.io/MoatPillar/">Dashboard</a> · <a href="https://github.com/creator35lwb-web/MoatPillar">Open source</a>
 <i>Information only, not financial advice.</i>`);
 });
 
+test('a daily post leaves the paused calls to the page, whatever the record holds', () => {
+  for (const edition of ['US', 'CN']) {
+    const {message, payload} = brief(edition), TEXT = 'Daily AI calls are paused. The figures below cover past calls only.\n2 of 3 calls right, 1 more too flat to judge, up to Dec 28.';
+    assert.deepEqual(payload.sections.at(-1), {id: 'record', icon: '🎯', title: 'Track record', text: TEXT});
+    for (const state of [{}, recordOf(), recordOf(CALLS[0]), recordOf(...CALLS)]) assert.equal(brief(edition, {state}).message, message);
+    // The same holds for a brief with gaps, for one without a list of releases and for an outage.
+    for (const change of [{change: {gold: undefined}}, {officialReleases: null}, {figures: {}}]) assert.doesNotMatch(brief(edition, change).message, /🎯|record|paused|\bcalls?\b/i);
+  }
+});
+
 test('the page\'s file says the same as the post: every figure, change, day, sentence and credit, and the closing question', () => {
   for (const edition of ['US', 'CN']) {
     const written = brief(edition), {payload} = written, post = plain(written.message);
     assert.deepEqual(contractErrors(edition, payload), []);
-    for (const {title, day, value, rows = [], links = [], text} of payload.sections) {
+    for (const {title, day, value, rows = [], links = [], text} of payload.sections.filter(({id}) => id !== 'record')) {
       for (const words of [title.toUpperCase(), day, value, text, ...rows.flatMap(row => [row.label, row.value, row.change, row.note, row.text]), ...links.flatMap(({lead, items}) => [lead, ...items.map(({name}) => name)])]) {
         if (words) assert.ok(post.includes(words), edition + ': ' + words);
       }

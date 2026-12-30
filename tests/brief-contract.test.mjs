@@ -184,6 +184,9 @@ test('a brief links only to its own free pages, and asks its own questions', () 
 test('the sections stand once each and in their order, and never without a figure', () => {
   rejected('US', data => data.sections.reverse(), 'sections[0].id: must be "rates"');
   rejected('US', data => data.sections.push(sectionOf(data, 'record')), 'sections: must have 6 entries');
+  // The posts leave the record to the page, so no file goes out without it.
+  rejected('US', data => data.sections.pop(), 'sections: must have 6 entries');
+  rejected('US', data => { data.sections.pop(); delete data.trackRecord; }, 'trackRecord: must be an object');
   rejected('US', data => { [data.sections[0], data.sections[2]] = [data.sections[2], data.sections[0]]; }, 'sections[0].id: must be "rates"');
   rejected('US', data => { sectionOf(data, 'rates').rows = []; }, 'sections[0].rows: must have 4 entries');
   rejected('US', data => { data.figures = {}; }, 'figures: must hold at least one figure');

@@ -1,6 +1,6 @@
-// The Telegram post (W80): the brief's sections, the releases and the credits. Every text is escaped here, where it
-// enters the message.
-function MP_COMPOSE(EDITION, {$input, $getWorkflowStaticData, Date: RuntimeDate, console}) {
+// The Telegram post (W80): the brief's sections, the releases and the credits. The record of the paused calls stands on
+// the page, and no step of the post reads it. Every text is escaped here, where it enters the message.
+function MP_COMPOSE(EDITION, {$input, Date: RuntimeDate, console}) {
   const now = new RuntimeDate(), {figures, releases, health} = MP_BRIEF.readRun(EDITION, $input.all(), now);
   const esc = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const italic = text => '<i>' + esc(text) + '</i>';
@@ -52,7 +52,7 @@ function MP_COMPOSE(EDITION, {$input, $getWorkflowStaticData, Date: RuntimeDate,
   const releasePointer = () => releaseTitle + [releases.items.length + ' in all, on the dashboard.', ...releases.notes.map(italic)].join('\n');
 
   // ---- The post ----
-  const calls = MP_BRIEF.summary(MP_BRIEF.stored(EDITION, $getWorkflowStaticData).grades), sections = MP_BRIEF.sections(EDITION, {figures, calls, now});
+  const sections = MP_BRIEF.sections(EDITION, {figures, now});
   const split = sections.findIndex(({id}) => id === 'look'), before = sections.slice(0, split).map(sectionText), after = sections.slice(split).map(sectionText);
   const header = '🏛️ <b>MoatPillar</b> · ' + (EDITION === 'US' ? 'US' : 'China') + ' Daily Brief · <i>' + MP_PHASE.LABEL + '</i>\n' + italic(MP_BRIEF.dateLabel(now));
   const credits = MP_SOURCES.credited(EDITION, {figures, releases, now});

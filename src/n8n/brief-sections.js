@@ -157,15 +157,16 @@ const MP_BRIEF = (function () {
       : 'Can a business show a profit and still struggle to make its next payment? Which date and which account would you check?'});
 
   // The record of the AI's daily calls as it stood when they were paused: they were judged by index prices that we may not
-  // show. A day without a call is no miss, so nothing is added and nothing is counted. This section stands alone: to leave
-  // it out, take `record` out of the two lists below.
+  // show. A day without a call is no miss, so nothing is added and nothing is counted. The page shows it. A daily post
+  // hands over no calls, and so leaves it out.
   const dayOrNone = at => (Number.isNaN(lastDay(at, 'day')) ? '' : at);
   function summary(grades) {
     const count = outcome => grades.filter(({result}) => result === outcome).length;
     return {status: 'paused', since: dayOrNone(grades[0]?.priorDate), upTo: dayOrNone(grades.at(-1)?.scoredDate), hits: count('hit'), misses: count('miss'), flat: count('flat')};
   }
-  function record({calls: {upTo, hits, misses, flat}, now}) {
-    const decided = hits + misses, counted = hits + ' of ' + decided + ' calls right' + (flat ? ', ' + flat + ' more too flat to judge' : '') + (upTo && ', up to ' + spoken(upTo, now)) + '.';
+  function record({calls, now}) {
+    if (!calls) return null;
+    const {upTo, hits, misses, flat} = calls, decided = hits + misses, counted = hits + ' of ' + decided + ' calls right' + (flat ? ', ' + flat + ' more too flat to judge' : '') + (upTo && ', up to ' + spoken(upTo, now)) + '.';
     return {id: 'record', icon: '🎯', title: 'Track record', text: 'Daily AI calls are paused.' + (decided ? ' The figures below cover past calls only.\n' + counted : '')};
   }
 
@@ -175,7 +176,7 @@ const MP_BRIEF = (function () {
     CN: {rules: CHINA, sections: [table(...RATES, ['bond']), table(...MARKETS, ['yuan', 'gold']), table(...ECONOMY, ['cpi', 'ppi', 'pmi'], surveyOf),
       table('background', '📚', 'Annual background', ['gdp', 'unemployment']), chinaLinks, record]},
   };
-  // calls: the summary of the record.
+  // calls: the summary of the record, for the page only.
   function sections(edition, {figures, calls, now}) {
     const {rules, sections: list} = EDITIONS[edition];
     return list.map(section => section({figures, rules, calls, now})).filter(Boolean);
