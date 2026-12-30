@@ -13,7 +13,7 @@ const NOW = Date.parse('2026-09-10T12:05:00Z'), RUN = '2026-09-10T12:00:00.000Z'
 const LAST = {generatedAt: '2026-09-09T12:00:00.000Z', officialReleases: {memory: {since: '2026-08-01T12:00:00.000Z', shown: {}, months: {'Consumer prices (CPI)': 'Aug 2026', Unemployment: 'Aug 2026'}}}};
 const INCOME = item({title: 'Personal Income and Outlays, August 2026', at: 'Wed, 09 Sep 2026 08:30:00 EDT', link: 'https://www.bea.gov/income',
   text: '<p>Personal income increased $1.0 billion (0.1 percent at a monthly rate) in August, according to estimates released today by the U.S. Bureau of Economic Analysis.</p>'});
-const OUTPUT = ['2026-09-10', '2026年8月份规模以上工业增加值增长5.2%', 'output'], OUTPUT_PAGE = {output: releasePage('2026/09/10 10:00', '规模以上工业增加值同比实际增长5.2%，同比增长5.2%。')};
+const OUTPUT = ['2026-09-10', '2026年8月份规模以上工业增加值增长5.2%', 'output'], OUTPUT_PAGE = {output: releasePage('2026/09/10 10:00', '8月份，规模以上工业增加值同比实际增长5.2%。')};
 
 const fetchUs = request => us({cpi: '2026-08', jobs: '2026-08', previous: LAST, now: RUN, ...request});
 const fetchCn = request => china({previous: LAST, now: RUN, ...request});
@@ -41,7 +41,7 @@ const NOTES = {
   },
   CN: {
     quiet: ['None. Checked: National Bureau of Statistics.'],
-    partial: ['None found. Checked: National Bureau of Statistics.', 'Left out, without a readable date: Industrial output.'],
+    partial: ['None found. Checked: National Bureau of Statistics.', 'Left out, without a readable date or period: Industrial output.'],
     failed: ['None listed: no publisher could be read.'],
   },
 };
@@ -121,7 +121,9 @@ for (const edition of ['US', 'CN']) {
   test(`${edition}: the record goes through the published file into the next brief`, async () => {
     const fetched = await CASES[edition].delivered(), {payload} = briefWith(edition, fetched.data);
     const read = JSON.parse(JSON.stringify(payload));
-    assert.deepEqual(read.officialReleases.memory.shown, {[edition === 'US' ? 'Personal income and spending|2026-09-09|August 2026' : 'Industrial output|2026-09-10|August 2026']: RUN});
+    // The older release on each publisher's list is on record as well, as one that no brief has listed.
+    assert.deepEqual(read.officialReleases.memory.shown, edition === 'US' ? {'Fed policy decision|monetary20260501a': null, 'Personal income and spending|August 2026': RUN}
+      : {'Retail sales|January–April 2026': null, 'Industrial output|August 2026': RUN});
     const again = {US: () => fetchUs({feeds: {BEA: [INCOME]}, previous: read, now: '2026-09-11T12:00:00Z'}),
       CN: () => fetchCn({rows: [OUTPUT], releases: OUTPUT_PAGE, previous: read, now: '2026-09-11T12:00:00Z'})}[edition];
     assert.equal((await again()).data.officialReleases.status, 'quiet');
@@ -223,9 +225,10 @@ test('no prompt mentions the releases, and none reads a field that holds them', 
 });
 
 test('US: the labour department\'s releases reach the brief through FRED, which keeps the credit', async () => {
-  const {data} = await fetchUs({cpi: '2026-09', updated: {CPIAUCSL: '2026-09-10 05:00:00-06', CPIAUCNS: '2026-09-10 05:00:00-06'}});
+  const {memory} = LAST.officialReleases, previous = {...LAST, officialReleases: {memory: {...memory, months: {...memory.months, 'Consumer prices (CPI)': 'Jul 2026'}}}};
+  const {data} = await fetchUs({previous, updated: {CPIAUCSL: '2026-09-10 05:00:00-06', CPIAUCNS: '2026-09-10 05:00:00-06'}});
   const {message, payload} = briefWith('US', data, {data: {cpiValue: data.cpiValue}});
-  assert.ok(message.includes('• Consumer prices (CPI): the Sep 2026 figure is out, shown under Economy. <a href="https://www.bls.gov/news.release/cpi.nr0.htm">BLS, updated on FRED Sep 10</a>\n<i>BLS links open the newest release.</i>\n\n'));
+  assert.ok(message.includes('• Consumer prices (CPI): the Aug 2026 figure is out, shown under Economy. <a href="https://www.bls.gov/news.release/cpi.nr0.htm">BLS, updated on FRED Sep 10</a>\n<i>BLS links open the newest release.</i>\n\n'));
   assert.deepEqual(payload.sources, ['FRED', 'Yahoo Finance']);
 });
 
@@ -242,12 +245,18 @@ test('US: the backup source of CAPE is credited in place of multpl.com', () => {
   assert.equal(sources.at(-1), 'Robert Shiller (shillerdata.com)');
 });
 
-test('a release sentence is text, never markup, and an unusable link is no link', async () => {
-  const {data} = await fetchUs({feeds: {BEA: [INCOME.replace('Personal income increased', 'Output &amp; income &#8211; up "a lot"').replace('https://www.bea.gov/income', 'javascript:alert(1)')]}});
-  const {message, payload} = briefWith('US', data);
-  assert.ok(message.includes('• Output &amp; income – up "a lot" $1.0 billion (0.1 percent at a monthly rate) in August. BEA, Sep 9\n\n'));
-  assert.deepEqual([payload.officialReleases.items[0].text, payload.officialReleases.items[0].url, contractErrors('US', payload)],
-    ['Output & income – up "a lot" $1.0 billion (0.1 percent at a monthly rate) in August.', null, []]);
+test('a release sentence is text, never markup, and without a page of the publisher\'s neither the post nor the page has its figures', async () => {
+  const odd = INCOME.replace('Personal income increased', 'Output &amp; income &#8211; up "a lot"'), from = link => fetchUs({feeds: {BEA: [odd.replace('https://www.bea.gov/income', link)]}});
+  const {message, payload} = briefWith('US', (await from('https://www.bea.gov/income')).data);
+  assert.ok(message.includes('• Output &amp; income – up "a lot" $1.0 billion (0.1 percent at a monthly rate) in August. <a href="https://www.bea.gov/income">BEA, Sep 9</a>\n\n'));
+  assert.deepEqual([payload.officialReleases.items[0].text, contractErrors('US', payload)], ['Output & income – up "a lot" $1.0 billion (0.1 percent at a monthly rate) in August.', []]);
+  const named = 'Personal income and spending, August 2026: released. It came without a link to the publisher\'s own page, so its figures are left out.';
+  for (const link of ['javascript:alert(1)', 'https://example.org/income', '']) {
+    const unproven = briefWith('US', (await from(link)).data), [shown] = newsPresentation(unproven.payload).items;
+    assert.ok(unproven.message.includes('• ' + named + ' BEA, Sep 9\n\n'));
+    assert.deepEqual([shown.text, shown.url, contractErrors('US', unproven.payload)], [named, null, []]);
+    assert.doesNotMatch(unproven.message + JSON.stringify(unproven.payload), /a lot|example\.org|javascript/);
+  }
 });
 
 test('the data contract refuses a list that contradicts itself', async () => {

@@ -10,12 +10,13 @@ const LISTING = 'https://www.stats.gov.cn/sj/zxfb/';
 const COMMITTED = 'https://raw.githubusercontent.com/creator35lwb-web/MoatPillar/main/docs/data/', SERVED = 'https://creator35lwb-web.github.io/MoatPillar/data/';
 
 export const feed = (...items) => '<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>Releases</title>' + items.join('') + '</channel></rss>';
-export const item = ({title, text = '', at, link = 'https://example.gov/release'}) =>
+export const item = ({title, text = '', at, link = 'https://www.census.gov/release'}) =>
   `<item name="x"><title>${title}</title><link>${link}</link><description><![CDATA[${text}]]></description><pubDate>${at}</pubDate></item>`;
 // Every feed reaches back for weeks. On a quiet day it lists only releases that earlier briefs have had.
 const LONG_AGO = 'Fri, 01 May 2026 08:30:00 EDT';
-const OLDER = {BEA: item({title: 'Personal Income and Outlays, March 2026', at: LONG_AGO}), 'Census Bureau': item({title: 'New Home Sales', at: LONG_AGO}),
-  'Federal Reserve': item({title: 'Federal Reserve issues FOMC statement', at: LONG_AGO})};
+const OLDER = {BEA: item({title: 'Personal Income and Outlays, March 2026', at: LONG_AGO, link: 'https://www.bea.gov/news/2026/personal-income-march-2026'}),
+  'Census Bureau': item({title: 'New Home Sales', at: LONG_AGO, text: '<p><br>March 2026: 1.0% Change<br></p>'}),
+  'Federal Reserve': item({title: 'Federal Reserve issues FOMC statement', at: LONG_AGO, link: 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20260501a.htm'})};
 
 // One page of the statistics bureau's list, newest first: [day, title, id]. A row without a day has an empty one.
 export const listing = (...releases) => '<ul class="nav"><li><a href="/">首页</a></li></ul><ul>' + releases.map(([day, title, id = 't' + day.replaceAll('-', '') + '_1']) =>
