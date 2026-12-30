@@ -23,8 +23,8 @@ Every change keeps these promises:
 
 - **It explains; it never forecasts.** No predictions, price targets or expected returns.
 - **It is not financial advice.** No buy or sell signals, suggested allocations or stock picks. Readers draw their own conclusions.
-- **Rules and AI are kept apart.** The long-term reading comes from fixed rules in the code. The AI comments only on the short term.
-- **Every claim can be checked.** Each AI claim cites the fetched data behind it, and the page names its sources. AI commentary is published word for word, or not at all.
+- **Every figure may be shown, and can be checked.** It comes from a publisher that lets everyone reuse it, free of charge, and stands with its day or period and its source. [CREDITS.md](CREDITS.md) lists the publishers and their terms. For anything else the brief links to a free page.
+- **Rules and AI are kept apart.** A reading by fixed rules never comes from the AI, and AI commentary cites the data behind each claim. Both rest at present, because the figures they need may not be shown.
 - **The record stands as published.** Past results are never rewritten, and a missed brief is never filled in later.
 
 A change that breaks one of these promises can't be merged, however well it is built. If you're not sure, ask in an issue before you start.
@@ -113,7 +113,7 @@ On Windows, Git may list the two generated workflow files as changed after the b
 
 The Node suite uses offline fixtures and mocked providers. Add focused regression coverage when changing a contract, numeric calculation, failure path, or persistent-state rule. Use realistic source formats and exercise both editions when they share behavior. Do not send live channel messages or modify a production workflow as part of an ordinary test run.
 
-The validator defaults to schema v2. Its historical flag recognizes only the frozen original snapshots, not arbitrary legacy input. Do not extend that allowlist to make new invalid data pass.
+The validator accepts schema v3 and the schema v2 before it. A new figure needs its place on the lists in `.github/scripts/validate-brief.mjs`, and its publisher's terms in CREDITS.md. The historical flag recognizes only the frozen original snapshots, not arbitrary legacy input. Do not extend that allowlist to make new invalid data pass.
 
 For monitoring changes, an observation-only check is available:
 

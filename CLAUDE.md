@@ -30,13 +30,13 @@ node .github/scripts/check-freshness.mjs
 
 ## Preserve the product contract
 
-New dashboard publications use schema v2. Approval establishes schema and citation availability, not semantic truth or investment performance. Withhold failed commentary without forwarding raw model output. Preserve stable headline identifiers, valid zero values, and the distinction between approved, withheld, stale, and unverified legacy data.
+New dashboard publications use schema v3. A brief shows a figure only where its publisher lets everyone reuse it, with its day or period and a credit; `.github/scripts/validate-brief.mjs` holds the lists, and [CREDITS.md](CREDITS.md) the terms. Read a publisher's terms before the first request to it. The AI commentary steps are switched off; while they rest, no call is made and nothing is graded. Preserve valid zero values, and the distinction between current, withheld, stale, and unverified legacy data.
 
 Only the hash-pinned original snapshots may use the historical exception. Do not rewrite historical ledger results or expand the exception to conceal invalid new payloads.
 
 ## Keep operational state separate
 
-Never commit API keys, populated credential exports, runtime ledger state, or deployment-specific destinations. Maintain `YOUR_*` placeholders in the public template. The FRED key is currently configured in the imported workflow's Code node, not through the repository's infrastructure `.env`.
+Never commit API keys, populated credential exports, runtime ledger state, or deployment-specific destinations. Maintain `YOUR_*` placeholders in the public template.
 
 Repository edits do not deploy a running workflow. Do not automatically push to `main`, activate workflows, publish to channels, change credentials, or alter Pages settings unless those actions are authorized in the current task. Report local validation and production verification separately.
 

@@ -1,8 +1,8 @@
 # MarketPulse workflow setup
 
-Import [marketpulse-workflow-CURRENT.json](marketpulse-workflow-CURRENT.json). It is a generated, sanitized **46-node** workflow containing both daily editions, fallback analysts, notifications, and the weekly ledger summary.
+Import [marketpulse-workflow-CURRENT.json](marketpulse-workflow-CURRENT.json). It is a generated, sanitized **46-node** workflow containing both daily editions, notifications, and the weekly summary. The eight steps for AI commentary are switched off.
 
-This checkout contains the schema-v2 implementation. Deploying this code and importing the workflow are separate operator steps; inspect actual deployed versions and publication timestamps. The export is an inactive installation template. Files under [archive](archive/) are historical examples and are not the supported import target.
+This checkout contains the schema-v3 implementation. Deploying this code and importing the workflow are separate operator steps; inspect actual deployed versions and publication timestamps. The export is an inactive installation template. Files under [archive](archive/) are historical examples and are not the supported import target.
 
 ## Build the import artifact
 
@@ -23,21 +23,20 @@ Create an n8n owner account and import into a separate, inactive workflow. Keep 
 
 | Placeholder or node | Required configuration |
 |---|---|
-| `YOUR_FRED_API_KEY_HERE` | Set the FRED key in the imported **Fetch All Market Data** Code node. This template currently uses a code constant; keep the populated copy out of Git and public exports. |
-| `YOUR_GOOGLE_PALM_API_CREDENTIAL_ID` | Bind your Google credential to both Gemini model nodes. |
-| `YOUR_GROQ_API_CREDENTIAL_ID` | Bind your Groq credential to both fallback model nodes. |
+| `YOUR_GOOGLE_PALM_API_CREDENTIAL_ID`, `YOUR_GROQ_API_CREDENTIAL_ID` | Not needed while the commentary steps are switched off. |
 | `YOUR_TELEGRAM_API_CREDENTIAL_ID` | Bind your Telegram bot credential to every Telegram delivery/error/status/weekly node. |
 | `YOUR_TELEGRAM_CHAT_ID` | Set your own digest/status/weekly destination. Use a test destination during setup. |
 | `YOUR_TELEGRAM_ADMIN_DM_ID` | Set your error-notification destination. |
 | `YOUR_PUBLIC_GITHUB_CREDENTIAL_ID` | Bind publication credentials to both **Publish Dashboard Data** nodes. Grant access to the target repository's contents. |
 | `YOUR_PRIVATE_GITHUB_CREDENTIAL_ID` | Bind issue-creation credentials for the operator's incident repository, if that branch is enabled. |
 | `YOUR_GITHUB_USERNAME`, `YOUR_PUBLIC_REPOSITORY`, `YOUR_PRIVATE_OPS_REPOSITORY` | Replace repository owners and destinations in the relevant GitHub nodes. |
-| Watchlist configuration nodes | Set your US and China watchlist symbols. |
-| Model nodes | Confirm the template's selected model identifiers are available to your account. |
+| Watchlist configuration nodes | Not used at present: company prices are not in the briefs. |
 
 Credential names in an export are placeholders. Selecting a new credential object requires rebinding every affected node; a working credential elsewhere does not repair a stale node reference.
 
-The Docker `.env` file configures infrastructure. It does not populate the workflow's API credentials or replace the FRED code constant. Follow the [deployment template instructions](../README.md) for owner-account, secret-file, and runtime configuration.
+No source in the briefs needs an API key. The fetch steps read two files of this repository's `docs/data/` (the monthly prices and the calendar of releases) and the last published briefs: change the two addresses in `src/n8n/fetch-http.js` to your own copy. Read the publishers' terms in [CREDITS.md](../../CREDITS.md) for your own use.
+
+The Docker `.env` file configures infrastructure. It does not populate the workflow's API credentials. Follow the [deployment template instructions](../README.md) for owner-account, secret-file, and runtime configuration.
 
 The template includes an operator status form that can send notifications. Configure access to that form before exposing the workflow publicly. Adapt hardcoded dashboard/repository links in message code and the optional watchdog channel destination for your fork.
 
@@ -65,16 +64,16 @@ node .github/scripts/check-freshness.mjs
 
 ## Verify before activation
 
-Use your own test destinations to check each edition. Inspect source health, the verifier result, Telegram content, the committed JSON, and the Pages deployment separately. A successful node test is not an end-to-end delivery result.
+Use your own test destinations to check each edition. Inspect source health, Telegram content, the committed JSON, and the Pages deployment separately. A successful node test is not an end-to-end delivery result.
 
-Commentary must either carry explicit approval under the current schema or be withheld. New dashboard data must use schema v2 with matching facts, claim counts, and stable headline identifiers. If source health is an outage or no usable market row remains, the producer preserves the previous dashboard file.
+New dashboard data must use schema v3: only figures on the validator's lists, each with its day or period and its publisher's credit. If source health is an outage or no figure could be read, the producer preserves the previous dashboard file.
 
-The original August 2026 dashboard files are hash-pinned legacy snapshots. The `--allow-historical` flag retains those exact files as unverified history; it does not exempt new publications from schema v2.
+The original August 2026 dashboard files are hash-pinned legacy snapshots. The `--allow-historical` flag retains those exact files as unverified history; it does not exempt new publications from the current schema.
 
 Activate only after checking schedules, destinations, credentials, and persistence on your installation. Importing this export into an existing installation does not migrate its stored ledger automatically. Back up the workflow and its state before replacing an existing active workflow.
 
-## What “approved” means
+## What the checks mean
 
-Approval checks JSON structure, allowed labels, bounded numeric-text rules, and whether cited values or titles are available. It does not prove a claim follows from its evidence, that a source is correct, or that a trading decision will succeed. A missing source URL does not invalidate an actual fetched title; readers see when the link is unavailable.
+A brief that passes shows only figures from the listed publishers, each with its day or period and its credit. That does not prove that a source is correct, or that a decision based on it will succeed.
 
 The retrospective ledger and outcome ratio are not investment returns or a guarantee of future performance. See [Architecture](../../docs/ARCHITECTURE.md) for the full contract and its limits.
