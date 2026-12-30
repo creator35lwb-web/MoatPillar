@@ -39,12 +39,15 @@ const MP_SOURCES = (function () {
   const isDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
   const withoutYield = reading => ({...reading, stocksVsBonds: null, rates: null,
     changes: Array.isArray(reading.changes) ? reading.changes.filter(change => change?.kind !== 'bonds') : []});
+  // The yuan's days name the European Central Bank. A rate without them is an old run's, which Yahoo supplied.
+  const fromBank = days => typeof days === 'string' && days.includes('European Central Bank');
 
   // The run's items as a brief may use them. The post and the dashboard both start from here, before anything else
   // reads the data, so a commentary that cites a withdrawn reading fails its citation check.
   function printable(items, edition) {
-    const undated = edition === 'CN' && !isDay(Object.assign({}, ...items.map(item => item.json)).cgb10YDate);
-    const left = new Set([...WITHDRAWN[edition], ...(undated ? ['cgb10Y', 'cgb10YDate'] : [])]);
+    const data = Object.assign({}, ...items.map(item => item.json)), china = edition === 'CN';
+    const undated = china && !isDay(data.cgb10YDate), foreign = china && !fromBank(data.usdCnyTime);
+    const left = new Set([...WITHDRAWN[edition], ...(undated ? ['cgb10Y', 'cgb10YDate'] : []), ...(foreign ? ['usdCny', 'usdCnyChange', 'usdCnyTime'] : [])]);
     return items.map(item => {
       const json = Object.fromEntries(Object.entries(item.json || {}).filter(([key]) => !left.has(key)));
       if (undated && MP_POLICY.record(json.longTermReading)) json.longTermReading = withoutYield(json.longTermReading);
