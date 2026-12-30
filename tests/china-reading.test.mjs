@@ -69,7 +69,7 @@ test('combine computes the China reading before the analyst, with its state unde
 });
 
 test('editorial rule: a China claim resting only on the P/E must be neutral', () => {
-  const claim = direction => ({sentiment: 'Cautiously Bearish', confidence: 'Medium', interpretation: 'Prices sit in the middle of their own history.', wisdom: 'Price is what you pay.',
+  const claim = direction => ({sentiment: direction === 'neutral' ? 'Neutral' : 'Cautiously Bearish', confidence: 'Medium', interpretation: 'Prices sit in the middle of their own history.', wisdom: 'Price is what you pay.',
     claims: [{claim: 'The index trades at a middling multiple against its own past.', basedOn: ['csi300PE'], direction}]});
   assert.deepEqual(policy.applyEditorialRules(claim('supports_bearish')).reasonCodes, ['LONG_TERM_DIRECTION']);
   assert.equal(policy.applyEditorialRules(claim('neutral')).ok, true);

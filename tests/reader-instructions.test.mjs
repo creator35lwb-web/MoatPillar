@@ -122,7 +122,7 @@ for (const edition of ['US', 'CN']) {
     claim.claims[0].claim = 'Sell into strength while momentum lasts.';
     const withheld = pipeline(edition, claim);
     assert.deepEqual([...withheld.data._verification.reasonCodes], ['ADVICE_IN_CLAIM']);
-    assert.match(withheld.message, /it told readers what to do with their money, which this brief never publishes/);
+    assert.match(withheld.message, /AI commentary withheld because it included investment advice\./);
     assert.equal(withheld.state.mpLedger, undefined, 'a withheld commentary stores no call');
   });
 }

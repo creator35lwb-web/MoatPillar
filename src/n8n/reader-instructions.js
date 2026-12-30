@@ -17,6 +17,7 @@
 // Published text is never reworded. A sentence is kept as written or left out, and a claim that gives an
 // instruction withholds the analysis, as advice in a claim already does.
 const MP_READER = (() => {
+  const policy = typeof MP_POLICY === 'undefined' ? require('./analysis-policy.js') : MP_POLICY;
   const CLEAR = new Set(['accumulate', 'avoid', 'be', 'buy', 'choose', 'invest', 'maintain', 'pick', 'prioritise', 'prioritize',
     'remain', 'seek', 'sell', 'stay']);
   const CLEAR_PAIRS = new Set(['do not', "don't", 'insist on', 'look for', 'stick to', 'stick with', 'wait for']);
@@ -53,11 +54,7 @@ const MP_READER = (() => {
   const instructs = (sentence, closing = false) => typeof sentence === 'string' &&
     clausesOf(sentence).some(clause => opensWithCommand(clause, closing));
 
-  const keepDescriptions = (text, closing) => {
-    const sentences = text.split(/(?<=[.!?])\s+/);
-    const kept = sentences.filter(sentence => !instructs(sentence, closing));
-    return {text: kept.join(' ').trim(), trimmed: kept.length !== sentences.length};
-  };
+  const keepDescriptions = (text, closing) => policy.keepSentences(text, sentence => instructs(sentence, closing));
   // Same result shape as MP_POLICY.applyEditorialRules, which runs first.
   function apply(analysis) {
     const interpretation = keepDescriptions(analysis.interpretation, false);

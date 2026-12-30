@@ -273,7 +273,7 @@ test('the Telegram notice and the dashboard say why there is no analysis, in the
     ['malformed JSON', () => '{"claims":[', /🚫 AI commentary withheld: the response failed the required format or consistency checks\./, /format or consistency checks/],
     ['unknown citation', ed => {const a=validAnalysis(ed);a.claims[0].basedOn=['inventedMetric'];return a;}, /🚫 AI commentary withheld: its evidence references failed the citation checks\./, /failed attribution checks/],
     ['numeric text', ed => ({...validAnalysis(ed),interpretation:'Expect a return of 987654%.'}), /numerical-language filter/, /numerical-language filter/],
-    ['advice in a claim', advising, /🚫 AI commentary withheld: it told readers what to do with their money/, /told readers what to do with their money/],
+    ['advice in a claim', advising, /🚫 AI commentary withheld because it included investment advice\./, /withheld because it included investment advice\./],
   ];
   for (const edition of ['US','CN']) {
     for (const [label, candidate, telegram, dashboard] of cases) {

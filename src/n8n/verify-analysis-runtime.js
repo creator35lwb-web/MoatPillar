@@ -67,6 +67,13 @@ function MP_VERIFY(EDITION, {$input, $, $getWorkflowStaticData, Date: RuntimeDat
           approved = plain.analysis;
           notes = [...new Set([...notes, ...plain.notes])];
         }
+        // What is left may still say where prices go next.
+        if (approved) {
+          const described = MP_FORECAST.apply(approved);
+          reasons = described.reasonCodes;
+          approved = described.analysis;
+          notes = [...new Set([...notes, ...described.notes])];
+        }
       }
     }
   } catch (_) {
