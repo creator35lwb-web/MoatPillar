@@ -115,6 +115,9 @@ test('a release that is dated after today gives no figure yet, and the month bef
     assert.equal(data.figures.cpi.at, at);
     assert.equal(data.officialReleases.items.some(({period}) => period === 'December 2026'), at === '2026-12', 'the list says the same');
   }
+  // One that the bureau lists without a day is out: its title names the month.
+  const undated = await chinaWith([[['', ...CPI.slice(1)], PPI, PMI]]);
+  assert.deepEqual([monthly(undated.data), undated.listed.length], [NOVEMBER, 1]);
 });
 
 test('a release\'s page is opened on the bureau\'s own website only', async () => {

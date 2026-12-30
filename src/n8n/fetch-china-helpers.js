@@ -91,7 +91,7 @@ async function readNbsList({ text, fail, hasTime, now }) {
       if (!hasTime() || (nbs.cpi && nbs.ppi && nbs.pmi)) break;
       const releases = nbsReleases(await text(NBS_URL + page));
       listing.push(...releases);
-      Object.assign(nbs, { ...newestNbsFigures(releases.filter(({ date }) => !(date > today))), ...nbs });   // the newer page's release stands
+      Object.assign(nbs, { ...newestNbsFigures(releases.filter(({ date }) => !date || date <= today)), ...nbs });   // the newer page's release stands
     }
   } catch (e) { fail('Statistics bureau, list of releases', e); }
   return { nbs, listing };

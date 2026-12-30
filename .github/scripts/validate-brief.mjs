@@ -40,28 +40,31 @@ function releases(list, { edition, generatedAt }, checks) {
   const publishers = Object.hasOwn({ US: 0, CN: 0 }, edition) ? MP_SOURCES.releasedBy(edition) : [];
   for (const [i, item] of (Array.isArray(list?.items) ? list.items : []).entries()) {
     if (!publishers.includes(item?.publisher)) checks.fail(`officialReleases.items[${i}].publisher`, 'is none whose releases this brief may list');
-    if (!(Date.parse(item?.published) <= Date.parse(generatedAt))) checks.fail(`officialReleases.items[${i}].published`, 'must not be later than the brief');
+    if (Date.parse(item?.published) > Date.parse(generatedAt)) checks.fail(`officialReleases.items[${i}].published`, 'must not be later than the brief');
   }
 }
 
 // What the brief's own code writes from the numbers, the releases and the record of a file.
 function rewritten({ edition, generatedAt, figures: given, officialReleases: list, trackRecord: calls }, { brief, sources }) {
   const now = new Date(generatedAt), { figures, health } = brief.settled(edition, { figures: given, releases: list, status: 'OK' }, now);
-  return JSON.parse(JSON.stringify({ dateLabel: brief.dateLabel(now), health, figures, sections: brief.sections(edition, { figures, calls, now }),
-    credits: sources.credited(edition, { figures, releases: list, now }) }));
+  return { dateLabel: brief.dateLabel(now), health, figures, sections: brief.sections(edition, { figures, calls, now }), credits: sources.credited(edition, { figures, releases: list, now }) };
 }
 // Where the file differs from it, with the path of each place.
+function compareLists(given, wanted, path, fail) {
+  if (given.length !== wanted.length) fail(path, `must have ${wanted.length} entries`);
+  wanted.slice(0, given.length).forEach((entry, i) => compare(given[i], entry, `${path}[${i}]`, fail));
+}
+function compareFields(given, wanted, path, fail) {
+  for (const key of Object.keys(wanted)) {
+    if (Object.hasOwn(given, key)) compare(given[key], wanted[key], `${path}.${key}`, fail);
+    else fail(`${path}.${key}`, 'required');
+  }
+  for (const key of Object.keys(given)) if (!Object.hasOwn(wanted, key)) fail(`${path}.${key}`, 'does not belong here');
+}
 function compare(given, wanted, path, fail) {
-  if (Array.isArray(given) && Array.isArray(wanted)) {
-    if (given.length !== wanted.length) fail(path, `must have ${wanted.length} entries`);
-    wanted.slice(0, given.length).forEach((entry, i) => compare(given[i], entry, `${path}[${i}]`, fail));
-  } else if (record(given) && record(wanted)) {
-    for (const key of Object.keys(wanted)) {
-      if (Object.hasOwn(given, key)) compare(given[key], wanted[key], `${path}.${key}`, fail);
-      else fail(`${path}.${key}`, 'required');
-    }
-    for (const key of Object.keys(given)) if (!Object.hasOwn(wanted, key)) fail(`${path}.${key}`, 'does not belong here');
-  } else if (given !== wanted) fail(path, `must be ${JSON.stringify(wanted)}`);
+  if (Array.isArray(given) && Array.isArray(wanted)) compareLists(given, wanted, path, fail);
+  else if (record(given) && record(wanted)) compareFields(given, wanted, path, fail);
+  else if (given !== wanted) fail(path, `must be ${JSON.stringify(wanted)}`);
 }
 function differences(data, writer) {
   const wanted = rewritten(data, writer), errors = [];

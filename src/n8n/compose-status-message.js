@@ -1,7 +1,7 @@
 // A service notice for the channel, sent by hand from the form in n8n. It tells readers what to expect and what the
 // sender has checked. What nobody has verified is not in it: a cause, a watch around the clock, a date for the next brief
 // (W89). A status that is not in the list confirms nothing.
-const { statusType: chosen, customNote } = $input.first().json, now = new Date();
+const { statusType: chosen, customNote } = $input.first().json, sentAt = new Date();
 const statusType = String(chosen ?? '').toLowerCase().trim(), note = String(customNote ?? '').trim();
 const esc = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
@@ -18,7 +18,7 @@ const NOTICES = new Map([
   ['unavailable', ['💤', 'Not available at the moment', 'The daily briefs are not being published at the moment. We cannot yet say when the next one will come.']],
 ]);
 const [icon, title, text, called = 'Note'] = NOTICES.get(statusType) ?? ['⚪', 'Service notice', 'We have not confirmed whether the daily briefs are running normally.'];
-const at = now.toLocaleString('en-US', { timeZone: 'Asia/Kuala_Lumpur', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const at = sentAt.toLocaleString('en-US', { timeZone: 'Asia/Kuala_Lumpur', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 const message = [
   icon + ' <b>MoatPillar</b> · ' + title,
@@ -32,4 +32,4 @@ const message = [
   'Questions: ' + MP_LINKS.REPOSITORY + '/issues',
 ].join('\n');
 
-return [{ json: { message, statusType, timestamp: now.toISOString() } }];
+return [{ json: { message, statusType, timestamp: sentAt.toISOString() } }];
