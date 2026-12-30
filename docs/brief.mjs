@@ -25,9 +25,10 @@ function heading(el, id, title) {
   return h2;
 }
 function ledger(rows, {el, row}) {
-  const table = el('div', 'ledger'), withChange = rows.some(({change}) => change);
-  for (const {label, value, change = '', note = '', text} of rows) {
-    const line = row(label, value, {period: note, ...(withChange ? {change} : {})});
+  const table = el('div', 'ledger');
+  for (const {label, value, change, note = '', text} of rows) {
+    // Without a change of its own, a value and its unit have the whole right side.
+    const line = row(label, value, {period: note, change});
     if (text) line.append(el('p', 'row-text', text));
     table.append(line);
   }

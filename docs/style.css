@@ -414,6 +414,9 @@ section.card > .card-title { margin-bottom: 12px; }
 .brief-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; align-items: stretch; }
 .brief-grid > .card:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .brief-card .ledger-row .label .period { display: block; margin-left: 0; }
+/* Where a card is narrow, a value with a unit takes two lines, and the name beside it keeps its room. */
+.brief-card .ledger-row.two-col { grid-template-columns: minmax(0, 1fr) fit-content(56%); }
+.brief-card .ledger-row .value { white-space: normal; text-wrap: balance; }
 .brief-card .ledger-row .row-text { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--muted); }
 .brief-card .hint { margin: 10px 0 0; }
 .brief-card .tile-value { margin-bottom: 10px; }

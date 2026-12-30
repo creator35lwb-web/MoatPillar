@@ -69,6 +69,8 @@ test('every figure stands on the page with its name, its change and its day', as
       const cell = kind => shown[i].querySelector('.' + kind);
       assert.deepEqual([cell('label').textContent, cell('value').textContent, cell('row-text')?.textContent ?? ''], [label + note, value, text]);
       if (change) assert.deepEqual([cell('change').textContent, cell('change').className], [change, 'change ' + {'+': 'up', '-': 'down'}[change[0]]]);
+      // A figure without a change leaves no empty column beside its unit.
+      else assert.deepEqual([cell('change'), shown[i].className], [null, 'ledger-row two-col'], label);
     });
     for (const {day, value, text, ask} of payload.sections.filter(({id}) => id !== 'record')) {
       for (const words of [value && value + day, text, ask]) if (words) assert.ok(node.textContent.includes(words), words);

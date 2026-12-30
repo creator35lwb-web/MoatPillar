@@ -470,15 +470,16 @@ test('US: a labour release without a day in our calendar is named once, and trie
 });
 
 test('US: a planned day that was not kept is never given as the day of a release', async () => {
-  const checked = generatedAt => ({generatedAt, officialReleases: {...withRecord(generatedAt).officialReleases, checked: ['BLS']}});
+  const checked = (generatedAt, name = 'BLS') => ({generatedAt, officialReleases: {...withRecord(generatedAt).officialReleases, checked: [name]}});
   // The brief three days after the planned day read the service and did not find November there. When it comes, the plan
   // is no evidence of its day.
   const late = await us({...november, previous: checked(DEC13), now: DEC14});
   assert.deepEqual([cards(late), news(late).notes[1]], [[], LEFT_OUT + 'Consumer prices (CPI).']);
+  assert.deepEqual(news(await us({...november, previous: checked(DEC13, 'BLS (consumer prices)'), now: DEC14})).items, []);
   // The service can be some hours behind: the brief of the day itself proves nothing.
   assert.deepEqual(sources(await us({...november, previous: checked('2026-12-10T14:01:00Z'), now: DEC11})), ['BLS, Dec 10 (missed by the last brief)']);
-  // Nor does a brief that could not read the service.
-  assert.deepEqual(sources(await us({...november, previous: withRecord(DEC13), now: DEC14})), ['BLS, Dec 10 (missed by the last brief)']);
+  // Nor does a brief that could not read the service, or read only the department's other figure there.
+  for (const previous of [withRecord(DEC13), checked(DEC13, 'BLS (unemployment)')]) assert.deepEqual(sources(await us({...november, previous, now: DEC14})), ['BLS, Dec 10 (missed by the last brief)']);
 });
 
 test('the record of earlier briefs: without one the brief says so, and an unread day is named as a gap', async () => {
@@ -794,6 +795,9 @@ test('the record keeps what the briefs of the last ten days left open', async ()
   // China's too, and a step that broke left everything open.
   const cn = await china({pages: [refused], previous: withRecord(MONDAY), now: TUESDAY});
   assert.deepEqual(news(cn).memory.days, {[TUESDAY]: ['National Bureau of Statistics']});
+  // So is what was left out without a day or a period: the Weekly has to say that it may be missing.
+  const unnamed = await us({census: [item({title: 'New Home Sales', at: RELEASED, text: 'Sales were 600,000.'})], previous: withRecord(DEC23), now: DEC24});
+  assert.deepEqual([news(unnamed).gaps, news(unnamed).memory.days], [[], {[DEC24]: ['New home sales']}]);
 });
 
 test('if the step itself breaks, the brief says so and carries the record on', async () => {
