@@ -193,7 +193,8 @@ const MP_RELEASES = (function () {
   function hourOf(html, {title, day}) {
     const words = plain(html), [, hour, minute, half, on] = /RELEASE AT (\d{1,2}):(\d\d) ([ap])\.m\. E[SD]T, \w+, (\w+ \d{1,2}, \d{4})/.exec(words) ?? [];
     if (!hour) throw new Error('its page names no hour');
-    return wordsOnly(words).includes(wordsOnly(title)) && dayIn(on) === day ? inNewYork(day, twoFigures((Number(hour) % 12) + (half === 'p' ? 12 : 0)) + ':' + minute) : null;
+    const clock = twoFigures((Number(hour) % 12) + (half === 'p' ? 12 : 0)) + ':' + minute;
+    return wordsOnly(words).includes(wordsOnly(title)) && dayIn(on) === day ? inNewYork(day, clock) : null;
   }
   // The days on which our calendar plans a release of this kind.
   const plansOf = ({plan}, calendar) => (plan && Array.isArray(calendar?.events) ? calendar.events : []).filter(event => String(event?.id).startsWith(plan))
