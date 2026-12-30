@@ -144,9 +144,9 @@ export function newsPresentation(data) {
 }
 
 // ---- Scheduled releases (W31) ----
-// docs/data/calendar.json is copied by hand from the official release calendars (BLS, BEA, the Federal
-// Reserve, NBS, the St. Louis Fed's FRED calendar), each entry with its source. The dashboard shows the
-// next few items in Malaysia time and marks what has already been released. Nothing here predicts a figure.
+// docs/data/calendar.json is rebuilt every week from the offices that publish the figures (W81,
+// scripts/build-calendar.mjs), each entry with its source. The dashboard shows the next few items in
+// Malaysia time, marks what has already been released, and says what is missing. Nothing here predicts a figure.
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DISPLAY_ZONE = 'Asia/Kuala_Lumpur';
 const RELEASE_WINDOW_MS = 18 * 60 * 60 * 1000; // a release stays listed until the next morning
@@ -246,6 +246,6 @@ export function calendarPresentation(calendar, data, now = new Date(), limit = 5
   const todayLabel = dayLabel(displayDay(now));
   const items = events.map(event => calendarItem(event, sources, now, todayLabel)).filter(Boolean);
   items.sort((a, b) => a.start - b.start);
-  const shown = items.slice(0, limit);
-  return {items: shown, sourceNames: [...new Set(shown.map(item => item.source?.name).filter(Boolean))]};
+  const shown = items.slice(0, limit), notices = Array.isArray(calendar?.notices) ? calendar.notices.filter(text) : [];
+  return {items: shown, sourceNames: [...new Set(shown.map(item => item.source?.name).filter(Boolean))], notices};
 }
