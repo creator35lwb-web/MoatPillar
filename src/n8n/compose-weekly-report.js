@@ -15,8 +15,8 @@ const thisWeek = at => at >= start && at <= end;
 // time of that brief. A Federal Reserve event has the name of its page in place of a period. What the record cannot know
 // is said below the list. China's last brief of a week is Friday's, 40 hours before this post.
 function released(brief) {
-  const { status, memory } = brief?.officialReleases ?? {}, age = ageOf(brief?.generatedAt);
-  if (!memory?.shown || !(age < 7 * DAY_MS)) return ['<i>The list of this week\'s releases could not be read.</i>'];
+  const { status, memory } = brief?.officialReleases ?? {}, age = ageOf(brief?.generatedAt), recent = age < 7 * DAY_MS;
+  if (!memory?.shown || !recent) return ['<i>The list of this week\'s releases could not be read.</i>'];
   const listed = Object.entries(memory.shown).filter(([, time]) => time && thisWeek(inMalaysia(Date.parse(time)))).sort(([, a], [, b]) => a.localeCompare(b));
   const names = listed.map(([key]) => key.split('|')).map(([name, period]) => name + (/ \d{4}/.test(period) ? ' (' + period + ')' : ''));
   const dayOfBrief = time => MP_BRIEF.spoken(inMalaysia(Date.parse(time)), now);

@@ -1,3 +1,11 @@
+// The list of releases as the file holds it: known fields only.
+function listedReleases(list) {
+  if (!list) return {status: 'failed', checked: [], notes: ['None listed: this brief kept no record of the step.'], items: [], memory: null};
+  const {status, checked, notes, items, memory} = list;
+  return {status, checked, notes, memory, items: items.map(({name, period, publisher, from, published, text, url}) =>
+    ({name, period, publisher, from, published, text, url: MP_BRIEF.httpUrl(url)}))};
+}
+
 // The dashboard's file of a brief (W80), schema 3: the same sections as the post, the releases with the record of them
 // that the next brief reads, and the credits.
 function MP_PREPARE(EDITION, {$input, $getWorkflowStaticData, Date: RuntimeDate, console}) {
@@ -17,19 +25,11 @@ function MP_PREPARE(EDITION, {$input, $getWorkflowStaticData, Date: RuntimeDate,
     phase: MP_PHASE.CURRENT,
     health,
     sections: MP_BRIEF.sections(EDITION, {figures, grades, now}),
-    officialReleases: listed(releases),
+    officialReleases: listedReleases(releases),
     // The record as it stood when the AI's daily call was paused, and the calls behind it. No market change is shown.
     trackRecord: {status: 'paused', since: grades[0]?.priorDate ?? '', upTo: grades.at(-1)?.scoredDate ?? ''},
     history: calls.map(({date, sentiment}) => ({date, sentiment: sentiment || 'n/a', result: resultOf.get(date) ?? null})),
     credits: MP_SOURCES.credited(EDITION, {figures, releases, now}),
   };
   return [{json: {dashboardJson: JSON.stringify(payload, null, 2), commitMessage: 'Publish ' + EDITION + ' dashboard data - ' + dateLabel}}];
-
-  // Known fields only.
-  function listed(list) {
-    if (!list) return {status: 'failed', checked: [], notes: ['None listed: this brief kept no record of the step.'], items: [], memory: null};
-    const {status, checked, notes, items, memory} = list;
-    return {status, checked, notes, memory, items: items.map(({name, period, publisher, from, published, text, url}) =>
-      ({name, period, publisher, from, published, text, url: MP_BRIEF.httpUrl(url)}))};
-  }
 }

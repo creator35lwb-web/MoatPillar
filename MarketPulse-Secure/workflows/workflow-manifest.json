@@ -3,7 +3,7 @@
   "contractVersion": 2,
   "exportDate": "2026-09-10",
   "nodeCount": 46,
-  "workflowSha256": "67d636745916e01ea736559d063fcf21a400f5b81c5f56fcbdfdc49ec4195033",
+  "workflowSha256": "60e66d5191cbe6e942b57f762d26bb9166051b52673f96150d0b126f3fe10445",
   "sources": {
     "scripts/analysis-contract.txt": "e33ff2b7d09ac10dee12de79c3431daa6b9ae56c6c628748faa1bcfe9fc044ef",
     "scripts/analysis-contract-backup.txt": "cbd9ce3919c5cd72ffa355a4138005ca559bdde804486e25a5a7691ad0b8465d",
@@ -18,9 +18,9 @@
     "combine-data-runtime.js": "d05fed10254bb8a8366a994258af9ec01842fb72e8acec2f65e91c3a34bbb558",
     "combine-all-data.js": "9fed2dc86a164f346847a6e733daacb3e6a42c35fecdbb0ca69b8b45688392e6",
     "public-links.js": "7af271bc2cf2d7c348130450ef5be4612bbf73f5a4b475a812220df4b0bcd521",
-    "brief-sections.js": "8d78e7ed6398ded6afcdca8294906f59a661b1e4a1ebedfe0c0e915120cfa1d8",
+    "brief-sections.js": "b403d3c3f7e68f8c3bb1d6a70d0073a8667df84a0c842491dc5517d25de40eb4",
     "source-credits.js": "51b3ca6a4d7c64c3a494a74f96e1d03d552192817137ddddbcf36a099b18babd",
-    "compose-telegram-runtime.js": "92f76292e8ed678fb3d1ea4a2bacca227ec59d3628924a14538710106f2eb253",
+    "compose-telegram-runtime.js": "37a221f02653507c1dd426bba121827c692d175af86e46f2ea9dd40c63aee89a",
     "compose-telegram-message.js": "92b20dff54fd3793ba09323fc1851295e0a36998c450cd05a4e248f079af3b9b",
     "sanitize-error.js": "71545f67b174be72e6420c492fec12e68098c47f4d7451ebcf6f8caf4e4eb453",
     "compose-status-message.js": "ff08b202283bebc8dbf3aa2612e3eb251c217f8865ca5fafe6a20b1c00af2c48",
@@ -35,9 +35,9 @@
     "verify-analysis-runtime.js": "93f0cc2f8916aa4824993f088f81a5bf8f56b075c88d78233a0d07cf7f311a65",
     "verify-ai-analysis.js": "98ea1ab2b2e66fc26a4d6eca537e862e3f6b301c0e4bcc2b32420012e852a4ef",
     "verify-ai-analysis1.js": "ca113a9d8a3220410081cebe625c659d0a8aa41b61bedaab7373831942669ed9",
-    "prepare-dashboard-runtime.js": "e5defc1dde20a1469198c17cf0e92990608679eb3e3154fe85f6e7c0d2e6f924",
+    "prepare-dashboard-runtime.js": "e52703623e05bca6ab51998c4e571a18fcdebacc767d545f10072472478630db",
     "prepare-dashboard-data.js": "1092398e0509ca452b9565c03f3ce48af25af689309c719fff01bc1a4456a4ee",
     "prepare-dashboard-data1.js": "3b4c068ea96184bf32932154828243a2dd6d7c42e1c6a951c596fe47fcf45c9f",
-    "compose-weekly-report.js": "acb36fc8deb91e0f3f41c4222fa9e1227ce643b5e3c7a5d6cafc5cbe155e76d7"
+    "compose-weekly-report.js": "1fd573b508b9793f0f3d3fe91ab3312cb7c48e6803dc388a7a7fe977ae9451c8"
   }
 }

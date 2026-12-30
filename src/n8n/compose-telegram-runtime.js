@@ -48,7 +48,8 @@ function MP_COMPOSE(EDITION, {$input, $getWorkflowStaticData, Date: RuntimeDate,
     const lines = [icon + ' <b>' + esc(title.toUpperCase()) + '</b>' + (day ? ' · ' + italic(day) : '')];
     if (rows) lines.push(['rates', 'economy'].includes(id) ? inOneParagraph(rows) : oneLineEach(rows));
     if (links) lines.push(...links.map(linkLine));
-    if (text) lines.push(rows ? italic(text) : (value ? '<code>' + esc(value) + '</code> ' : '') + esc(text));
+    const figure = value ? '<code>' + esc(value) + '</code> ' : '';
+    if (text) lines.push(rows ? italic(text) : figure + esc(text));
     if (ask) lines.push(italic(ask));
     return lines.join('\n');
   }

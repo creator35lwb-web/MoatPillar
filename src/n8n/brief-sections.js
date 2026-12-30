@@ -8,13 +8,14 @@ const MP_BRIEF = (function () {
 
   // ---- Words for dates and numbers ----
   const partsOf = at => at.split('-').map(part => Number(part.replace('Q', '')));
+  const monthAndDay = (month, day) => [MONTHS[month - 1].slice(0, 3), day].filter(Boolean).join(' ');
   // "Dec 28", "Nov", "third quarter" or "2025". What lies a year or more back names its year as well.
   function spoken(at, now) {
     const [year, part, day] = partsOf(at), quarter = at.includes('Q');
     if (!part) return String(year);
-    const month = quarter ? part * 3 : part, name = quarter ? QUARTERS[part - 1] + ' quarter' : MONTHS[month - 1].slice(0, 3) + (day ? ' ' + day : '');
-    const age = (now.getUTCFullYear() - year) * 12 + now.getUTCMonth() + 1 - month;
-    return age < 12 ? name : name + (day ? ', ' : ' ') + year;
+    const month = quarter ? part * 3 : part, name = quarter ? QUARTERS[part - 1] + ' quarter' : monthAndDay(month, day);
+    const age = (now.getUTCFullYear() - year) * 12 + now.getUTCMonth() + 1 - month, before = day ? ', ' : ' ';
+    return age < 12 ? name : name + before + year;
   }
   // A change that rounds to zero has no direction, and so no sign (W71).
   function signed(value, digits) {
@@ -107,7 +108,8 @@ const MP_BRIEF = (function () {
   function record({grades, now}) {
     const count = outcome => grades.filter(({result}) => result === outcome).length, hits = count('hit'), decided = hits + count('miss'), flat = count('flat');
     const last = grades.at(-1)?.scoredDate, upTo = MP_PHASE.dateLabel(last) && ', up to ' + spoken(last, now);
-    const counted = decided ? hits + ' of ' + decided + ' calls right' + (flat ? ', ' + flat + ' more too flat to judge' : '') + upTo + '. ' : '';
+    const undecided = flat ? ', ' + flat + ' more too flat to judge' : '';
+    const counted = decided ? hits + ' of ' + decided + ' calls right' + undecided + upTo + '. ' : '';
     return {id: 'record', icon: '🎯', title: 'Track record', text: counted + 'The AI\'s daily call rests until we may use a yardstick for it.'};
   }
 
