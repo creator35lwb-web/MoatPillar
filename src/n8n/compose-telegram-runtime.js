@@ -358,7 +358,8 @@ for (const item of items) {
       .map(s => [esc(String(s.name || s.symbol)), esc(String(s.price === undefined || s.price === null ? 'N/A' : s.price)), esc(plainZero(s.change === undefined || s.change === null ? 'N/A' : s.change))]);
   }
 }
-const watchlist = watchRows.length ? table(watchRows) : (isNA(d.watchlistSummary) ? '<i>Unavailable today</i>' : '<pre>' + plainLines(d.watchlistSummary) + '</pre>');
+const watchText = isNA(d.watchlistSummary) ? '<i>Unavailable today</i>' : '<pre>' + plainLines(d.watchlistSummary) + '</pre>';
+const watchlist = watchRows.length ? table(watchRows) : watchText;
 
 // The beta record (W25) names the call date it covers from; the record before the beta is archived.
 const recordSince = MP_PHASE.dateLabel(d.trackRecordSince);
