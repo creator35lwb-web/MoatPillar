@@ -15,7 +15,7 @@ function plainLines(text) {
 
 // Shared Telegram renderer: facts, evidence, approval and truncation have one path.
 function MP_COMPOSE(EDITION, {$input, Date: RuntimeDate, console}) {
-const items = $input.all();
+const items = MP_SOURCES.printable($input.all(), EDITION);
 const now = new RuntimeDate();
 const isUS = EDITION === 'US';
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
@@ -23,7 +23,7 @@ function oneLine(s) { return String(s).replace(/\s*\n+\s*/g,' ').trim(); }
 const d = {
   ...Object.fromEntries(MP_POLICY.factKeysFor(EDITION).map(key => [key,'N/A'])),
   gdpYear:'N/A',cpiYear:'N/A',unemploymentYear:'N/A',watchlistSummary:'N/A',
-  ppiMonth:'N/A',pmiMonth:'N/A',lprDate:'N/A',cgb10YDate:'N/A',csi300PEDate:'N/A',usdCnyTime:'N/A',
+  ppiMonth:'N/A',pmiMonth:'N/A',cgb10YDate:'N/A',csi300PEDate:'N/A',usdCnyTime:'N/A',
   trackRecordAccuracy:'Building history',trackRecordLast:'',trackRecordBaseline:'',trackRecordSince:'',
   headlinesList:[],headlinesLinks:[],
   ...(isUS ? {
@@ -67,7 +67,7 @@ if (_health && _health.suspect && _health.suspect.length) {
   // Day-change flags come from the fetch layer; range, jump and cross-check flags come from
   // the long-term input checks (W18). Each says what was unusual, in plain words.
   const FIELD = {buffettIndicator:'Buffett Indicator', shillerPE:'Shiller CAPE', treasury10Y:'10Y Treasury', treasury2Y:'2Y Treasury', cpiValue:'CPI', yieldCurve:'Yield curve',
-    csi300PE:'CSI 300 P/E', cgb10Y:'10Y government bond', lpr1Y:'LPR 1Y', lpr5Y:'LPR 5Y',
+    csi300PE:'CSI 300 P/E', cgb10Y:'10Y government bond',
     sp500Change:'S&P 500 change', dowJonesChange:'Dow change', csi300Change:'CSI 300 change', sseCompositeChange:'SSE Composite change',
     szseComponentChange:'SZSE Component change', hangSengChange:'Hang Seng change',
     vixChange:'VIX change', goldChange:'Gold change', oilChange:'Oil change', dxyChange:'US Dollar change', btcChange:'Bitcoin change', usdCnyChange:'USD/CNY change'};
@@ -151,7 +151,7 @@ if (_structured) {
     usdCny: ['USD/CNY', 'usdCnyTime'], usdCnyChange: ['USD/CNY change', 'usdCnyTime'],
     // China's valuation, trend, rates and monthly prices (W32); each carries its date in the tables.
     csi300PE: ['CSI 300 P/E', null], csi300VsMa200: ['CSI 300 vs 200D-MA', null], csi300Turnover: ['CSI 300 turnover ¥bn', null],
-    cgb10Y: ['10Y gov bond', null], lpr1Y: ['LPR 1Y', null], lpr5Y: ['LPR 5Y', null], ppiValue: ['PPI', null], pmiValue: ['PMI', null]
+    cgb10Y: ['10Y gov bond', 'cgb10YDate'], ppiValue: ['PPI', null], pmiValue: ['PMI', null]
   };
   // d[] is already HTML-escaped above; these labels are our own trusted literals.
   // Watchlist evidence is dynamic - labels AND values come from the same stockDetails
@@ -317,15 +317,12 @@ function usContext(r) {
     '\n🏦 <b>RATES</b> Curve <code>' + d.yieldCurve + '</code> ' + curve.toLowerCase() + ' · 10Y <code>' + d.treasury10Y + '</code> · 2Y <code>' + d.treasury2Y + '</code> · Fed <code>' + d.fedRateValue + '</code>';
 }
 
-// China has no Fear & Greed gauge: the context is the trend, the policy rates and turnover.
+// China has no Fear & Greed gauge: the context is the trend, the government bond yield and turnover. ChinaBond
+// publishes its curve at 17:30 in Beijing, after this brief, so the yield is a session old and shows its date.
 function cnContext() {
   const signal = isNA(d.maSignal) ? '' : ' · ' + d.maSignal;
   const trend = isNA(d.csi300VsMa200) ? '' : '📈 <b>TREND</b> CSI 300 <code>' + d.csi300VsMa200 + '</code> vs its 200-day average' + signal;
-  const parts = [];
-  if (!isNA(d.cgb10Y)) parts.push('10Y bond <code>' + d.cgb10Y + '</code>');
-  if (!isNA(d.lpr1Y)) parts.push('LPR 1Y <code>' + d.lpr1Y + '</code>');
-  if (!isNA(d.lpr5Y)) parts.push('5Y <code>' + d.lpr5Y + '</code>' + (isNA(d.lprDate) ? '' : ' <i>(' + d.lprDate + ')</i>'));
-  const rates = parts.length ? '🏦 <b>RATES</b> ' + parts.join(' · ') : '';
+  const rates = isNA(d.cgb10Y) ? '' : '🏦 <b>RATES</b> 10Y bond <code>' + d.cgb10Y + '</code> <i>(' + d.cgb10YDate + ')</i>';
   const turnover = isNA(d.csi300Turnover) ? '' : '💱 <b>TURNOVER</b> CSI 300 <code>¥' + d.csi300Turnover + 'bn</code>';
   return [trend, rates, turnover].filter(Boolean).join('\n');
 }

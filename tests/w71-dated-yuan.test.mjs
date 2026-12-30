@@ -33,7 +33,7 @@ async function yuanOn(day, answer = ecbRates(before(day)), hhmm = '16:30') {
 const line = ({data}) => [data.usdCny, data.usdCnyChange, data.usdCnyTime];
 const NOTHING = ['N/A', 'N/A', 'N/A'];
 // The italic note under the China brief's market table for a given change.
-const noteFor = change => /<i>(Yuan [^<]*)<\/i>/.exec(pipeline('CN', validAnalysis('CN'), {data: {...groundTruth('CN'), usdCny: '6.683', usdCnyChange: change}}).message)?.[1] ?? null;
+const noteFor = change => /<i>(Yuan [^<·]*) · [^<]*<\/i>/.exec(pipeline('CN', validAnalysis('CN'), {data: {...groundTruth('CN'), usdCny: '6.683', usdCnyChange: change, usdCnyTime: AT}}).message)?.[1] ?? null;
 
 test('December\'s briefs with the bank\'s rates: every line names its days', async () => {
   const cases = {
@@ -176,24 +176,30 @@ test('the AI reads the days with the rate, and a claim that cites the yuan shows
 
 test('the bank is credited when its rate is in the brief, and only then', () => {
   const credits = data => /📎 [^\n]*/.exec(pipeline('CN', validAnalysis('CN'), {data: {...groundTruth('CN'), ...data}}).message)[0];
-  assert.match(credits({usdCny: '6.683', usdCnyChange: '+0.1%'}), /European Central Bank/);
+  assert.match(credits({usdCny: '6.683', usdCnyChange: '+0.1%', usdCnyTime: AT}), /European Central Bank/);
   assert.doesNotMatch(credits({usdCny: 'N/A', usdCnyChange: 'N/A'}), /European Central Bank/);
   // The yuan alone credits nobody else: here nothing in the brief came from Yahoo.
   const fromYahoo = ['csi300', 'sseComposite', 'szseComponent', 'hangSeng', 'gold'].flatMap(key => [[key, 'N/A'], [key + 'Change', 'N/A']]);
-  assert.doesNotMatch(credits({...Object.fromEntries(fromYahoo), stockDetails: [], usdCny: '6.683', usdCnyChange: '+0.1%'}), /Yahoo/);
+  assert.doesNotMatch(credits({...Object.fromEntries(fromYahoo), stockDetails: [], usdCny: '6.683', usdCnyChange: '+0.1%', usdCnyTime: AT}), /Yahoo/);
 });
 
-test('a price without a recorded time shows none', () => {
-  const shown = yuanShown('-0.15%', 'N/A');
-  assert.equal(shown.note, 'Yuan stronger against the dollar');
-  assert.ok(!Object.hasOwn(shown.row, 'period'));
+test('an old run\'s yuan, from Yahoo and without the bank\'s days, is left out on both surfaces, and the bank is not credited (W83)', () => {
+  for (const time of [undefined, '', 'N/A', '16:00 in Shanghai, Dec 28']) {
+    const {message, payload} = pipeline('CN', validAnalysis('CN'), {data: {...groundTruth('CN'), usdCny: '6.6713', usdCnyChange: '-0.15%', usdCnyTime: time}});
+    assert.doesNotMatch(message + JSON.stringify(payload), /6\.6713|-0\.15%|European Central Bank|Yuan |16:00/, String(time));
+    assert.deepEqual(validateDashboardData(payload, {edition: 'CN', now: Date.parse(FIXTURE_NOW)}).errors, []);
+    // A commentary that rests on it is withheld, as for any reading the brief does not have.
+    const claim = {claim: 'The yuan strengthened against the dollar.', basedOn: ['usdCnyChange'], direction: 'neutral'};
+    const citing = pipeline('CN', {...validAnalysis('CN'), claims: [claim]}, {data: {...groundTruth('CN'), usdCny: '6.6713', usdCnyChange: '-0.15%', usdCnyTime: time}});
+    assert.deepEqual(citing.payload.verification.reasonCodes, ['FACT_UNAVAILABLE'], String(time));
+  }
 });
 
 // Every figure of the brief that can round to zero, not only the yuan's.
 const SIGNED_ZERO = /[+-]0(?:\.0+)?%/;
 test('no zero in either edition carries a sign or an arrow', () => {
   const moves = {US: ['sp500', 'dowJones', 'vix', 'gold', 'oil', 'dxy', 'btc'], CN: ['csi300', 'sseComposite', 'szseComponent', 'hangSeng', 'gold', 'usdCny']};
-  const others = {US: {sp500VsMa200: '-0.0%', yieldCurve: '+0.00%', fearGreedValue: 50, fearGreedChange1d: '+0', fearGreedChange1w: '+0'}, CN: {csi300VsMa200: '+0.0%', cpiValue: '+0.0%'}};
+  const others = {US: {sp500VsMa200: '-0.0%', yieldCurve: '+0.00%', fearGreedValue: 50, fearGreedChange1d: '+0', fearGreedChange1w: '+0'}, CN: {csi300VsMa200: '+0.0%', cpiValue: '+0.0%', usdCnyTime: AT}};
   for (const edition of ['US', 'CN']) {
     for (const zero of ['+0.00%', '-0.00%']) {
       const data = {...groundTruth(edition), ...others[edition], ...Object.fromEntries(moves[edition].flatMap(key => [[key, '100.00'], [key + 'Change', zero]])),

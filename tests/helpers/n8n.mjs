@@ -77,6 +77,7 @@ export function publishedSourceFixture(edition) {
     stockDetails:names.map(name=>({name,change:facts[name.toLowerCase()+'Change']})),
     watchlistSummary:edition === 'US' ? '  GOOGL: $354.30 (-0.96%)\n  BABA: $128.41 (+1.26%)' : '▲ Moutai (600519.SS): ¥1,348.86 (+3.03%)\n▲ CATL (300750.SZ): ¥393.87 (+1.86%)',
     gdpYear:edition === 'US' ? 'Apr 2026' : '2025',cpiYear:edition === 'US' ? 'Jun 2026' : '2025',unemploymentYear:edition === 'US' ? 'Jul 2026' : '2025',
+    ...(edition === 'CN' ? {usdCnyTime:'Sep 8 to Sep 9, calculated from European Central Bank rates'} : {}),
     fearGreedClassification:'Greed',fearGreedChange1d:'+4',fearGreedChange1w:'+18',
     buffettStatus:'Slightly Overvalued',buffettEmoji:'🟡',shillerStatus:'Strongly Overvalued',shillerEmoji:'🔴',
     yieldCurveStatus:'Flat (Caution)',yieldCurveEmoji:'🟡',sp500VsMa200Status:'Strong Bullish',sp500VsMa200Emoji:'🟢🟢',

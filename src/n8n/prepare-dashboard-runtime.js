@@ -1,6 +1,6 @@
 // Shared dashboard projection: edition selects source rows, never model behavior.
 function MP_PREPARE(EDITION, {$input, $getWorkflowStaticData, Date: RuntimeDate, console}) {
-  const items = $input.all();
+  const items = MP_SOURCES.printable($input.all(), EDITION);
   const d = {};
   for (const item of items) {
     const j = item.json || {};
@@ -47,8 +47,8 @@ function MP_PREPARE(EDITION, {$input, $getWorkflowStaticData, Date: RuntimeDate,
     ['unemploymentValue','Unemployment','unemploymentYear'],
   ];
   if (isUS) economicFields.push(['fedRateValue','Fed Funds Rate'],['treasury10Y','10Y Treasury'],['treasury2Y','2Y Treasury']);
-  else economicFields.push(['ppiValue','Producer prices (PPI)','ppiMonth'],['pmiValue','Manufacturing PMI','pmiMonth'],['lpr1Y','Loan Prime Rate 1Y','lprDate'],
-    ['lpr5Y','Loan Prime Rate 5Y','lprDate'],['cgb10Y','10Y government bond','cgb10YDate'],['csi300PE','CSI 300 P/E (trailing)','csi300PEDate'],['csi300Turnover','CSI 300 turnover, ¥bn']);
+  else economicFields.push(['ppiValue','Producer prices (PPI)','ppiMonth'],['pmiValue','Manufacturing PMI','pmiMonth'],
+    ['cgb10Y','10Y government bond','cgb10YDate'],['csi300PE','CSI 300 P/E (trailing)','csi300PEDate'],['csi300Turnover','CSI 300 turnover, ¥bn']);
   const economic = economicFields.map(([key,label,periodKey]) => ({
     label,...(periodKey ? {period:d[periodKey] || ''} : {}),factKey:key,value:safe(d[key]),
   }));
@@ -90,7 +90,7 @@ function MP_PREPARE(EDITION, {$input, $getWorkflowStaticData, Date: RuntimeDate,
       stocksVsBonds:sub(r.stocksVsBonds, ['basis','earningsYield','realYield10Y','bondYield10Y','gap','label']),
       mood:sub(r.mood, ['score','label','change1d','change1w']),
       trend:sub(r.trend, ['value','above']),
-      rates:sub(r.rates, ['curve','label','lpr1Y','lpr5Y','cgb10Y','asOf']),
+      rates:sub(r.rates, ['curve','label','cgb10Y']),
       changes:Array.isArray(r.changes) ? r.changes : [],
     };
   }

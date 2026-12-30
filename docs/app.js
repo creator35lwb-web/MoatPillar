@@ -16,7 +16,7 @@ import {additionalEvidence, calendarPresentation, citationEvidence, directionOf,
   var NAMES = {shillerPE: 'CAPE', buffettIndicator: 'Buffett Indicator', csi300PE: 'CSI 300 P/E'};
   var TONE = {Wide: 1, Moderate: 2, Narrow: 3, Thin: 4, 'Bonds pay more': 4};
   var FIELD = {buffettIndicator: 'Buffett Indicator', shillerPE: 'Shiller CAPE', treasury10Y: '10Y Treasury', treasury2Y: '2Y Treasury', cpiValue: 'CPI', yieldCurve: 'Yield curve',
-    csi300PE: 'CSI 300 P/E', cgb10Y: '10Y government bond', lpr1Y: 'LPR 1Y', lpr5Y: 'LPR 5Y',
+    csi300PE: 'CSI 300 P/E', cgb10Y: '10Y government bond',
     sp500Change: 'S&P 500 change', dowJonesChange: 'Dow change', csi300Change: 'CSI 300 change', sseCompositeChange: 'SSE Composite change',
     szseComponentChange: 'SZSE Component change', hangSengChange: 'Hang Seng change',
     vixChange: 'VIX change', goldChange: 'Gold change', oilChange: 'Oil change', dxyChange: 'US Dollar change', btcChange: 'Bitcoin change', usdCnyChange: 'USD/CNY change'};
@@ -252,38 +252,36 @@ import {additionalEvidence, calendarPresentation, citationEvidence, directionOf,
     });
   }
 
-  // China has no Fear & Greed gauge: the strip shows the trend and the policy rates, each a citable fact.
+  // China has no Fear & Greed gauge: the strip shows the trend and the government bond yield, each a citable fact.
   function renderChinaTrend(tile, facts) {
     if (!facts.csi300VsMa200) { tile.hidden = true; return; }
     tile.dataset.factkey = 'csi300VsMa200' + (facts.maSignal ? ' maSignal' : '');
     showTrend(tile, facts.csi300VsMa200);
     tile.querySelector('.trend-label').textContent = 'CSI 300 vs its 200-day average' + (facts.maSignal ? ' · ' + facts.maSignal : '');
   }
-  function renderChinaRates(tile, facts, r) {
-    if (!facts.cgb10Y && !facts.lpr1Y) { tile.hidden = true; return; }
-    tile.dataset.factkey = ['cgb10Y', 'lpr1Y', 'lpr5Y'].filter(function (k) { return facts[k]; }).join(' ');
-    tile.querySelector('.curve-value').textContent = facts.cgb10Y || facts.lpr1Y;
-    var parts = [facts.cgb10Y ? '10-year government bond' : 'Loan Prime Rate 1Y'];
-    if (facts.cgb10Y && facts.lpr1Y) parts.push('LPR 1Y ' + facts.lpr1Y);
-    if (facts.lpr5Y) parts.push('5Y ' + facts.lpr5Y);
-    if (r.rates?.asOf) parts.push('fixing ' + r.rates.asOf);
-    tile.querySelector('.curve-label').textContent = parts.join(' · ');
+  // The curve comes out at 17:30 in Beijing, after the China brief, so the yield shows its own date (W80). A yield
+  // without a date is not shown (W83).
+  function renderChinaRates(tile, bond) {
+    if (!bond || !/^\d{4}-\d{2}-\d{2}$/.test(bond.period)) { tile.hidden = true; return; }
+    tile.dataset.factkey = 'cgb10Y';
+    tile.querySelector('.curve-value').textContent = bond.value;
+    tile.querySelector('.curve-label').textContent = '10-year government bond · as of ' + bond.period;
   }
-  function renderChinaContext(node, facts, r) {
+  function renderChinaContext(node, data) {
     var strip = node.querySelector('.context-strip');
     strip.classList.add('is-two');
     node.querySelector('.mood-tile').hidden = true;
     var trend = node.querySelector('.trend-tile');
     var rates = node.querySelector('.rates-tile');
-    renderChinaTrend(trend, facts);
-    renderChinaRates(rates, facts, r);
+    renderChinaTrend(trend, data.facts || {});
+    renderChinaRates(rates, (data.economic || []).find(function (e) { return e.factKey === 'cgb10Y'; }));
     if (trend.hidden && rates.hidden) strip.hidden = true;
   }
 
   function renderContext(node, data) {
     var facts = data.facts || {};
     var r = data.longTermReading || {};
-    if (data.edition === 'CN') { renderChinaContext(node, facts, r); return; }
+    if (data.edition === 'CN') { renderChinaContext(node, data); return; }
     var mood = node.querySelector('.mood-tile');
     if (data.fearGreed && typeof data.fearGreed.score === 'number' && isFinite(data.fearGreed.score)) {
       mood.querySelector('.mood-score').textContent = String(data.fearGreed.score);
