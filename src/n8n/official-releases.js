@@ -458,7 +458,8 @@ const MP_RELEASES = (function () {
   // close this brief reports. If anything breaks, the record of earlier briefs is still carried on.
   async function gather(edition, {request, updated, fail, hasTime, now, close, brief, listing = []}) {
     const {file, order, read, page, gap: gapAt} = EDITIONS[edition], gap = gapAt(now);
-    const text = url => request({method: 'GET', url, timeout: 20000, json: false});
+    // Without `encoding`, n8n parses an answer that is JSON, such as the last published brief.
+    const text = url => request({method: 'GET', url, timeout: 20000, encoding: 'text'});
     const record = await readRecord({file, order}, {text, fail, now, gap});
     try {
       return await assemble(await read({text, updated, fail, now, brief, listing, record}), {order, page, record, text, fail, hasTime, now, gap, close});
