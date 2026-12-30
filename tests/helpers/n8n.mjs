@@ -44,10 +44,10 @@ export function verify(edition, candidate, {data = groundTruth(edition),state = 
   const items = [{json:data},{json:{text:typeof candidate === 'string' ? candidate : JSON.stringify(candidate)}}];
   return {data:structuredClone(runNode('verify-ai-analysis' + suffixFor(edition),items,{state,context})[0].json),state};
 }
-// The two steps that write a brief, on what its fetch hands over: the post, and the page's file, which is null when
-// nothing is published.
+// The two steps that write a brief, on what its fetch hands over, one item or a list of them: the post, and the page's
+// file, which is null when nothing is published.
 export function writeBrief(edition, run, {state = {}, now = FIXTURE_NOW} = {}) {
-  const suffix = suffixFor(edition), items = [{json:run}], logs = [], log = (...args) => { logs.push(args.join(' ')); };
+  const suffix = suffixFor(edition), items = [run].flat().map(json => ({json})), logs = [], log = (...args) => { logs.push(args.join(' ')); };
   const options = {state, context:{Date:clockAt(Date.parse(now)),console:{log,error:log,warn:log}}};
   const [{json:post}] = runNode('compose-telegram-message' + suffix,items,options), [file] = runNode('prepare-dashboard-data' + suffix,items,options);
   return {...post, payload:file ? JSON.parse(file.json.dashboardJson) : null, commitMessage:file?.json.commitMessage, logs, state};

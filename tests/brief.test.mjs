@@ -397,3 +397,12 @@ test('of what a run carries, only its figures, its releases and its health are r
     assert.equal(again.payload, null);
   }
 });
+
+test('of several items the last that has a value stands, and an empty one takes nothing away', () => {
+  for (const edition of ['US', 'CN']) {
+    const write = (...items) => { const {message, payload} = writeBrief(edition, items, {now: NOW[edition], state: recordOf(...CALLS)}); return [message, payload]; };
+    const run = {figures: FIGURES[edition], officialReleases: LIST[edition], _health: HEALTHY}, none = {figures: null, officialReleases: 'text', _health: []};
+    const earlier = {figures: {gold: {...GOLD, value: 4321}}, officialReleases: {...LIST[edition], items: [], notes: ['PLANTED']}, _health: {status: 'OUTAGE', missing: ['PLANTED']}};
+    assert.deepEqual(write(earlier, run, {}, none), write(run));
+  }
+});

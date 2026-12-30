@@ -14,7 +14,7 @@ const MP_SOURCES = (function () {
       {name: 'US Census Bureau', url: 'https://www.census.gov/economic-indicators/', publisher: 'Census Bureau'},
       {...PRICES, figures: ['gold', 'oil']},
       // The department asks for this sentence, word for word, wherever figures from its data service are shown.
-      {name: 'US Bureau of Labor Statistics', url: 'https://www.bls.gov/', figures: ['cpi', 'unemployment'], accessed: true,
+      {name: 'US Bureau of Labor Statistics', url: 'https://www.bls.gov/', figures: ['cpi', 'unemployment'], publisher: 'BLS', accessed: true,
         statement: 'BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.'},
     ],
     CN: [

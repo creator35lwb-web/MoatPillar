@@ -7,7 +7,8 @@ import {validateDashboardFile} from '../.github/scripts/validate-dashboard-data.
 import {assessDashboardFile} from '../.github/scripts/check-freshness.mjs';
 import {runFetch} from './helpers/fetch-node.mjs';
 import {writeBrief} from './helpers/n8n.mjs';
-import {publishers, refused} from './helpers/publishers.mjs';
+import {feed, item, lastBrief, listing, publishers, refused} from './helpers/publishers.mjs';
+import MP_SOURCES from '../src/n8n/source-credits.js';
 import {approvedPayload} from './dashboard-contract-fixtures.mjs';
 
 // The gate for a brief of official figures (schema 3, W80). It writes the words again from the file's own numbers and lets
@@ -42,6 +43,25 @@ test('what the two editions write is accepted, with releases and without, and wi
     assert.deepEqual([data.officialReleases.status, data.health.status], [status, 'DEGRADED']);
     accepted(data);
   }
+});
+
+// W89: the gate once refused every brief with a release of the labour department, because the credits did not say that it
+// has any. So a day on which everybody has one goes through the gate, and the two lists of publishers are held together.
+test('a brief that lists a release of every publisher is accepted, and credits them all', async () => {
+  const at = 'Wed, 23 Dec 2026 10:00:00 EST', planned = '2026-12-23T13:30:00Z', october = {'Consumer prices (CPI)': 'Oct 2026', Unemployment: 'Oct 2026'};
+  const labour = {lastUs: lastBrief(RUN.US, {months: october}), calendar: {events: ['cpi', 'empsit'].map(name => ({id: 'us-' + name + '-2026-11', utc: planned})), notices: []}};
+  const everybody = await written('US', {...labour, fed: feed(item({title: 'Federal Reserve issues FOMC statement', at, link: 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20261223a.htm'})),
+    census: feed(item({title: 'New Home Sales', at, text: '<p>Sales were unchanged.<p><br>November 2026: 0.0% Change<br></p>'}))});
+  const bureau = await written('CN', {list: [listing(['2026-12-28', '2026年11月份居民消费价格同比上涨0.4%', 't20261228_1'], ['2026-12-28', '2026年1—11月份全国规模以上工业企业利润增长1.0%', 't20261228_2'])]});
+  for (const [edition, data, releases] of [['US', everybody, 6], ['CN', bureau, 2]]) {
+    accepted(data);
+    assert.equal(data.officialReleases.items.length, releases);
+    assert.deepEqual([...new Set(data.officialReleases.items.map(({publisher}) => publisher))].sort(), MP_SOURCES.releasedBy(edition).sort());
+  }
+  // Without its two figures the department is still credited for its releases, with its sentence and the day of access.
+  const {figures: {gdp, yields}} = everybody, releases = {...everybody.officialReleases, items: everybody.officialReleases.items.filter(({publisher}) => publisher === 'BLS')};
+  const [, , department] = MP_SOURCES.credited('US', {figures: {gdp, yields}, releases, now: new Date(RUN.US)});
+  assert.deepEqual([department.name, department.note, department.statement.slice(0, 7)], ['US Bureau of Labor Statistics', 'accessed Dec 24, 2026', 'BLS.gov']);
 });
 
 test('as a file it is told apart from the briefs before it, and stands only under its own edition\'s name', () => {
