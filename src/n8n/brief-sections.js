@@ -157,8 +157,8 @@ const MP_BRIEF = (function () {
       : 'Can a business show a profit and still struggle to make its next payment? Which date and which account would you check?'});
 
   // The record of the AI's daily calls as it stood when they were paused: they were judged by index prices that we may not
-  // show. A day without a call is no miss, so nothing is added and nothing is counted. The page shows it. A daily post
-  // hands over no calls, and so leaves it out.
+  // show. A day without a call is no miss, so nothing is added and nothing is counted. The page and the Weekly show it. A
+  // daily post hands over no calls, and so leaves it out.
   const dayOrNone = at => (Number.isNaN(lastDay(at, 'day')) ? '' : at);
   function summary(grades) {
     const count = outcome => grades.filter(({result}) => result === outcome).length;

@@ -3,7 +3,7 @@
   "contractVersion": 2,
   "exportDate": "2026-09-10",
   "nodeCount": 46,
-  "workflowSha256": "af93801a5fca60588988adf53df327160271d6545becc579d045a6301dbd211c",
+  "workflowSha256": "e47f5fe0c9c01d74c2cbb928741ddf2c1c1a17f7fac965193e816b7a12fb693a",
   "sources": {
     "scripts/analysis-contract.txt": "e33ff2b7d09ac10dee12de79c3431daa6b9ae56c6c628748faa1bcfe9fc044ef",
     "scripts/analysis-contract-backup.txt": "cbd9ce3919c5cd72ffa355a4138005ca559bdde804486e25a5a7691ad0b8465d",
@@ -18,7 +18,7 @@
     "combine-data-runtime.js": "d05fed10254bb8a8366a994258af9ec01842fb72e8acec2f65e91c3a34bbb558",
     "combine-all-data.js": "9fed2dc86a164f346847a6e733daacb3e6a42c35fecdbb0ca69b8b45688392e6",
     "public-links.js": "7af271bc2cf2d7c348130450ef5be4612bbf73f5a4b475a812220df4b0bcd521",
-    "brief-sections.js": "6ad179f9a85d800b39f053fe0638d00b2658ba140cf525dd8c5b3efc9b211278",
+    "brief-sections.js": "76bc67f36d94c8e479332e95bd66bb434d13c68972ef118e89e43d46d2b210cc",
     "source-credits.js": "b42c41d937397d650e2842aae30369d66d52649c49adbc7594d5bc98925679d6",
     "compose-telegram-runtime.js": "b8d17b3b85254a10ae5c507b5924704c9b13426a22034b22241f780ed4ad959c",
     "compose-telegram-message.js": "6cc35ab9cc068ddf23165d7fd6e1a7947ee055c3d5a65f6d2d25ac56ff1930dd",
