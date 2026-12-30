@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runFetchingNode, FETCH_NOW } from './helpers/fetch-node.mjs';
-import { EXCHANGE_OF, closeTime, csiPerf, lastClosedSession, sessionsTo, yahooChart, yuanChart } from './helpers/sessions.mjs';
+import { EXCHANGE_OF, closeTime, csiPerf, lastClosedSession, sessionsTo, ecbRates, yahooChart } from './helpers/sessions.mjs';
 
 // Run the actual Code-node bodies with local responses and immediate timers.
 // There is no network function in the sandbox, and each test expects one request.
@@ -51,7 +51,8 @@ const CN_FIXTURES = [
 // meta fields hold other values, which the dated rule ignores. Yahoo keeps one bar for the CSI 300,
 // whose quote matches the official close where the CSI fixture has that session. The five lines of W69
 // have daily bars too, on the US sessions; gold's October contract closed at 90 before, a 16.67% move
-// that the plausibility check flags. The yuan has half-hour prices (W71): 6.6 at 16:00, then 6.732, a rise of 2%.
+// that the plausibility check flags. The yuan comes from the European Central Bank (W71, W80):
+// 6.6 per dollar two days before the run and 6.732 the day before, a rise of 2%.
 const CSI_FIXTURE_CLOSE = Object.fromEntries(JSON.parse(readFileSync('tests/fixtures/cn/csi-perf-october.json', 'utf8')).data
   .map(row => [String(row.tradeDate).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3'), row.close]));
 const symbolOf = url => decodeURIComponent(url.split('/chart/')[1].split('?')[0]);
@@ -61,10 +62,13 @@ function datedQuote(symbol, now, undated = {}) {
   return yahooChart({ exchange: 'US', bars: [[previous, symbol.startsWith('GC') ? 90 : 100], [session, 105]], price: 111, marketTime: now / 1000,
     meta: { ...undated, shortName: CONTRACT_NAME[symbol] } });
 }
+function centralBankRates(now) {
+  const daysAgo = n => new Date(now - n * 86400000).toISOString().slice(0, 10);
+  return ecbRates([[daysAgo(2), 1.1, 7.26], [daysAgo(1), 1.1, 7.4052]]);
+}
 function yahooResponse(url, now) {
   const symbol = symbolOf(url), exchange = EXCHANGE_OF[symbol];
   const undated = { chartPreviousClose: 80, previousClose: 90 };
-  if (symbol === 'CNY=X') return yuanChart(sessionsTo('CN', lastClosedSession('CN', now), 2).map((day, i) => [day, [6.6, 6.732][i]]));
   if (!exchange) return datedQuote(symbol, now, undated);
   const session = lastClosedSession(exchange, now);
   const days = sessionsTo(exchange, session, { '^GSPC': 201, '000300.SS': 1 }[symbol] || 21);
@@ -74,6 +78,7 @@ function yahooResponse(url, now) {
 function marketResponse({ url }, rss = sourceRss, now = FETCH_NOW) {
   for (const [host, load] of CN_FIXTURES) if (url.includes(host)) return load();
   if (url.includes('finance.yahoo.com')) return yahooResponse(url, now);
+  if (url.includes('ecb.europa.eu')) return centralBankRates(now);
   if (url.includes('cnn.io')) return { fear_and_greed: { score: 64, rating: 'greed', previous_close: 60, previous_1_week: 55 } };
   if (url.includes('multpl.com')) return 'Current Shiller PE Ratio 25.5';
   if (url.includes('stlouisfed.org')) return { observations: Array.from({ length: 13 }, (_, index) => ({ value: String(index === 0 ? 110 : 100), date: new Date(Date.UTC(2026, 6 - index, 1)).toISOString().slice(0, 10) })) };
@@ -81,7 +86,7 @@ function marketResponse({ url }, rss = sourceRss, now = FETCH_NOW) {
   return rss;
 }
 
-// US: seven Yahoo quotes and the two contracts behind gold and oil. CN: six Yahoo charts and gold's contract, CSI, ChinaBond, NIFC, three World Bank series, the NBS listing and the RSS feed; the
+// US: seven Yahoo quotes and the two contracts behind gold and oil. CN: five Yahoo charts and gold's contract, the European Central Bank, CSI, ChinaBond, NIFC, three World Bank series, the NBS listing and the RSS feed; the
 // PMI page is requested only when the listing links one (W32). The China run is clocked after the close of
 // the CSI fixture's last session (2026-10-13), whose official closes date the CSI 300's change.
 const OCT13_RUN = Date.parse('2026-10-13T09:00:00Z');
@@ -121,7 +126,7 @@ for (const [edition, name, expectedRequests] of [['US', 'Fetch All Market Data',
         source: 'China Securities Index daily closes (previous session); Yahoo Finance 000300.SS (current price)' });
       assert.equal(data.indexSessions.hangSeng.source, 'Yahoo Finance ^HSI daily bars');
       assert.equal(data.gold, '$105.00');
-      assert.deepEqual([data.usdCny, data.usdCnyChange], ['6.7320', '+2.00%']);
+      assert.deepEqual([data.usdCny, data.usdCnyChange, data.usdCnyTime], ['6.732', '+2.0%', 'Oct 11 to Oct 12, calculated from European Central Bank rates']);
       assert.equal(data.csi300MarketTime, closeTime('CN', '2026-10-13'));
       // W32: the valuation, the bond yield, the policy rates and the monthly prices, each with its own date.
       assert.equal(data.csi300PE, '13.10'); assert.equal(data.csi300PEDate, '2026-10-13');
@@ -193,7 +198,6 @@ function chinaResponse({ previous = {}, meta = {}, drop = [] } = {}) {
     if (!options.url.includes('finance.yahoo.com')) return marketResponse(options);
     const symbol = symbolOf(options.url), exchange = EXCHANGE_OF[symbol];
     if (/^GC/.test(symbol)) return yahooChart({ exchange: 'US', bars: [[older, 100], [before, 105]], price: 111, marketTime: FETCH_NOW / 1000, meta: { shortName: CONTRACT_NAME[symbol] } });
-    if (symbol === 'CNY=X') return yuanChart([[before, 6.6], [session, 6.732]]);
     const bars = symbol === '000300.SS' ? [[session, 105]]
       : [[older, 100], [before, previous[symbol] ?? 100], [session, null]].filter(([day]) => !drop.includes(symbol + ' ' + day));
     return yahooChart({ exchange, bars, price: 105, marketTime: closeTime(exchange, session), meta: { chartPreviousClose: 100, ...meta[symbol] } });
@@ -206,7 +210,7 @@ test('CN: each index is measured from its exchange\'s previous session, with Yah
   const { data } = await fetchChina();
   assert.deepEqual([data.csi300Change, data.sseCompositeChange, data.szseComponentChange, data.hangSengChange], ['+5.00%', '+5.00%', '+5.00%', '+5.00%']);
   assert.deepEqual(Object.values(data.indexSessions).map(s => [s.session, s.prevSession, s.status]),
-    [['2026-09-09', '2026-09-08', 'ok'], ...Array(5).fill(['2026-09-10', '2026-09-09', 'ok'])], 'gold on the US session, the yuan and the indices on their own');
+    [...Array(2).fill(['2026-09-09', '2026-09-08', 'ok']), ...Array(4).fill(['2026-09-10', '2026-09-09', 'ok'])], 'gold on the US session, the yuan on the bank\'s days, the indices on their own');
   assert.equal(data._health.status, 'OK');
   assert.deepEqual(data._health.suspect || [], []);
 });

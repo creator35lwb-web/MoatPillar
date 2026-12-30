@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runFetchingNode} from './helpers/fetch-node.mjs';
-import {epochAt, yuanChart, csiPerf, yahooChart, closeTime, EXCHANGE_OF, sessionsTo} from './helpers/sessions.mjs';
+import {epochAt, ecbRates, csiPerf, yahooChart, closeTime, EXCHANGE_OF, sessionsTo} from './helpers/sessions.mjs';
 import {groundTruth, pipeline, runNode, validAnalysis} from './helpers/n8n.mjs';
 
 // W62: China's monthly CPI, PPI and PMI are read from the statistics bureau's list of releases, which holds 15 a
@@ -24,7 +24,7 @@ const curve = date => '<table><tr>' + ['中债国债收益率曲线', date, 1.1,
 
 // The China fetch with every other source answering, on the given list pages. A page given as an Error is refused.
 async function chinaWith(pages, {prices = true, releases = {}, day = '2026-12-29', bond = true, valuation = true} = {}) {
-  const [before] = sessionsTo('CN', day, 2);
+  const [older, before] = sessionsTo('CN', day, 3);
   const {data, requested} = await runFetchingNode('Fetch All China Market Data', ({url}) => {
     if (url.startsWith(LISTING + '20')) return {...RELEASES, ...releases}[/(t\d+_\d+)\.html$/.exec(url)[1]];
     if (url.startsWith(LISTING)) {
@@ -37,7 +37,7 @@ async function chinaWith(pages, {prices = true, releases = {}, day = '2026-12-29
     if (!prices) throw new Error('HTTP 503');
     if (url.includes('csindex.com.cn') && !valuation) return {data: csiPerf([[before, 100], [day, 105]]).data.map(row => ({...row, peg: null}))};
     if (url.includes('csindex.com.cn')) return csiPerf([[before, 100], [day, 105]]);
-    if (url.includes('CNY%3DX')) return yuanChart([[before, 6.6825], [day, 6.6722]]);
+    if (url.includes('ecb.europa.eu')) return ecbRates([[older, 1.0695, 7.1433], [before, 1.0677, 7.1355]]);
     const symbol = url.includes('/chart/') && decodeURIComponent(url.split('/chart/')[1].split('?')[0]);
     if (!EXCHANGE_OF[symbol]) throw new Error('not part of this test');
     return yahooChart({exchange: EXCHANGE_OF[symbol], bars: sessionsTo(EXCHANGE_OF[symbol], day, 2).map((date, i) => [date, [100, 105][i]]),

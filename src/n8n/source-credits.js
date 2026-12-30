@@ -17,7 +17,8 @@ const MP_SOURCES = (function () {
       // The monthly CPI is the NBS's; the World Bank's annual figure stands in when the NBS did not answer (W32).
       const monthlyCpi = data.cpiSource === 'NBS';
       return [
-        {name: 'Yahoo Finance', readings: ['csi300', 'sseComposite', 'szseComponent', 'hangSeng', 'gold', 'usdCny'], watchlist: true},
+        {name: 'Yahoo Finance', readings: ['csi300', 'sseComposite', 'szseComponent', 'hangSeng', 'gold'], watchlist: true},
+        {name: 'European Central Bank', readings: ['usdCny']},
         // The CSI 300's change is measured from this company's own previous close (W38).
         {name: 'China Securities Index Co.', short: 'CSI', readings: ['csi300PE', 'csi300Turnover', 'csi300VsMa200', 'csi300Change']},
         {name: 'ChinaBond', readings: ['cgb10Y']},
