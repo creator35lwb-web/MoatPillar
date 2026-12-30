@@ -78,9 +78,9 @@ const MP_RELEASES = (function () {
   // A period that is not over when its release comes out was misread or misprinted: it is left out, with the text.
   function release(series, {period = null, ended}, when, {url, text, ...rest}) {
     const link = officialLink(url, series.publisher ?? BUREAU), page = pageOf(link);
-    const sound = !(ended - when.until > EARLY), about = sound ? period : null;
+    const early = ended - when.until > EARLY, about = early ? null : period;
     const id = about ?? page.id ?? (series.publisher === 'Federal Reserve' ? when.day : null);
-    return {series, ...when, period: about, ended: ended ?? Date.parse(page.day), url: link, text: sound ? text : null,
+    return {series, ...when, period: about, ended: ended ?? Date.parse(page.day), url: link, text: early ? null : text,
       key: series.name + '|' + id, placed: !when.undated && !!id, ...rest};
   }
 
@@ -126,7 +126,7 @@ const MP_RELEASES = (function () {
   }
 
   // "3rd Quarter 2026, third estimate" from a title of the BEA; the Census Bureau's table starts with its month.
-  const US_PERIOD = new RegExp('(?:([1-4])\\w\\w Quarter(?: and Year)?|(' + MONTHS.join('|') + ')) (\\d{4})');
+  const US_PERIOD = new RegExp(String.raw`(?:([1-4])\w\w Quarter(?: and Year)?|(${MONTHS.join('|')})) (\d{4})`);
   function feedPeriod(publisher, {title, description}) {
     if (publisher === 'Federal Reserve') return {};
     const [span, quarter, month, year] = US_PERIOD.exec(publisher === 'BEA' ? title : /<br>([^:<]+):/.exec(description)?.[1]) ?? [];
@@ -218,7 +218,7 @@ const MP_RELEASES = (function () {
     if (!months) return {length: 0, month: 12, name: '', words: null, quarterly: true};
     const name = month => MONTHS[Number(month) - 1];
     return {length: months.length, month: Number(last), name: (first ? name(first) + '–' : '') + name(last) + ' ',
-      single: first ? null : name(last).slice(0, 3), words: '(?<![\\d—－–-])' + (first ? first + '[—－–-]' : '') + last + '月份?', quarterly: false};
+      single: first ? null : name(last).slice(0, 3), words: String.raw`(?<![\d—－–-])` + (first ? first + '[—－–-]' : '') + last + '月份?', quarterly: false};
   }
   // A title such as "前三季度经济…" gives no year. It is the one whose span ended shortly before the release was made: the
   // "12月份" of 15 January is December of the year before (W83). The bureau's longest wait in the past year was 28 days.
@@ -239,14 +239,15 @@ const MP_RELEASES = (function () {
   // own text decides. There the period, the subject, its amount and the change stand in one run of words (W83):
   // "1—11月份，全国规模以上工业企业实现利润总额74548.5亿元，同比增长14.8%". Another subject ("其中，餐饮收入同比…") or
   // another period breaks the run. The change on the month before may stand inside it.
-  const MOVE = '(增长|上涨|下降)(\\d+(?:\\.\\d+)?)%', TITLE_MOVE = new RegExp('^(同比)?' + MOVE + '$');
+  const MOVE = String.raw`(增长|上涨|下降)(\d+(?:\.\d+)?)%`, TITLE_MOVE = new RegExp('^(同比)?' + MOVE + '$');
   function signed(direction, value) {
     if (!direction) return null;
     return direction === '下降' ? -Number(value) : Number(value);
   }
   function statements(text, {span, series}) {
-    const period = span.words ? '(?:(\\d{4})年)?' + span.words + '，?' : '(?:(\\d{4})年，?|全年)';
-    const run = new RegExp(period + series.subject + '(?:[\\d.]+(?:万亿|亿)元)?，?(?:按不变价格计算，)?(?:(?:环比|比上月)' + MOVE + '，)?(?:同比(?:实际)?|比上年(?:同期)?)' + MOVE, 'g');
+    const period = span.words ? String.raw`(?:(\d{4})年)?` + span.words + '，?' : String.raw`(?:(\d{4})年，?|全年)`;
+    const amount = String.raw`(?:[\d.]+(?:万亿|亿)元)?，?(?:按不变价格计算，)?`, monthly = '(?:(?:环比|比上月)' + MOVE + '，)?';
+    const run = new RegExp(period + series.subject + amount + monthly + '(?:同比(?:实际)?|比上年(?:同期)?)' + MOVE, 'g');
     return [...text.matchAll(run)].map(([, year, ...moves]) => ({year: Number(year) || null, monthly: signed(moves[0], moves[1]), yearly: signed(moves[2], moves[3])}));
   }
   // What the text settles. A title without a basis can mean either change, and the text says which. Where the two do not
@@ -370,7 +371,10 @@ const MP_RELEASES = (function () {
     Object.fromEntries(Object.entries(shown).filter(([, time]) => now - (time === null ? since : Date.parse(time)) < REMEMBER));
   // What came out before the list began goes on record as well. It is not this list's, whatever date it is given later.
   function settleOlder(events, {since, shown, now}) {
-    for (const {key, placed, until, ended} of events) if (placed && until < since && !(now - ended > REMEMBER)) shown[key] ??= null;
+    for (const {key, placed, until, ended} of events) {
+      const old = now - ended > REMEMBER;
+      if (placed && until < since && !old) shown[key] ??= null;
+    }
   }
 
   // What a reader would otherwise misread: a release after the close this brief reports cannot have moved those prices,
