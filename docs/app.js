@@ -1,5 +1,6 @@
 import {additionalEvidence, calendarPresentation, citationEvidence, directionOf, newsPresentation, plainWatchlist, plainZero, presentationState,
   verificationPresentation} from './dashboard-state.mjs';
+import {renderCredits, renderSections} from './brief.mjs';
 
 (function () {
   'use strict';
@@ -29,8 +30,8 @@ import {additionalEvidence, calendarPresentation, citationEvidence, directionOf,
     channel: 'https://t.me/MoatPillar',
     feedbackForm: 'https://docs.google.com/forms/d/e/1FAIpQLSfxD7YzmLxOOCP580jiIK81aNF_Ky1S4QNpr6JdO0c9JT5cJQ/viewform',
     feedbackDetailsField: 'entry.857131096',
-    pitch: 'MoatPillar: a free daily US and China market brief for value investors. ' +
-      'A long-term reading on fixed rules, and an AI short-term read that cites its data.'
+    pitch: 'MoatPillar: a free daily US and China brief for value investors. ' +
+      'Official figures, each with its day and its source, and a question to think about.'
   };
   // The record published before the beta (W25), archived unchanged by scripts/archive-pre-beta.mjs.
   var ARCHIVE_URL = 'archive/pre-beta.html';
@@ -314,8 +315,9 @@ import {additionalEvidence, calendarPresentation, citationEvidence, directionOf,
   }
 
   // A partial brief names what it lacks, as the post does (W62).
-  function partialNotice(missing) {
-    return Array.isArray(missing) && missing.length ? 'Not available this run: ' + missing.join(', ') + '.' : 'Some sources were unavailable this run.';
+  function partialNotice(missing, brief) {
+    if (!Array.isArray(missing) || !missing.length) return 'Some sources were unavailable this run.';
+    return (brief ? 'Not available for this brief: ' : 'Not available this run: ') + missing.join(', ') + '.';
   }
 
   function healthBanner(node, data) {
@@ -334,7 +336,7 @@ import {additionalEvidence, calendarPresentation, citationEvidence, directionOf,
     var after = [undated, missedNews].filter(Boolean).map(function (notice) { return ' ' + notice; }).join('');
     suspect = suspect.filter(function (s) { return s.check !== 'session'; });
     if (h.status === 'OUTAGE') set('Data outage.', 'Most live sources failed to load this run. Values below may be missing.' + after);
-    else if (h.status === 'DEGRADED') set('Partial data.', partialNotice(h.missing) + after);
+    else if (h.status === 'DEGRADED') set('Partial data.', partialNotice(h.missing, data.schemaVersion === 3) + after);
     else if (suspect.length) {
       var parts = [], cross = [];
       suspect.forEach(function (s) {
@@ -404,13 +406,15 @@ import {additionalEvidence, calendarPresentation, citationEvidence, directionOf,
       ? 'Dates from ' + shown.sourceNames.join('; ') + '. Shown in Malaysia time.' : '';
   }
 
-  function render(data, calendar) {
-    app.innerHTML = '';
+  // ---------- What both formats of the published file share ----------
+  // The template holds the parts of both; the other format's leave the page.
+  function pageFor(schema) {
     var node = tpl.content.cloneNode(true);
-    var state = presentationState(data);
-    var analysis = state.legacy || state.approved ? (data.analysis || {}) : {};
-    var verification = verificationPresentation(data, state);
+    node.querySelectorAll('[data-schema]').forEach(function (part) { if (part.dataset.schema !== schema) part.remove(); });
+    return node;
+  }
 
+  function renderMasthead(node, data, state) {
     node.querySelector('.edition-name').textContent = data.edition === 'CN' ? 'China' : 'US';
     node.querySelector('.date').textContent = data.dateLabel || '';
     var asof = node.querySelector('.asof');
@@ -430,7 +434,98 @@ import {additionalEvidence, calendarPresentation, citationEvidence, directionOf,
     if (state.offSchedule) statusParts.push('This publication falls outside the China weekday schedule.');
     if (state.legacy) statusParts.push('Historical brief: its commentary predates the current verification checks.');
     if (state.stale || state.legacy) { publication.textContent = statusParts.join(' '); publication.hidden = false; }
+  }
 
+  // The beta record (W25): where it starts, and the record from before the beta, archived unchanged.
+  function renderPhaseNote(node, phase, since) {
+    if (phase !== 'beta') return;
+    var phaseNote = node.querySelector('.phase-note');
+    phaseNote.textContent = since
+      ? 'Beta record since ' + fmtLongDay(since) + '. '
+      : 'The beta record starts once its first call is graded. ';
+    // Beta run 1 (Oct 17 - Nov 3, 2026), archived after the host was lost, then the pre-beta record.
+    var run1 = el('a', null, 'Beta run 1 (Oct 17 – Nov 3)');
+    run1.href = BETA_RUN_1_URL;
+    phaseNote.appendChild(run1);
+    phaseNote.appendChild(document.createTextNode(' · '));
+    var archive = el('a', null, 'See the record from before the beta');
+    archive.href = ARCHIVE_URL;
+    phaseNote.appendChild(archive);
+    phaseNote.hidden = false;
+  }
+
+  // `open`: what a call without a result is called.
+  function renderHistory(node, history, open) {
+    if (history.length < 2) {
+      node.querySelector('.history-empty').hidden = false;
+      node.querySelector('.history-legend').hidden = true;
+      return;
+    }
+    var strip = node.querySelector('.history-strip');
+    history.forEach(function (h) {
+      var cell = el('div', 'history-cell ' + sentimentClass(h.sentiment));
+      cell.tabIndex = 0;
+      cell.setAttribute('role', 'listitem');
+      cell.title = fmtDay(h.date) + ': ' + (h.sentiment || 'n/a');
+      cell.dataset.date = h.date || '';
+      cell.dataset.sentiment = h.sentiment || 'n/a';
+      cell.dataset.outcome = outcomeText(h, open);
+      cell.appendChild(el('div', 'history-dot' + (h.result ? ' ' + h.result : '')));
+      strip.appendChild(cell);
+    });
+  }
+  // "flat" is a real outcome: the market moved too little for a directional call to be right or wrong. It stays
+  // distinct from a call without a verdict. Since W80 the market's own move is not published.
+  function outcomeText(h, open) {
+    var words = {hit: '✓ correct', miss: '✗ missed', flat: '— too flat to judge'}[h.result];
+    if (!words || !h.actualChange) return words || open;
+    return words + ' — market moved ' + (h.result === 'flat' ? 'only ' : '') + h.actualChange;
+  }
+
+  // Join, share and feedback. The feedback card appears only when a form is set.
+  function renderConnect(node, data) {
+    node.querySelector('.channel-link').href = LINKS.channel;
+    var feedback = feedbackUrl(['dashboard', data.edition, mytDate(data.generatedAt)].filter(Boolean).join(' · '));
+    if (feedback) {
+      node.querySelector('.feedback-link').href = feedback;
+      node.querySelector('.feedback-card').hidden = false;
+    } else node.querySelector('.connect-grid').classList.add('is-single');
+  }
+
+  // The project's phase stands beside its name. Before W80 a brief kept it with its record.
+  function show(node, data) {
+    document.querySelector('.beta-tag').hidden = (data.phase ?? data.trackRecord?.phase) !== 'beta';
+    document.title = 'MoatPillar — ' + (data.edition === 'CN' ? 'China' : 'US') + ' Brief';
+    app.innerHTML = '';
+    app.appendChild(node);
+    wireInteraction();
+  }
+
+  // ---------- A brief of official figures (schema 3, W80) ----------
+  function renderBrief(data, calendar) {
+    var node = pageFor('3');
+    var page = {el: el, row: row};
+    renderMasthead(node, data, presentationState(data));
+    healthBanner(node, data);
+    renderSections(node, data, page);
+    renderNews(node.querySelector('.news-section'), newsPresentation(data));
+    renderCalendar(node, data, calendar);
+    renderPhaseNote(node, data.phase, data.trackRecord.since);
+    renderHistory(node, data.history, 'not judged');
+    renderCredits(node, data.credits, page);
+    renderConnect(node, data);
+    show(node, data);
+  }
+
+  // ---------- A brief published before it (schema 2 and older) ----------
+  function render(data, calendar) {
+    if (data.schemaVersion === 3) { renderBrief(data, calendar); return; }
+    var node = pageFor('2');
+    var state = presentationState(data);
+    var analysis = state.legacy || state.approved ? (data.analysis || {}) : {};
+    var verification = verificationPresentation(data, state);
+
+    renderMasthead(node, data, state);
     healthBanner(node, data);
     renderReading(node, data);
     renderContext(node, data);
@@ -496,43 +591,9 @@ import {additionalEvidence, calendarPresentation, citationEvidence, directionOf,
         baseline.textContent = 'For comparison, ' + data.trackRecord.baseline + '.';
         baseline.hidden = false;
       }
-      // The beta record (W25): where it starts, and the record from before the beta, archived unchanged.
-      if (data.trackRecord.phase === 'beta') {
-        var phaseNote = node.querySelector('.phase-note');
-        phaseNote.textContent = data.trackRecord.since
-          ? 'Beta record since ' + fmtLongDay(data.trackRecord.since) + '. '
-          : 'The beta record starts once its first call is graded. ';
-        // Beta run 1 (Oct 17 - Nov 3, 2026), archived after the host was lost, then the pre-beta record.
-        var run1 = el('a', null, 'Beta run 1 (Oct 17 – Nov 3)');
-        run1.href = BETA_RUN_1_URL;
-        phaseNote.appendChild(run1);
-        phaseNote.appendChild(document.createTextNode(' · '));
-        var archive = el('a', null, 'See the record from before the beta');
-        archive.href = ARCHIVE_URL;
-        phaseNote.appendChild(archive);
-        phaseNote.hidden = false;
-      }
+      renderPhaseNote(node, data.trackRecord.phase, data.trackRecord.since);
     }
-    document.querySelector('.beta-tag').hidden = data.trackRecord?.phase !== 'beta';
-    var history = data.history || [];
-    if (history.length < 2) {
-      node.querySelector('.history-empty').hidden = false;
-      node.querySelector('.history-legend').hidden = true;
-    } else {
-      var strip = node.querySelector('.history-strip');
-      history.forEach(function (h) {
-        var cell = el('div', 'history-cell ' + sentimentClass(h.sentiment));
-        cell.tabIndex = 0;
-        cell.setAttribute('role', 'listitem');
-        cell.title = fmtDay(h.date) + ': ' + (h.sentiment || 'n/a');
-        cell.dataset.date = h.date || '';
-        cell.dataset.sentiment = h.sentiment || 'n/a';
-        cell.dataset.result = h.result || '';
-        cell.dataset.actualChange = h.actualChange || '';
-        cell.appendChild(el('div', 'history-dot' + (h.result ? ' ' + h.result : '')));
-        strip.appendChild(cell);
-      });
-    }
+    renderHistory(node, data.history || [], 'not yet scored');
 
     renderCalendar(node, data, calendar);
 
@@ -551,16 +612,8 @@ import {additionalEvidence, calendarPresentation, citationEvidence, directionOf,
 
     node.querySelector('.sources').textContent = 'Sources: ' + (data.sources || []).join(', ');
 
-    // Join, share and feedback. The feedback card appears only when a form is set.
-    node.querySelector('.channel-link').href = LINKS.channel;
-    var feedback = feedbackUrl(['dashboard', data.edition, mytDate(data.generatedAt)].filter(Boolean).join(' · '));
-    if (feedback) {
-      node.querySelector('.feedback-link').href = feedback;
-      node.querySelector('.feedback-card').hidden = false;
-    } else node.querySelector('.connect-grid').classList.add('is-single');
-    document.title = 'MoatPillar — ' + (data.edition === 'CN' ? 'China' : 'US') + ' Brief';
-    app.appendChild(node);
-    wireInteraction();
+    renderConnect(node, data);
+    show(node, data);
   }
 
   function wireInteraction() {
@@ -602,13 +655,7 @@ import {additionalEvidence, calendarPresentation, citationEvidence, directionOf,
       if (!detail) return;
       detail.querySelector('.history-detail-date').textContent = fmtDay(cell.dataset.date);
       detail.querySelector('.history-detail-sentiment').textContent = cell.dataset.sentiment;
-      var result = cell.dataset.result;
-      // "flat" is a real outcome: the market moved too little for a directional call to be
-      // right or wrong. It stays distinct from "not yet scored", which means no verdict exists.
-      detail.querySelector('.history-detail-result').textContent = result === 'hit' ? '✓ correct — market moved ' + cell.dataset.actualChange
-        : result === 'miss' ? '✗ missed — market moved ' + cell.dataset.actualChange
-        : result === 'flat' ? '— too flat to judge — market moved only ' + cell.dataset.actualChange
-        : 'not yet scored';
+      detail.querySelector('.history-detail-result').textContent = cell.dataset.outcome;
       detail.hidden = false;
     }
     app.querySelectorAll('.history-cell').forEach(function (cell) {

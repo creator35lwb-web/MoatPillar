@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MoatPillar — Market Brief</title>
-<meta name="description" content="Fixed rules for long-term value. AI for short-term clarity. A free daily US and China market brief for value investors, whose every AI claim cites its source data.">
+<meta name="description" content="The facts, dated and sourced. The judgment is yours. A free daily US and China brief for value investors: official figures, each with its day and its source, and a question to think about.">
 <link rel="canonical" href="https://creator35lwb-web.github.io/MoatPillar/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MoatPillar">
 <meta property="og:title" content="MoatPillar · Daily US &amp; China market brief">
-<meta property="og:description" content="Fixed rules for long-term value. AI for short-term clarity. A free daily brief for value investors, whose every AI claim cites its data.">
+<meta property="og:description" content="The facts, dated and sourced. The judgment is yours. A free daily brief for value investors: official figures, each with its day and its source.">
 <meta property="og:url" content="https://creator35lwb-web.github.io/MoatPillar/">
 <meta property="og:image" content="https://creator35lwb-web.github.io/MoatPillar/assets/og-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="MoatPillar: fixed rules for long-term value, AI for short-term clarity">
+<meta property="og:image:alt" content="MoatPillar: the facts, dated and sourced. The judgment is yours.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="assets/brand/mark-small.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/brand/favicon-32.png">
@@ -99,7 +99,10 @@
   <div class="publication-banner flag-banner" role="status" hidden></div>
   <div class="flag-banner data-health-banner" hidden></div>
 
-  <section class="card reading-card" aria-labelledby="reading-title">
+  <!-- data-schema marks what belongs to one format of the published file only: 3 since W80, 2 before it. -->
+  <div class="brief-grid" data-schema="3"></div>
+
+  <section class="card reading-card" aria-labelledby="reading-title" data-schema="2">
     <div class="card-head">
       <h2 id="reading-title" class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg>Long-term reading</h2>
       <span class="rules-chip">Fixed rules · not AI opinion</span>
@@ -123,7 +126,7 @@
     <p class="reading-note" hidden></p>
   </section>
 
-  <section class="context-strip" aria-label="Market context">
+  <section class="context-strip" aria-label="Market context" data-schema="2">
     <div class="tile mood-tile" data-factkey="fearGreedValue">
       <p class="tile-title"><svg class="icon" aria-hidden="true"><use href="#i-thermo"/></svg>Mr. Market</p>
       <p class="tile-value"><span class="mood-score"></span><span class="tile-unit">/100</span></p>
@@ -142,7 +145,7 @@
     </div>
   </section>
 
-  <section class="card read-card" aria-labelledby="read-title">
+  <section class="card read-card" aria-labelledby="read-title" data-schema="2">
     <div class="card-head">
       <h2 id="read-title" class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>Short-term read</h2>
       <span class="rules-chip ai-chip">AI · graded daily</span>
@@ -156,7 +159,7 @@
     <div class="verified-strip"></div>
   </section>
 
-  <div class="grid-2">
+  <div class="grid-2" data-schema="2">
     <section class="card table-card" aria-labelledby="markets-title">
       <h2 id="markets-title" class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg>Markets</h2>
       <div class="ledger screener-ledger"></div>
@@ -174,7 +177,7 @@
     <p class="calendar-sources"></p>
   </section>
 
-  <section class="card table-card watchlist-section" aria-labelledby="watch-title">
+  <section class="card table-card watchlist-section" aria-labelledby="watch-title" data-schema="2">
     <h2 id="watch-title" class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>Watchlist</h2>
     <div class="ledger watchlist-ledger"></div>
     <pre class="watchlist-block" hidden></pre>
@@ -183,12 +186,14 @@
   <section class="card trackrecord-section" aria-labelledby="record-title">
     <div class="card-head">
       <h2 id="record-title" class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-target"/></svg>Track record</h2>
-      <span class="accuracy"></span>
+      <span class="accuracy" data-schema="2"></span>
+      <span class="rules-chip" data-schema="3">Paused</span>
     </div>
-    <p class="record-note">Each short-term read is graded automatically against what the market did next. Nothing is predicted.</p>
+    <p class="record-note" data-schema="2">Each short-term read is graded automatically against what the market did next. Nothing is predicted.</p>
+    <p class="record-text brief-text" data-schema="3"></p>
     <p class="phase-note" hidden></p>
-    <p class="baseline" hidden></p>
-    <p class="last"></p>
+    <p class="baseline" data-schema="2" hidden></p>
+    <p class="last" data-schema="2"></p>
     <p class="history-empty state-msg" hidden>The history builds day by day; a timeline appears after a few editions.</p>
     <div class="history-strip" role="list" aria-label="Daily short-term read history"></div>
     <div class="history-detail" hidden>
@@ -212,7 +217,7 @@
     <ol class="news-list"></ol>
   </section>
 
-  <section class="card extra-evidence-section" hidden>
+  <section class="card extra-evidence-section" data-schema="2" hidden>
     <h2 class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Additional cited evidence</h2>
     <div class="ledger extra-evidence-ledger"></div>
   </section>
@@ -237,7 +242,7 @@
 
   <footer class="footer">
     <p class="sources"></p>
-    <p>Information only, not financial advice. The long-term reading follows fixed, published rules; AI commentary is checked for sources, not for correctness. <a href="https://github.com/creator35lwb-web/MoatPillar">MoatPillar is open source</a>, and was called MarketPulse before its beta.</p>
+    <p>Information only, not financial advice. <span data-schema="2">The long-term reading follows fixed, published rules; AI commentary is checked for sources, not for correctness.</span><span data-schema="3">Every figure comes from a publisher named here, and stands with the day or the period it is about.</span> <a href="https://github.com/creator35lwb-web/MoatPillar">MoatPillar is open source</a>, and was called MarketPulse before its beta.</p>
   </footer>
 </template>
 

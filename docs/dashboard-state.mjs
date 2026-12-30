@@ -117,8 +117,9 @@ export function verificationPresentation(data, state = presentationState(data)) 
 }
 
 // The news card: its title, the hint under it, its lines, the notes below them, and an alert for the page's banner.
-// Since W77 it lists selected official releases, for readers only. Earlier briefs list headlines from a news feed, or
-// say why they have none (W76); those published before the outcome was recorded say only that.
+// Since W77 it lists selected official releases, for readers only: while a brief had AI commentary (schema 2), it says
+// that the AI does not use them. Earlier briefs list headlines from a news feed, or say why they have none (W76); those
+// published before the outcome was recorded say only that.
 const RELEASES_HINT = {
   US: 'Main statistics and Federal Reserve decisions published since the last brief, each linked to its publisher. Company news and other policy are not covered.',
   CN: 'Main figures of the National Bureau of Statistics published since the last brief, each linked to the bureau. Company news and policy, the central bank’s included, are not covered.',
@@ -131,7 +132,7 @@ const NO_HEADLINES = {
 export function newsPresentation(data) {
   if (data.officialReleases) {
     const {status, items, notes} = data.officialReleases;
-    return {title: 'Selected official releases', hint: RELEASES_HINT[data.edition] + ' The AI commentary does not use this list.', items, notes,
+    return {title: 'Selected official releases', hint: RELEASES_HINT[data.edition] + (data.schemaVersion === 3 ? '' : ' The AI commentary does not use this list.'), items, notes,
       alert: status === 'failed' ? 'The official publishers could not be read for this brief, so it lists no releases.' : ''};
   }
   const items = (data.news || []).map((item, index) => ({key: headlineKey(item, index, data.schemaVersion === undefined), text: item.title, url: item.url}));
