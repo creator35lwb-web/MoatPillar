@@ -109,25 +109,34 @@ function ecbYuanLabel(dated) {
   return (dated.ok ? named(dated.prevSession) + ' to ' : '') + named(dated.session) + ', calculated from European Central Bank rates';
 }
 
-// The NBS release listing (stats.gov.cn/sj/zxfb/) titles its CPI and PPI releases with the
-// year-on-year figure ("2026年9月份居民消费价格同比上涨0.9%"); the PMI release is linked by title.
+// The year-on-year change stated after `subject` in a title or sentence of the statistics bureau, spaces removed:
+// "同比下降2.3%，降幅…" gives -2.3, "同比由上月下降0.9%转为上涨0.5%" gives 0.5 and "同比持平" gives 0.
+// Null when it is told in words only ("同比降幅收窄").
+function nbsYearOnYear(text, subject) {
+  const start = text.indexOf(subject + '同比');
+  if (start < 0) return null;
+  const clause = text.slice(start + subject.length + 2).split(/[，,；;。]|环比/)[0].split('转为').at(-1);
+  if (clause.startsWith('持平')) return 0;
+  const [, direction, value] = /^(上涨|下降)(\d+(?:\.\d+)?)%/.exec(clause) || [];
+  if (value === undefined) return null;
+  return direction === '下降' ? -Number(value) : Number(value);
+}
+
+// The newest CPI, PPI and PMI release on one page of the NBS listing (stats.gov.cn/sj/zxfb/), which runs from the
+// newest down: its link, its month, and the year-on-year figure when the title states it
+// ("2026年9月份居民消费价格同比上涨0.9%").
+const NBS_SUBJECTS = { cpi: '居民消费价格', ppi: '工业生产者出厂价格' };
+const NBS_TITLES = { cpi: '月份' + NBS_SUBJECTS.cpi, ppi: '月份' + NBS_SUBJECTS.ppi, pmi: '月中国采购经理指数运行情况' };
 function parseNbsListing(html) {
-  if (typeof html !== 'string') return null;
-  const text = collapse(stripTags(html));
-  const signed = (direction, value) => (direction === '下降' ? -1 : 1) * Number(value);
-  const out = {};
-  // The listing titles carry no spaces around the figure.
-  const cpi = /(\d{4})年(\d{1,2})月份居民消费价格同比(上涨|下降)(\d+(?:\.\d+)?)%/.exec(text);
-  const cpiFlat = /(\d{4})年(\d{1,2})月份居民消费价格同比持平/.exec(text);
-  if (cpi) out.cpi = { year: Number(cpi[1]), month: Number(cpi[2]), yoy: signed(cpi[3], cpi[4]) };
-  else if (cpiFlat) out.cpi = { year: Number(cpiFlat[1]), month: Number(cpiFlat[2]), yoy: 0 };
-  const ppi = /(\d{4})年(\d{1,2})月份工业生产者出厂价格同比(上涨|下降)(\d+(?:\.\d+)?)%/.exec(text);
-  const ppiFlat = /(\d{4})年(\d{1,2})月份工业生产者出厂价格同比持平/.exec(text);
-  if (ppi) out.ppi = { year: Number(ppi[1]), month: Number(ppi[2]), yoy: signed(ppi[3], ppi[4]) };
-  else if (ppiFlat) out.ppi = { year: Number(ppiFlat[1]), month: Number(ppiFlat[2]), yoy: 0 };
-  const pmi = /href="([^"]+)"[^>]*>\s*(\d{4})年(\d{1,2})月中国采购经理指数运行情况/.exec(html);
-  if (pmi) out.pmiLink = { href: pmi[1], year: Number(pmi[2]), month: Number(pmi[3]) };
-  return Object.keys(out).length ? out : null;
+  const found = {};
+  for (const anchor of String(html ?? '').split('<a ').slice(1)) {
+    const href = /href="([^"]+)"/.exec(anchor)?.[1];
+    const title = (/title=['"]([^'"]*)/.exec(anchor)?.[1] ?? '').replace(/\s+/g, '');
+    const [, year, month, rest] = /^(\d{4})年(\d{1,2})(月.*)/.exec(title) || [];
+    const kind = href && rest && Object.keys(NBS_TITLES).find(key => rest.startsWith(NBS_TITLES[key]));
+    if (kind && !found[kind]) found[kind] = { href, year: Number(year), month: Number(month), yoy: nbsYearOnYear(rest, NBS_SUBJECTS[kind]) };
+  }
+  return Object.keys(found).length ? found : null;
 }
 
 function resolveNbsLink(href) {

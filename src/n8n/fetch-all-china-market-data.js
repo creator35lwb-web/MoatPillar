@@ -229,24 +229,42 @@ try {
 } catch (e) { fail('World Bank Unemployment', e); }
 
 // --- 3b. MONTHLY PRICES AND PMI (National Bureau of Statistics) ---
-// The release listing's titles carry the CPI and PPI year-on-year figures, and the PMI figure is
-// on its release page (W30). The monthly CPI replaces the World Bank's annual figure when read;
-// otherwise the annual figure stays, with its year as the label.
-let nbs = null;
+// The newest CPI, PPI and PMI release each give one figure (W30). The monthly CPI replaces the World Bank's
+// annual figure when read; otherwise the annual figure stays, with its year as the label, and the brief says so.
+// The listing holds 15 releases a page, and newer ones push these three on to the second (W62): the brief lost a
+// figure this way on 7 of 27 days to 2026-12-29. So older pages are read, up to the fourth, until all three
+// releases are found. Over the year to that day the second page was always enough.
+const readNbs = href => safeFetch({ method: 'GET', url: resolveNbsLink(href), timeout: 20000, json: false });
+const nbs = {};
 try {
-  if (msLeft() > RETRY_RESERVE_MS) {
-    nbs = parseNbsListing(await safeFetch({ method: 'GET', url: 'https://www.stats.gov.cn/sj/zxfb/', timeout: 20000, json: false }));
-    if (!nbs) fail('NBS releases', new Error('no CPI, PPI or PMI release in the listing'));
-    if (nbs?.cpi && Math.abs(nbs.cpi.yoy) <= 15) { results.cpiValue = signedPct(nbs.cpi.yoy, 1); results.cpiYear = monthLabel(nbs.cpi.year, nbs.cpi.month); results.cpiSource = 'NBS'; }
-    if (nbs?.ppi && Math.abs(nbs.ppi.yoy) <= 15) { results.ppiValue = signedPct(nbs.ppi.yoy, 1); results.ppiMonth = monthLabel(nbs.ppi.year, nbs.ppi.month); }
+  for (const page of ['', 'index_1.html', 'index_2.html', 'index_3.html']) {
+    if (msLeft() <= RETRY_RESERVE_MS) break;
+    Object.assign(nbs, { ...parseNbsListing(await readNbs(page)), ...nbs });   // the newer page's release stands
+    if (nbs.cpi && nbs.ppi && nbs.pmi) break;
   }
+  if (!Object.keys(nbs).length) fail('NBS releases', new Error('no CPI, PPI or PMI release in the listing'));
 } catch (e) { fail('NBS releases', e); }
+// From November 2025 to April 2026 the PPI titles told the change in words ("同比降幅收窄"); the figure was on the
+// release's own page, in its first sentence.
+async function nbsFigure(kind) {
+  const release = nbs[kind], label = 'NBS ' + kind.toUpperCase();
+  if (!release || (release.yoy === null && msLeft() <= RETRY_RESERVE_MS)) return null;
+  try {
+    const stated = release.yoy ?? nbsYearOnYear(stripTags(await readNbs(release.href)).replace(/\s+/g, ''), '全国' + NBS_SUBJECTS[kind]);
+    if (stated !== null && Math.abs(stated) <= 15) return { value: signedPct(stated, 1), month: monthLabel(release.year, release.month) };
+    fail(label, new Error('no usable year-on-year figure in the release'));
+  } catch (e) { fail(label, e); }
+  return null;
+}
+const monthlyCpi = await nbsFigure('cpi'), monthlyPpi = await nbsFigure('ppi');
+if (monthlyCpi) { results.cpiValue = monthlyCpi.value; results.cpiYear = monthlyCpi.month; results.cpiSource = 'NBS'; }
+if (monthlyPpi) { results.ppiValue = monthlyPpi.value; results.ppiMonth = monthlyPpi.month; }
 try {
-  if (nbs?.pmiLink && msLeft() > RETRY_RESERVE_MS) {
-    const pmi = parseNbsPmi(await safeFetch({ method: 'GET', url: resolveNbsLink(nbs.pmiLink.href), timeout: 20000, json: false }));
+  if (nbs.pmi && msLeft() > RETRY_RESERVE_MS) {
+    const pmi = parseNbsPmi(await readNbs(nbs.pmi.href));
     if (pmi) {
       results.pmiValue = pmi.pmi.toFixed(1);
-      results.pmiMonth = monthLabel(nbs.pmiLink.year, nbs.pmiLink.month);
+      results.pmiMonth = monthLabel(nbs.pmi.year, nbs.pmi.month);
       if (pmi.nonMfg !== null) results.pmiNonMfg = pmi.nonMfg.toFixed(1);
     } else fail('NBS PMI', new Error('PMI sentence not found'));
   }
@@ -281,6 +299,17 @@ const CRITICAL = {
 // Flag implausible changes without removing the available source values.
 const CHANGE_BOUNDS = { csi300Change: 15, sseCompositeChange: 15, szseComponentChange: 15, hangSengChange: 15, goldChange: 10, usdCnyChange: 5 };
 auditMarketHealth(results, health, CRITICAL, CHANGE_BOUNDS);
+// A monthly figure that could not be read is named too, and so are the P/E and the bond yield, which the long-term
+// reading rests on. They do not count towards an outage: the prices are what the brief cannot do without (W62).
+const unread = [
+  ['monthly CPI', results.cpiSource !== 'NBS' && results.cpiValue !== 'N/A'],
+  ['PPI', results.ppiValue === 'N/A'],
+  ['PMI', results.pmiValue === 'N/A'],
+  ['CSI 300 P/E', results.csi300PE === 'N/A'],
+  ['10Y government bond', results.cgb10Y === 'N/A'],
+].filter(([, missing]) => missing).map(([label]) => label);
+health.missing.push(...unread);
+if (unread.length && health.status === 'OK') health.status = 'DEGRADED';
 health.elapsedMs = Date.now() - NODE_START;
 if (msLeft() <= 0) console.error('🟠 [MarketPulse][TIME-BUDGET] exhausted after ' + Math.round(health.elapsedMs / 1000) + 's - some sources were skipped to protect the run');
 

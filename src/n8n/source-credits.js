@@ -23,7 +23,9 @@ const MP_SOURCES = (function () {
         {name: 'China Securities Index Co.', short: 'CSI', readings: ['csi300PE', 'csi300Turnover', 'csi300VsMa200', 'csi300Change']},
         {name: 'ChinaBond', readings: ['cgb10Y']},
         {name: 'NIFC', readings: ['lpr1Y', 'lpr5Y']},
-        {name: 'NBS', readings: ['ppiValue', 'pmiValue', ...(monthlyCpi ? ['cpiValue'] : [])]},
+        // The bureau welcomes free reuse and asks for a visible credit that names its website (read 2026-12-29).
+        {name: 'National Bureau of Statistics of China (www.stats.gov.cn)', short: 'NBS (www.stats.gov.cn)',
+          readings: ['ppiValue', 'pmiValue', ...(monthlyCpi ? ['cpiValue'] : [])]},
         {name: 'World Bank', readings: ['gdpValue', 'unemploymentValue', ...(monthlyCpi ? [] : ['cpiValue'])]},
         {name: NEWS.CN, news: true},
       ];
