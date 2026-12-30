@@ -131,9 +131,9 @@ for (const [edition, name, expectedRequests] of [['US', 'Fetch All Market Data',
       assert.equal(data.csi300PE, '13.10'); assert.equal(data.csi300PEDate, '2026-10-13');
       assert.equal(data.csi300Turnover, '442'); assert.equal(data.csi300VsMa200, 'N/A');
       assert.equal(data.cgb10Y, '1.65%'); assert.equal(data.cgb10YDate, '2026-10-14');
-      // W80: the loan prime rate's website allows no reuse, so nothing asks it, and the rate reads N/A.
+      // W80: the loan prime rate's website allows no reuse, so nothing asks it, and the run does not carry the rate.
       assert.ok(!requested.some(request => request.url.includes('chinamoney')));
-      assert.deepEqual([data.lpr1Y, data.lpr5Y, data.lprDate], ['N/A', 'N/A', 'N/A']);
+      assert.deepEqual(Object.keys(data).filter(key => /lpr/i.test(key)), []);
       assert.deepEqual([data.cpiValue, data.cpiYear, data.cpiSource], ['+0.9%', 'Sep 2026', 'NBS']);
       assert.deepEqual([data.ppiValue, data.ppiMonth], ['+5.0%', 'Sep 2026']);
       assert.deepEqual([data.pmiValue, data.pmiNonMfg, data.pmiMonth], ['50.1', '50.2', 'Sep 2026']);

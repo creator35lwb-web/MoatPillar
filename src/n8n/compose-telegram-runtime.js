@@ -15,7 +15,7 @@ function plainLines(text) {
 
 // Shared Telegram renderer: facts, evidence, approval and truncation have one path.
 function MP_COMPOSE(EDITION, {$input, Date: RuntimeDate, console}) {
-const items = $input.all();
+const items = MP_SOURCES.printable($input.all(), EDITION);
 const now = new RuntimeDate();
 const isUS = EDITION === 'US';
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
@@ -151,7 +151,7 @@ if (_structured) {
     usdCny: ['USD/CNY', 'usdCnyTime'], usdCnyChange: ['USD/CNY change', 'usdCnyTime'],
     // China's valuation, trend, rates and monthly prices (W32); each carries its date in the tables.
     csi300PE: ['CSI 300 P/E', null], csi300VsMa200: ['CSI 300 vs 200D-MA', null], csi300Turnover: ['CSI 300 turnover ¥bn', null],
-    cgb10Y: ['10Y gov bond', null], ppiValue: ['PPI', null], pmiValue: ['PMI', null]
+    cgb10Y: ['10Y gov bond', 'cgb10YDate'], ppiValue: ['PPI', null], pmiValue: ['PMI', null]
   };
   // d[] is already HTML-escaped above; these labels are our own trusted literals.
   // Watchlist evidence is dynamic - labels AND values come from the same stockDetails
@@ -322,8 +322,7 @@ function usContext(r) {
 function cnContext() {
   const signal = isNA(d.maSignal) ? '' : ' · ' + d.maSignal;
   const trend = isNA(d.csi300VsMa200) ? '' : '📈 <b>TREND</b> CSI 300 <code>' + d.csi300VsMa200 + '</code> vs its 200-day average' + signal;
-  const bondDay = isNA(d.cgb10YDate) ? '' : ' <i>(' + d.cgb10YDate + ')</i>';
-  const rates = isNA(d.cgb10Y) ? '' : '🏦 <b>RATES</b> 10Y bond <code>' + d.cgb10Y + '</code>' + bondDay;
+  const rates = isNA(d.cgb10Y) ? '' : '🏦 <b>RATES</b> 10Y bond <code>' + d.cgb10Y + '</code> <i>(' + d.cgb10YDate + ')</i>';
   const turnover = isNA(d.csi300Turnover) ? '' : '💱 <b>TURNOVER</b> CSI 300 <code>¥' + d.csi300Turnover + 'bn</code>';
   return [trend, rates, turnover].filter(Boolean).join('\n');
 }

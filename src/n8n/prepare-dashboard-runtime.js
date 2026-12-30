@@ -1,6 +1,6 @@
 // Shared dashboard projection: edition selects source rows, never model behavior.
 function MP_PREPARE(EDITION, {$input, $getWorkflowStaticData, Date: RuntimeDate, console}) {
-  const items = $input.all();
+  const items = MP_SOURCES.printable($input.all(), EDITION);
   const d = {};
   for (const item of items) {
     const j = item.json || {};

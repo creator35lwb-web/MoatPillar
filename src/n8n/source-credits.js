@@ -1,6 +1,7 @@
 // Who this brief may credit, and whether its headlines arrived (W76). On 2026-12-28 Google News refused the
 // China edition's request: the brief had no headlines, did not say so, and still listed Google News as a source.
 // A source is credited only when something in the brief came from it.
+// It also decides which readings a brief may print at all (W80, W83).
 const MP_SOURCES = (function () {
   const NEWS = {US: 'MarketWatch', CN: 'Google News'};
   // name: on the dashboard. short: in the post, where it differs. readings: the values it supplies.
@@ -31,6 +32,26 @@ const MP_SOURCES = (function () {
     },
   };
 
+  // The loan prime rate's publisher allows no reuse without written consent. No run asks for it any more, and one that
+  // still carries it, such as a stored run, does not print it.
+  const WITHDRAWN = {US: [], CN: ['lpr1Y', 'lpr5Y', 'lprDate']};
+  // A bond yield is a statement about one day. Without that day it is left out, and so is what is built on it.
+  const isDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+  const withoutYield = reading => ({...reading, stocksVsBonds: null, rates: null,
+    changes: Array.isArray(reading.changes) ? reading.changes.filter(change => change?.kind !== 'bonds') : []});
+
+  // The run's items as a brief may use them. The post and the dashboard both start from here, before anything else
+  // reads the data, so a commentary that cites a withdrawn reading fails its citation check.
+  function printable(items, edition) {
+    const undated = edition === 'CN' && !isDay(Object.assign({}, ...items.map(item => item.json)).cgb10YDate);
+    const left = new Set([...WITHDRAWN[edition], ...(undated ? ['cgb10Y', 'cgb10YDate'] : [])]);
+    return items.map(item => {
+      const json = Object.fromEntries(Object.entries(item.json || {}).filter(([key]) => !left.has(key)));
+      if (undated && MP_POLICY.record(json.longTermReading)) json.longTermReading = withoutYield(json.longTermReading);
+      return {...item, json};
+    });
+  }
+
   const hasHeadlines = data => Array.isArray(data.headlinesList) && data.headlinesList.some(MP_POLICY.isUsableHeadline);
   const hasWatchlist = data => Array.isArray(data.stockDetails) && data.stockDetails.some(stock => MP_POLICY.isUsableFact(stock?.change));
   const supplied = (row, data) => {
@@ -50,5 +71,5 @@ const MP_SOURCES = (function () {
     return outcome(['empty', 'filtered'].includes(data.newsFeedStatus) ? data.newsFeedStatus : 'unknown');
   }
 
-  return {credited, newsCoverage};
+  return {credited, newsCoverage, printable};
 })();

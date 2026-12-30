@@ -53,9 +53,6 @@ const results = {
   // Valuation, bond yield, trend and monthly prices (W32). Each value carries its own date.
   csi300PE: 'N/A', csi300PEDate: 'N/A', csi300Turnover: 'N/A', csi300VsMa200: 'N/A', maSignal: 'N/A',
   cgb10Y: 'N/A', cgb10YDate: 'N/A',
-  // The loan prime rate has no source: its publisher's website allows no reuse without written consent (W80).
-  // The AI prompts still name the rate, so it reads N/A there, and a value that reads N/A is never cited.
-  lpr1Y: 'N/A', lpr5Y: 'N/A', lprDate: 'N/A',
   ppiValue: 'N/A', ppiMonth: 'N/A', pmiValue: 'N/A', pmiNonMfg: 'N/A', pmiMonth: 'N/A',
   cpiSource: 'World Bank'
 };
