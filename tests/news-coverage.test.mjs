@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {newsPresentation, verificationPresentation} from '../docs/dashboard-state.mjs';
 import {validateDashboardData} from '../.github/scripts/validate-dashboard-data.mjs';
-import {briefWith, china, feed, follow, item, listing, refused, releasePage, us} from './helpers/releases.mjs';
+import {briefWith, china, follow, listing, refused, releasePage, us} from './helpers/releases.mjs';
 import {groundTruth, pipeline, runNode, validAnalysis} from './helpers/n8n.mjs';
 
 // W76 and W77. On 2026-12-28 Google News refused the China edition's request: the brief had no headlines, did not say
@@ -11,18 +11,18 @@ import {groundTruth, pipeline, runNode, validAnalysis} from './helpers/n8n.mjs';
 // Each case below runs the real fetch code, then follows the outcome to the post and the dashboard.
 const NOW = Date.parse('2026-09-10T12:05:00Z'), RUN = '2026-09-10T12:00:00.000Z';
 const LAST = {generatedAt: '2026-09-09T12:00:00.000Z', officialReleases: {memory: {since: '2026-08-01T12:00:00.000Z', shown: {}, months: {'Consumer prices (CPI)': 'Aug 2026', Unemployment: 'Aug 2026'}}}};
-const INCOME = item({title: 'Personal Income and Outlays, August 2026', at: 'Wed, 09 Sep 2026 08:30:00 EDT', link: 'https://www.bea.gov/income',
-  text: '<p>Personal income increased $1.0 billion (0.1 percent at a monthly rate) in August, according to estimates released today by the U.S. Bureau of Economic Analysis.</p>'});
+const INCOME = {title: 'Personal Income and Outlays, August 2026', released: 'September 9, 2026', path: '/news/2026/income',
+  text: 'Personal income increased $1.0 billion (0.1 percent at a monthly rate) in August, according to estimates released today by the U.S. Bureau of Economic Analysis.'};
 const OUTPUT = ['2026-09-10', '2026年8月份规模以上工业增加值增长5.2%', 'output'], OUTPUT_PAGE = {output: releasePage('2026/09/10 10:00', '8月份，规模以上工业增加值同比实际增长5.2%。')};
 
 const fetchUs = request => us({cpi: '2026-08', jobs: '2026-08', previous: LAST, now: RUN, ...request});
 const fetchCn = request => china({previous: LAST, now: RUN, ...request});
 const CASES = {
   US: {
-    delivered: () => fetchUs({feeds: {BEA: [INCOME]}}),
+    delivered: () => fetchUs({income: INCOME}),
     quiet: () => fetchUs({}),
-    partial: () => fetchUs({feeds: {BEA: refused, 'Census Bureau': '<!doctype html><title>Before you continue</title>'}}),
-    failed: () => fetchUs({feeds: {BEA: refused, 'Census Bureau': refused, 'Federal Reserve': refused}, cpi: null}),
+    partial: () => fetchUs({income: refused, feeds: {'Census Bureau': '<!doctype html><title>Before you continue</title>'}}),
+    failed: () => fetchUs({gdp: refused, income: refused, feeds: {'Census Bureau': refused, 'Federal Reserve': refused}, cpi: null, jobs: null}),
   },
   CN: {
     delivered: () => fetchCn({rows: [OUTPUT], releases: OUTPUT_PAGE}),
@@ -36,7 +36,7 @@ const UNAVAILABLE = '⚠️ <b>RELEASES UNAVAILABLE</b> - the official publisher
 const NOTES = {
   US: {
     quiet: ['None. Checked: Federal Reserve, BEA, Census Bureau, BLS (through FRED).'],
-    partial: ['None found. Checked: Federal Reserve, BLS (through FRED).', 'Not read: BEA, Census Bureau.'],
+    partial: ['None found. Checked: Federal Reserve, BEA (GDP), BLS (through FRED).', 'Not read: BEA (personal income), Census Bureau.'],
     failed: ['None listed: no publisher could be read.'],
   },
   CN: {
@@ -46,7 +46,7 @@ const NOTES = {
   },
 };
 const LINE = {
-  US: '• Personal income increased $1.0 billion (0.1 percent at a monthly rate) in August. <a href="https://www.bea.gov/income">BEA, Sep 9</a>',
+  US: '• Personal income increased $1.0 billion (0.1 percent at a monthly rate) in August. <a href="https://www.bea.gov/news/2026/income">BEA, Sep 9</a>',
   CN: '• Industrial output rose 5.2% from a year earlier in August 2026. <a href="https://www.stats.gov.cn/sj/zxfb/202609/output.html">National Bureau of Statistics, Sep 10</a>',
 };
 // What the post holds for each outcome. The section stands between the economy and the watchlist.
@@ -124,7 +124,7 @@ for (const edition of ['US', 'CN']) {
     // The older release on each publisher's list is on record as well, as one that no brief has listed.
     assert.deepEqual(read.officialReleases.memory.shown, edition === 'US' ? {'Fed policy decision|monetary20260501a': null, 'Personal income and spending|August 2026': RUN}
       : {'Retail sales|January–April 2026': null, 'Industrial output|August 2026': RUN});
-    const again = {US: () => fetchUs({feeds: {BEA: [INCOME]}, previous: read, now: '2026-09-11T12:00:00Z'}),
+    const again = {US: () => fetchUs({income: INCOME, previous: read, now: '2026-09-11T12:00:00Z'}),
       CN: () => fetchCn({rows: [OUTPUT], releases: OUTPUT_PAGE, previous: read, now: '2026-09-11T12:00:00Z'})}[edition];
     assert.equal((await again()).data.officialReleases.status, 'quiet');
   });
@@ -137,7 +137,7 @@ for (const edition of ['US', 'CN']) {
     const analysis = validAnalysis(edition);
     analysis.claims = Array.from({length: claims}, () => ({...analysis.claims[0], claim: 'Markets remain uncertain. '.repeat(18)}));
     return pipeline(edition, analysis, {data: {...groundTruth(edition), headlinesList: [], ...data,
-      officialReleases: {status: 'delivered', checked: ['BEA'], notes: ['Not read: Census Bureau.'], items, memory: LAST.officialReleases.memory}}});
+      officialReleases: {status: 'delivered', checked: ['BEA'], gaps: ['Census Bureau'], notes: ['Not read: Census Bureau.'], items, memory: LAST.officialReleases.memory}}});
   };
   test(`${edition}: every release keeps its publisher, its date and its remark, however short the post`, () => {
     const long = RELEASES.map(release => ({...release, text: 'A long release sentence. '.repeat(40).trim()}));
@@ -246,16 +246,17 @@ test('US: the backup source of CAPE is credited in place of multpl.com', () => {
 });
 
 test('a release sentence is text, never markup, and without a page of the publisher\'s neither the post nor the page has its figures', async () => {
-  const odd = INCOME.replace('Personal income increased', 'Output &amp; income &#8211; up "a lot"'), from = link => fetchUs({feeds: {BEA: [odd.replace('https://www.bea.gov/income', link)]}});
-  const {message, payload} = briefWith('US', (await from('https://www.bea.gov/income')).data);
-  assert.ok(message.includes('• Output &amp; income – up "a lot" $1.0 billion (0.1 percent at a monthly rate) in August. <a href="https://www.bea.gov/income">BEA, Sep 9</a>\n\n'));
+  const text = INCOME.text.replace('Personal income increased', 'Output &amp; income &#8211; up "a lot"'), from = path => fetchUs({income: {...INCOME, text, path}});
+  const {message, payload} = briefWith('US', (await from(INCOME.path)).data);
+  assert.ok(message.includes('• Output &amp; income – up "a lot" $1.0 billion (0.1 percent at a monthly rate) in August. <a href="https://www.bea.gov/news/2026/income">BEA, Sep 9</a>\n\n'));
   assert.deepEqual([payload.officialReleases.items[0].text, contractErrors('US', payload)], ['Output & income – up "a lot" $1.0 billion (0.1 percent at a monthly rate) in August.', []]);
   const named = 'Personal income and spending, August 2026: released. It came without a link to the publisher\'s own page, so its figures are left out.';
-  for (const link of ['javascript:alert(1)', 'https://example.org/income', '']) {
-    const unproven = briefWith('US', (await from(link)).data), [shown] = newsPresentation(unproven.payload).items;
+  for (const path of ['javascript:alert(1)', 'https://example.org/news/income', '']) {
+    const unproven = briefWith('US', (await from(path)).data), [shown] = newsPresentation(unproven.payload).items;
     assert.ok(unproven.message.includes('• ' + named + ' BEA, Sep 9\n\n'));
     assert.deepEqual([shown.text, shown.url, contractErrors('US', unproven.payload)], [named, null, []]);
     assert.doesNotMatch(unproven.message + JSON.stringify(unproven.payload), /a lot|example\.org|javascript/);
+    assert.match(newsPresentation(unproven.payload).hint, /with a link where the publisher gives one/, 'no link is promised');
   }
 });
 
@@ -271,6 +272,18 @@ test('the data contract refuses a list that contradicts itself', async () => {
     for (const status of wrong) assert.match(errorsAfter(releases => { releases.status = status; }, base), /officialReleases\.status/, base.officialReleases.status + ' as ' + status);
   }
   assert.match(errorsAfter(releases => { releases.notes = []; }, quiet), /officialReleases\.status/);
+  // Who was not settled is a list of its own, and the lines under the releases name it (W89).
+  assert.deepEqual([partial.officialReleases.checked, partial.officialReleases.gaps], [['Federal Reserve', 'BEA (GDP)', 'BLS (through FRED)'], ['BEA (personal income)', 'Census Bureau']]);
+  assert.match(errorsAfter(releases => { delete releases.gaps; }, quiet), /officialReleases\.gaps: required/);
+  assert.match(errorsAfter(releases => { releases.gaps = 'BEA'; }, quiet), /officialReleases\.gaps/);
+  assert.match(errorsAfter(releases => { releases.gaps = ['Census Bureau']; }, quiet), /officialReleases\.status.*officialReleases\.gaps/, 'no quiet day with a gap');
+  for (const base of [delivered, partial]) {
+    assert.match(errorsAfter(releases => { releases.gaps = ['Census Bureau']; releases.notes = releases.notes.filter(note => !note.includes('Census')); releases.notes.push('One more line.'); }, base), /officialReleases\.gaps: must be named/, 'a gap that no line names');
+    assert.match(errorsAfter(releases => { releases.gaps = [releases.checked[0]]; releases.notes.push('Not read: ' + releases.checked[0] + '.'); }, base), /officialReleases\.gaps: names a publisher that was settled/);
+  }
+  // Nobody settled, and one release found all the same: its publisher's other statistic is the gap.
+  assert.equal(errorsAfter(releases => { releases.checked = []; releases.gaps = ['BEA']; releases.notes = ['Not read: BEA.']; }, delivered), '');
+  for (const base of [delivered, partial]) assert.match(errorsAfter(releases => { releases.checked = []; releases.gaps = []; }, base), /officialReleases\.status/, 'nobody read, and nobody missing');
   assert.match(errorsAfter(releases => { releases.code = '429'; }, partial), /officialReleases\.code/);
   assert.match(errorsAfter(releases => { releases.items = 'none'; }, quiet), /officialReleases\.items/);
   for (const [field, value] of [['published', 'soon'], ['from', ''], ['url', 'javascript:alert(1)'], ['period', ''], ['text', null], ['extra', 1]]) {

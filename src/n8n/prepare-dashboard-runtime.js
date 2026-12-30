@@ -141,7 +141,7 @@ function MP_PREPARE(EDITION, {$input, $getWorkflowStaticData, Date: RuntimeDate,
       MP_POLICY.isUsableHeadline(title) ? {factKey:'headline_' + (index + 1),title,url:MP_POLICY.safeHttpUrl(Array.isArray(d.headlinesLinks) ? d.headlinesLinks[index] : null)} : null
     ).filter(Boolean),
     // Selected official releases (W77), and the record of them that the next brief reads.
-    officialReleases:d.officialReleases ?? {status:'failed',checked:[],notes:['None listed: this brief kept no record of the step.'],items:[],memory:null},
+    officialReleases:d.officialReleases ?? {status:'failed',checked:[],gaps:[],notes:['None listed: this brief kept no record of the step.'],items:[],memory:null},
     sources:MP_SOURCES.credited(d, EDITION).map(source => source.name),
   };
   return [{json:{dashboardJson:JSON.stringify(payload,null,2),commitMessage:'Publish ' + EDITION + ' dashboard data - ' + dateLabel}}];

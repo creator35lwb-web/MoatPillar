@@ -120,8 +120,8 @@ export function verificationPresentation(data, state = presentationState(data)) 
 // Since W77 it lists selected official releases, for readers only. Earlier briefs list headlines from a news feed, or
 // say why they have none (W76); those published before the outcome was recorded say only that.
 const RELEASES_HINT = {
-  US: 'Main statistics and Federal Reserve decisions published since the last brief, each linked to its publisher. Company news and other policy are not covered.',
-  CN: 'Main figures of the National Bureau of Statistics published since the last brief, each linked to the bureau. Company news and policy, the central bank’s included, are not covered.',
+  US: 'Main statistics and Federal Reserve decisions published since the last brief, with a link where the publisher gives one. Company news and other policy are not covered.',
+  CN: 'Main figures of the National Bureau of Statistics published since the last brief, with a link where the bureau gives one. Company news and policy, the central bank’s included, are not covered.',
 };
 const NO_HEADLINES = {
   failed: ' could not be read for this brief, so it has no headlines.',

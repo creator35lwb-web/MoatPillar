@@ -34,8 +34,8 @@ function httpUrl(value) {
   } catch { return false; }
 }
 
-// Selected official releases (W77): the outcome, who was read, the lines under the list, the releases, and the record
-// of what earlier briefs listed, which the next brief reads.
+// Selected official releases (W77): the outcome, who was read and settled, who was not, the lines under the list, the
+// releases, and the record of what earlier briefs listed, which the next brief reads.
 function releaseItem(item, path, { fail, keys, object, text }) {
   if (!object(item, path)) return;
   keys(item, ['name', 'period', 'publisher', 'from', 'published', 'text', 'url'], path);
@@ -60,15 +60,18 @@ function releaseMemory(memory, { fail, keys, object }) {
 function officialReleases(releases, checks) {
   const { fail, keys, strings, object } = checks;
   if (!object(releases, 'officialReleases')) return;
-  keys(releases, ['status', 'checked', 'notes', 'items', 'memory'], 'officialReleases');
-  const read = strings(releases.checked, 'officialReleases.checked', 0, 10) && releases.checked.length > 0;
-  strings(releases.notes, 'officialReleases.notes', 0, 10);
+  keys(releases, ['status', 'checked', 'gaps', 'notes', 'items', 'memory'], 'officialReleases');
+  const lists = [strings(releases.checked, 'officialReleases.checked', 0, 10), strings(releases.gaps, 'officialReleases.gaps', 0, 10), strings(releases.notes, 'officialReleases.notes', 0, 10)];
+  if (!lists.every(Boolean)) return;
   if (!Array.isArray(releases.items) || releases.items.length > 50) { fail('officialReleases.items', 'must be an array of at most 50 releases'); return; }
   releases.items.forEach((item, i) => releaseItem(item, `officialReleases.items[${i}]`, checks));
-  // The outcome follows from the list, from who was read, and from whether anything is left open.
-  const { status, items, notes } = releases, lines = Array.isArray(notes) ? notes.length : 0;
-  const possible = { delivered: read && items.length > 0, quiet: read && !items.length && lines === 1, partial: read && !items.length && lines > 1, failed: !read && !items.length && lines > 0 };
+  // The outcome follows from the list, from who was read, and from whether anything is left open. A gap is no quiet day,
+  // and a line under the list names it. When nobody could be read, one line says it of all (W89).
+  const { status, items, notes, checked, gaps } = releases, any = items.length > 0, lines = notes.length, read = checked.length > 0;
+  const possible = { delivered: any && (read || gaps.length > 0), quiet: !any && read && !gaps.length && lines === 1, partial: !any && lines > 1 && (read || gaps.length > 0), failed: !any && !read && lines > 0 };
   if (possible[status] !== true) fail('officialReleases.status', 'must agree with the releases, the notes and who was read');
+  if (checked.some(name => gaps.includes(name))) fail('officialReleases.gaps', 'names a publisher that was settled');
+  if (status !== 'failed' && !gaps.every(name => notes.some(note => note.includes(name)))) fail('officialReleases.gaps', 'must be named under the list');
   if (releases.memory !== null) releaseMemory(releases.memory, checks);
   else if (status !== 'failed') fail('officialReleases.memory', 'is needed by the next brief');
 }
