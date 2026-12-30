@@ -1,10 +1,12 @@
 name: Release calendar refresh
 
-# Rebuilds docs/data/calendar.json from the official calendars (W31 step 6): FRED's release dates for
-# the BLS and BEA releases (keyed API, the key is an Actions secret and is never printed), the NBS
-# press release calendar page, and the FOMC dates kept in scripts/calendar-sources.json. A source that
-# cannot be read keeps its earlier entries. The commit reaches GitHub Pages with the next daily
-# publication, which deploys the docs folder whole.
+# Rebuilds docs/data/calendar.json from the offices that publish the figures (W31 step 6, W81): the
+# Federal Reserve, BEA and China's statistics bureau, plus the BLS dates copied by hand once a year into
+# scripts/calendar-sources.json. FRED is asked to confirm the BLS dates; its key is an Actions secret and
+# is never printed. A source that cannot be read keeps its earlier entries, and the card says so. The
+# commit reaches GitHub Pages with the next daily publication, which deploys the docs folder whole.
+# The last step turns the job red, after the commit, when someone has to look: a source unread for two
+# weeks, a BLS date that FRED does not confirm, or copied dates that are running out.
 on:
   schedule:
     - cron: '20 2 * * 1'   # Mondays 02:20 UTC, 10:20 MYT
@@ -25,7 +27,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
-      - name: Rebuild the calendar from the official sources
+      - name: Rebuild the calendar from the publishers
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: node scripts/build-calendar.mjs --write
@@ -42,3 +44,5 @@ jobs:
           git add docs/data/calendar.json
           git commit -m "Refresh the release calendar from the official calendars (automated)"
           git push
+      - name: Fail when someone has to look
+        run: node scripts/build-calendar.mjs --check

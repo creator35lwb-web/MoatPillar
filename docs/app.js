@@ -352,9 +352,10 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
   function renderCalendar(node, data, calendar) {
     var section = node.querySelector('.calendar-section');
     var shown = calendarPresentation(calendar, data, new Date(), 5);
-    if (!shown.items.length) { section.hidden = true; return; }
-    section.hidden = false;
+    section.hidden = !shown.items.length && !shown.notices.length;
+    if (section.hidden) return;
     var list = section.querySelector('.calendar-list');
+    list.hidden = !shown.items.length;
     shown.items.forEach(function (item) {
       var li = el('li', 'calendar-item' + (item.status === 'done' ? ' is-done' : '') + (item.today ? ' is-today' : ''));
       li.appendChild(el('span', 'when', item.when));
@@ -370,8 +371,10 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
       }
       list.appendChild(li);
     });
-    section.querySelector('.calendar-sources').textContent = shown.sourceNames.length
-      ? 'Dates from ' + shown.sourceNames.join('; ') + '. Shown in Malaysia time.' : '';
+    // What the card is missing (W81): a source that could not be read, or a year that is not out yet.
+    var sources = section.querySelector('.calendar-sources');
+    shown.notices.forEach(function (notice) { sources.before(el('p', 'calendar-notice', notice)); });
+    sources.textContent = shown.sourceNames.length ? 'Dates from ' + shown.sourceNames.join('; ') + '. Shown in Malaysia time.' : '';
   }
 
   function render(data, calendar) {

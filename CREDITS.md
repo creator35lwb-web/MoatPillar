@@ -11,6 +11,7 @@ The workflow code in this repository fetches public data from these providers. T
 **Both editions**
 
 -   [Yahoo Finance](https://finance.yahoo.com/): prices of indices, commodities, currencies and watchlist stocks
+-   [US Bureau of Labor Statistics](https://www.bls.gov/schedule/), [US Bureau of Economic Analysis](https://www.bea.gov/news/schedule), [Federal Reserve](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) and [National Bureau of Statistics of China](https://www.stats.gov.cn/english/PressRelease/ReleaseCalendar/): the dates of scheduled releases
 
 **United States**
 
