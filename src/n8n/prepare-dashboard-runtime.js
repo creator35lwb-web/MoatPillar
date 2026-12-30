@@ -1,8 +1,8 @@
-// The list of releases as the file holds it: known fields only.
+// The list of releases as the file holds it: known fields only. A list without its newest ones has nothing in them.
 function listedReleases(list) {
   if (!list) return {status: 'failed', checked: [], gaps: [], pending: {}, notes: ['None listed: this brief kept no record of the step.'], items: [], memory: null};
-  const {status, checked, gaps, pending, notes, items, memory} = list;
-  return {status, checked, gaps, pending, notes, memory, items: items.map(({name, period, publisher, from, published, text, url}) =>
+  const {status, checked, gaps = [], pending = {}, notes, items, memory} = list;
+  return {status, checked, gaps, pending, notes, memory: memory && {days: {}, ...memory}, items: items.map(({name, period, publisher, from, published, text, url}) =>
     ({name, period, publisher, from, published, text, url: MP_BRIEF.httpUrl(url)}))};
 }
 

@@ -64,6 +64,17 @@ test('a brief that lists a release of every publisher is accepted, and credits t
   assert.deepEqual([department.name, department.note, department.statement.slice(0, 7)], ['US Bureau of Labor Statistics', 'accessed Dec 24, 2026', 'BLS.gov']);
 });
 
+test('a list of releases from before gaps, open figures and days were kept has a file without any, and it is accepted', async () => {
+  for (const edition of ['US', 'CN']) {
+    const {data} = await runFetch(edition, publishers(edition, RUN[edition]), RUN[edition]), {gaps, pending, memory: {days, ...memory}, ...list} = data.officialReleases;
+    const {payload} = writeBrief(edition, {...data, officialReleases: {...list, memory}}, {now: new Date(RUN[edition]).toISOString()});
+    assert.deepEqual([payload.officialReleases.gaps, payload.officialReleases.pending, payload.officialReleases.memory.days], [[], {}, {}]);
+    accepted(payload);
+    // The fetch itself writes all three, so there was something to leave out.
+    assert.deepEqual([gaps, pending, typeof days], [[], {}, 'object']);
+  }
+});
+
 test('as a file it is told apart from the briefs before it, and stands only under its own edition\'s name', () => {
   const file = (data, name, options = {}) => validateDashboardFile(JSON.stringify(data), name, {now: RUN.CN, ...options});
   for (const [edition, data] of Object.entries(BRIEFS)) {
