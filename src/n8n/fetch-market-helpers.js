@@ -19,7 +19,8 @@ function marketFetch(httpRequest) {
     health.failed.push({ source, code, msg });
     console.error('🔴 [MarketPulse][FETCH-FAIL] ' + source + ' :: ' + code + ' ' + msg);
   }
-  // One figure, under the name readers see when it is missing. `read` gives it, or throws what is wrong with the answer.
+  // One figure, under the name that brief-sections.js has for it when it is missing. `read` gives it, or throws what is
+  // wrong with the answer.
   async function figure(key, label, read) {
     expected++;
     try {

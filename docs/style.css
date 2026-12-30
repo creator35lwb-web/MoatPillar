@@ -419,6 +419,7 @@ section.card > .card-title { margin-bottom: 12px; }
 .brief-card .tile-value { margin-bottom: 10px; }
 .brief-card .tile-unit { margin-left: 10px; font-family: var(--sans); }
 .brief-text { margin: 0 0 10px; font-size: 15px; line-height: 1.6; max-width: 68ch; }
+.record-text { white-space: pre-line; }
 .brief-card .wisdom { margin: 14px 0 0; font-size: 17px; }
 .analysis-notice { font-size: var(--fs-sm); color: var(--muted); }
 

@@ -190,7 +190,7 @@ test('CLI explicit historical mode preserves recovery without asserting approval
 });
 test('CLI accepts a new brief beside one of the format before it, and names what each was checked as', t => {
   const dir = cliFixture(t), data = edition => join(dir, 'docs', 'data', `latest-${edition}.json`);
-  const { payload } = writeBrief('US', { figures: { unemployment: { at: '2026-08', value: 4.1 } }, _health: { status: 'OK', missing: [] } });
+  const { payload } = writeBrief('US', { figures: { gold: { at: '2026-08', value: 3500 } }, _health: { status: 'OK', missing: [] } });
   writeFileSync(data('us'), JSON.stringify(payload)); writeFileSync(data('cn'), JSON.stringify(approvedPayload('CN')));
   const run = spawnSync(process.execPath, [script], { cwd: dir, encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr);

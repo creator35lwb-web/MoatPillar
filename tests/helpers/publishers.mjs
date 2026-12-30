@@ -118,6 +118,9 @@ function dollarOf(now) {
   };
   return dollarTable(spoken(monday) + ', ' + new Date(monday).getUTCFullYear(), [120, 120.2, 120.3, 120.4, 120.16].map((value, i) => [spoken(monday - (7 - i) * DAY, true), value.toFixed(4)]));
 }
+// The Federal Reserve's page lists a change of its range once its first day has come.
+const RANGES = [[2026, [['December 10', 25, 0, '4.00-4.25'], ['September 17', 25, 0, '3.75-4.00']]], [2025, [['December 11', 0, 25, '3.50-3.75']]]];
+const rangesBy = now => RANGES.map(([year, changes]) => [year, changes.filter(([day]) => Date.parse(day + ', ' + year + ' UTC') <= now)]).filter(([, changes]) => changes.length);
 const GDP_CARD = {title: 'GDP (Third Estimate), 3rd Quarter 2026', released: 'December 23, 2026', path: '/news/2026/gdp-third-estimate', tiles: [['Q3 2026 (3rd)', '+3.1%'], ['Q2 2026', '+2.2%']],
   text: 'Real gross domestic product (GDP) increased at an annual rate of 3.1 percent in the third quarter of 2026 (July, August, and September), according to the third estimate released today by the U.S. Bureau of Economic Analysis (BEA).'};
 const INCOME_CARD = {title: 'Personal Income and Outlays, November 2026', released: 'December 23, 2026', path: '/news/2026/personal-income-november-2026', tiles: [['November 2026', '+0.3%']],
@@ -125,7 +128,7 @@ const INCOME_CARD = {title: 'Personal Income and Outlays, November 2026', releas
 const ORDINARY = {
   US: now => ({
     treasury: url => treasuryXml(weekdays(now, 5).filter(day => day.startsWith(url.slice(-6, -2) + '-' + url.slice(-2))).map((day, i) => [day, 4.5 + i / 100, 4.9 + i / 100])),
-    fedRange: fedChanges([[2026, [['December 10', 25, 0, '4.00-4.25'], ['September 17', 25, 0, '3.75-4.00']]], [2025, [['December 11', 0, 25, '3.50-3.75']]]]),
+    fedRange: fedChanges(rangesBy(now)),
     dollar: dollarOf(now), stress: stressTable(weekdays(now, 6).slice(0, -2).map((day, i) => [day, (-1.1 - i / 10).toFixed(2)])),
     gdp: beaCard(GDP_CARD), income: beaCard(INCOME_CARD), own: ownPageAmong([GDP_CARD, INCOME_CARD]),
     cpi: laborSeries('CUUR0000SA0', {'2026-11': 330, '2026-10': 329.5, '2025-12': 321, '2025-11': 320}), unemployment: laborSeries('LNS14000000', {'2026-11': 4.4, '2026-10': 4.3}),

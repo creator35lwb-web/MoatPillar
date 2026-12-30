@@ -689,7 +689,7 @@ test('China: prices and the PMI are the brief\'s own figures, and only for the m
     ['2026-12-08', '2026年10月份工业生产者出厂价格同比上涨5.7%环比上涨0.2%', 'old'], pmi]});
   assert.deepEqual(sentences(run), ['Consumer prices (CPI) rose 0.6% from a year earlier in November 2026.', 'Factory-gate prices (PPI) rose 5.3% from a year earlier in November 2026.',
     'Factory-gate prices (PPI), October 2026: released; see the publisher\'s page for the figures.',
-    'The manufacturing PMI was 49.4 in November 2026, the non-manufacturing index 49.7. Above 50 means growth on the month before.'], 'October never carries November\'s figure');
+    'The manufacturing PMI was 49.4 in November 2026, the non-manufacturing index 49.7.'], 'October never carries November\'s figure');
   assert.equal(new Set(Object.keys(news(run).memory.shown)).size, 4, 'each is on record by itself');
   // The brief's figure of January is not the one of January and February together.
   const spring = await china({rows: [['2027-03-09', '2027年1—2月份居民消费价格变动情况', 'both'], ['2027-02-09', '2027年1月份居民消费价格同比上涨0.6%', 'cpi']],

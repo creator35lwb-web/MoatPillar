@@ -4,7 +4,7 @@ const { figures, text, fail, hasTime, figure, finish, published } = marketFetch(
 const now = Date.now();
 
 await figure('yields', 'Treasury yields', () => treasuryYields(text, now));
-await figure('fedRange', 'Fed rate', async () => fedTargetRange(await text(FED_RANGE_URL)));
+await figure('fedRange', 'Fed target range', async () => fedTargetRange(await text(FED_RANGE_URL)));
 await figure('stress', 'financial stress', async () => stressIndex(await text(STRESS_URL), now));
 await figure('dollar', 'dollar index', async () => fedDollarIndex(await text(DOLLAR_URL), now));
 await figure('gold', 'gold', async () => monthlyAverage(await published(PRICES_FILE, 'Monthly prices'), 'gold', now));

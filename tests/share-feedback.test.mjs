@@ -45,7 +45,7 @@ test('button URLs: the edition opens on the dashboard, share opens Telegram, and
 });
 
 // The post of a run that read one figure, credited to its publisher.
-const post = edition => writeBrief(edition, {figures: {unemployment: {at: '2026-08', value: 4.1}}, _health: {status: 'OK', missing: []}});
+const post = edition => writeBrief(edition, {figures: {gold: {at: '2026-08', value: 3500}}, _health: {status: 'OK', missing: []}});
 
 test('every daily post carries the three button URLs, and the footer uses the same links', () => {
   for (const edition of ['US', 'CN']) {

@@ -61,7 +61,7 @@ test('the newer page stands: last month\'s release further down never replaces t
 // What a reader sees of them: the economy's rows, and the notice.
 function shown({data, now}) {
   const {message, payload} = writeBrief('CN', data, {now: new Date(now).toISOString()}), rows = payload.sections.find(({id}) => id === 'economy').rows;
-  return {message, payload, rows: rows.map(({name, label, value, note}) => [name ?? label, value, note])};
+  return {message, payload, rows: rows.map(({label, value, note}) => [label, value, note])};
 }
 
 // On the last day of a month its PMI is out, and its CPI and PPI follow about ten days later. Made-up December figures.
@@ -70,8 +70,8 @@ test('31 December: December\'s PMI stands beside November\'s CPI and PPI, each w
   const both = await chinaWith([[december, other(1)], [CPI, PPI, PMI]], {releases, day: '2026-12-31'});
   assert.deepEqual([monthly(both.data), health(both.data)], [{...NOVEMBER, pmi: {at: '2026-12', value: 50.2, nonMfg: 50.4}}, ['OK', []]]);
   const {message, rows} = shown(both);
-  assert.match(message, /\nConsumer prices <code>\+0\.6%<\/code> · Producer prices <code>\+5\.3%<\/code> <i>\(both Nov\)<\/i> · Factory survey <code>50\.2<\/code> <i>\(Dec\)<\/i> · /);
-  assert.deepEqual(rows.slice(0, 3), [['Consumer prices (CPI)', '+0.6%', 'Nov'], ['Producer prices (PPI)', '+5.3%', 'Nov'], ['Factory survey (PMI)', '50.2', 'Dec']]);
+  assert.ok(message.includes('\nConsumer prices, 12-month change <code>+0.6%</code> <i>(Nov 2026)</i>\nProducer prices, 12-month change <code>+5.3%</code> <i>(Nov 2026)</i>\nManufacturing PMI <code>50.2</code> <i>(Dec 2026)</i>\n<i>The PMI was above 50, '));
+  assert.deepEqual(rows, [['Consumer prices, 12-month change', '+0.6%', 'Nov 2026'], ['Producer prices, 12-month change', '+5.3%', 'Nov 2026'], ['Manufacturing PMI', '50.2', 'Dec 2026']]);
   // The page with November's prices is refused: the PMI stays, and the two others are named.
   const half = await chinaWith([[december, other(1)], refused], {releases, day: '2026-12-31'});
   assert.deepEqual([monthly(half.data), health(half.data)], [{cpi: undefined, ppi: undefined, pmi: {at: '2026-12', value: 50.2, nonMfg: 50.4}}, ['DEGRADED', ['consumer prices', 'producer prices']]]);
@@ -101,7 +101,7 @@ test('a release whose figure cannot be read is named as missing, and no older mo
     assert.deepEqual([data.figures.ppi, health(data)], [undefined, ['DEGRADED', ['producer prices']]]);
   }
   for (const body of ['<p>页面维护中</p>', survey(11, 4.94, 49.7), new Error('HTTP 404')]) {
-    assert.deepEqual(health((await chinaWith([[CPI, PPI, PMI]], {releases: {t20261130_3: body}})).data), ['DEGRADED', ['factory survey']]);
+    assert.deepEqual(health((await chinaWith([[CPI, PPI, PMI]], {releases: {t20261130_3: body}})).data), ['DEGRADED', ['manufacturing PMI']]);
   }
   // The second index alone may be missing: only the releases' sentence shows it.
   assert.deepEqual((await chinaWith([[CPI, PPI, PMI]], {releases: {t20261130_3: survey(11, 49.4, 4.97)}})).data.figures.pmi, {at: '2026-11', value: 49.4});
@@ -120,7 +120,7 @@ test('a release that is dated after today gives no figure yet, and the month bef
 test('a release\'s page is opened on the bureau\'s own website only', async () => {
   const away = listing(CPI, PPI, PMI).replaceAll('./202611/', 'https://example.org/'), now = Date.parse('2026-12-29T08:30:30Z');
   const {data, asked} = await runFetch('CN', publishers('CN', now, {list: [away]}), now);
-  assert.deepEqual([health(data), asked.some(url => url.includes('example.org'))], [['DEGRADED', ['factory survey']], false]);
+  assert.deepEqual([health(data), asked.some(url => url.includes('example.org'))], [['DEGRADED', ['manufacturing PMI']], false]);
 });
 
 test('a title that gives the figure is read as it stands: up, down or flat', async () => {
@@ -132,21 +132,20 @@ test('a title that gives the figure is read as it stands: up, down or flat', asy
 
 test('an older page that is refused costs only what stood on it', async () => {
   const {data, listed} = await chinaWith([[CPI], refused]);
-  assert.deepEqual([monthly(data), listed.length, health(data)], [{...NOVEMBER, ppi: undefined, pmi: undefined}, 2, ['DEGRADED', ['producer prices', 'factory survey']]]);
+  assert.deepEqual([monthly(data), listed.length, health(data)], [{...NOVEMBER, ppi: undefined, pmi: undefined}, 2, ['DEGRADED', ['producer prices', 'manufacturing PMI']]]);
 });
 
 test('when no monthly figure can be read, the brief names all three, and no yearly one takes their place', async () => {
   for (const pages of [[refused], []]) {
     const run = await chinaWith(pages);
     assert.equal(run.listed.length, pages.length ? 1 : 4, 'at most four pages');
-    assert.deepEqual([monthly(run.data), health(run.data)], [{cpi: undefined, ppi: undefined, pmi: undefined}, ['DEGRADED', ['consumer prices', 'producer prices', 'factory survey']]]);
-    const {message, payload, rows} = shown(run);
-    assert.match(message, /\n\n⚠️ <b>PARTIAL DATA<\/b> - not available for this brief: consumer prices, producer prices, factory survey\.\n\n/);
-    assert.deepEqual(rows.map(([name]) => name), ['GDP', 'Unemployment']);
-    assert.deepEqual(payload.health, {status: 'DEGRADED', missing: ['consumer prices', 'producer prices', 'factory survey']}, 'the dashboard keeps the same record');
-    // What is explained is only what is shown.
-    assert.match(message, /<i>Prices and GDP: the change on a year earlier\.<\/i>/);
-    assert.doesNotMatch(message, /A factory survey above 50/);
+    assert.deepEqual([monthly(run.data), health(run.data)], [{cpi: undefined, ppi: undefined, pmi: undefined}, ['DEGRADED', ['consumer prices', 'producer prices', 'manufacturing PMI']]]);
+    const {message, payload} = writeBrief('CN', run.data, {now: new Date(run.now).toISOString()});
+    assert.match(message, /\n\n⚠️ <b>PARTIAL DATA<\/b> - not available for this brief: consumer prices, producer prices, manufacturing PMI\.\n\n/);
+    assert.deepEqual(payload.health, {status: 'DEGRADED', missing: ['consumer prices', 'producer prices', 'manufacturing PMI']}, 'the dashboard keeps the same record');
+    // The World Bank's figures of a year stand in a section of their own, and what is explained is only what is shown.
+    assert.ok(!payload.sections.some(({id}) => id === 'economy') && !message.includes('ECONOMY') && !message.includes('PMI was'));
+    assert.deepEqual(payload.sections.find(({id}) => id === 'background').rows.map(({label, note}) => [label, note]), [['Real GDP, yearly change', '2025 on 2024'], ['Unemployment rate, modeled ILO estimate', '2025']]);
   }
 });
 

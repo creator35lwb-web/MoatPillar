@@ -15,7 +15,7 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 const at = iso => Date.parse(iso) / 1000;
 const clock = iso => ({context: {Date: clockAt(Date.parse(iso))}});
 // What a brief says of a stored record. One figure is enough for one to be published.
-const RUN = {figures: {unemployment: {at: '2026-08', value: 4.1}}, _health: {status: 'OK', missing: []}};
+const RUN = {figures: {gold: {at: '2026-08', value: 3500}}, _health: {status: 'OK', missing: []}};
 const preBetaCall = (date, marketTime) => ({date, sentiment: 'Cautiously Bearish', confidence: 'High', verdict: 'PASS', marketTime, claims: []});
 const preBetaGrade = (priorDate, actualChange, result) =>
   ({priorDate, scoredDate: priorDate, priorSentiment: 'Cautiously Bearish', actualChange, result, band: 0.25});
@@ -49,7 +49,7 @@ test('deploy replay: the beta ignores the calls before it, then grades its own f
   const first = writeBrief('US', RUN, {state, now: '2026-10-12T13:00:20Z'});
   assert.doesNotMatch(first.message, /calls right/);
   assert.deepEqual(first.payload.history, [{date: '2026-10-12', sentiment: 'Bearish', result: null}]);
-  assert.deepEqual([first.payload.phase, first.payload.trackRecord], ['beta', {status: 'paused', since: '', upTo: ''}]);
+  assert.deepEqual([first.payload.phase, first.payload.trackRecord], ['beta', {status: 'paused', since: '', upTo: '', hits: 0, misses: 0, flat: 0}]);
 
   // 09:00 New York, Tue Oct 13: Monday's close grades the beta's first call.
   const tue = {...groundTruth('US'), sp500Change: '-0.60%', ...marketAt('US', at('2026-10-12T20:00:00Z'))};
@@ -63,8 +63,8 @@ test('deploy replay: the beta ignores the calls before it, then grades its own f
   assert.match(next.previousAnalysis, /^On 2026-10-12 your sentiment was Bearish/);
   verify('US', validAnalysis('US'), {data: next, state, ...clock('2026-10-13T13:00:10Z')});
   const second = writeBrief('US', RUN, {state, now: '2026-10-13T13:00:20Z'});
-  assert.match(second.message, /🎯 <b>TRACK RECORD<\/b>\n1 of 1 calls right, up to Oct 13\. /);
-  assert.deepEqual([second.payload.trackRecord.since, second.payload.trackRecord.upTo], ['2026-10-12', '2026-10-13']);
+  assert.match(second.message, /🎯 <b>TRACK RECORD<\/b>\nDaily AI calls are paused\. The figures below cover past calls only\.\n1 of 1 calls right, up to Oct 13\.\n/);
+  assert.deepEqual(second.payload.trackRecord, {status: 'paused', since: '2026-10-12', upTo: '2026-10-13', hits: 1, misses: 0, flat: 0});
   assert.deepEqual(second.payload.history.map(h => [h.date, h.result]), [['2026-10-12', 'hit'], ['2026-10-13', null]]);
 });
 
@@ -84,7 +84,7 @@ test('the weekly report restates the beta record only', async () => {
   };
   assert.match(await weekly({}), /^📅 <b>MoatPillar Weekly<\/b> · Sep 6 to Sep 12 · <i>Beta<\/i>/);
   assert.doesNotMatch(await weekly({}), /calls|🎯/);
-  assert.match(await weekly({phase: 'beta'}), /The AI's calls: Tue Sep 8 Cautiously Bearish ✅\n🎯 1 of 1 calls right, up to Sep 8\. /);
+  assert.match(await weekly({phase: 'beta'}), /The AI's calls: Tue Sep 8 Cautiously Bearish ✅\n🎯 Daily AI calls are paused\. The figures below cover past calls only\.\n1 of 1 calls right, up to Sep 8\./);
 });
 
 test('the dashboard contract accepts the phase and start date, and rejects anything else', () => {

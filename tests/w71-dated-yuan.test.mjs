@@ -15,7 +15,7 @@ const RATES = [['2026-12-07', 1.0865, 7.2423], ['2026-12-08', 1.0846, 7.2381], [
   ['2026-12-11', 1.082, 7.2284], ['2026-12-14', 1.0754, 7.1966], ['2026-12-15', 1.0733, 7.1896], ['2026-12-16', 1.0704, 7.1843],
   ['2026-12-17', 1.0711, 7.1818], ['2026-12-18', 1.0704, 7.1757], ['2026-12-21', 1.0707, 7.1782], ['2026-12-22', 1.069, 7.1692],
   ['2026-12-23', 1.0678, 7.1575], ['2026-12-24', 1.0695, 7.1433], ['2026-12-28', 1.0677, 7.1355], ['2026-12-29', 1.0662, 7.1143]];
-const SOURCE = ', calculated from European Central Bank rates';
+const SOURCE = 'a cross-rate, calculated from the European Central Bank\'s euro rates';
 // What the bank's file holds in an afternoon: every working day before `day`.
 const before = day => RATES.filter(([date]) => date < day);
 
@@ -23,7 +23,7 @@ const before = day => RATES.filter(([date]) => date < day);
 async function yuanOn(day, answer = ecbRates(before(day)), hhmm = '16:30') {
   const now = Date.parse(day + 'T' + hhmm + ':30+08:00'), {data, asked} = await runFetch('CN', publishers('CN', now, {yuan: answer}), now);
   const {message, payload} = writeBrief('CN', data, {now: new Date(now).toISOString()});
-  return {data, asked, message, payload, row: payload.sections.find(({id}) => id === 'markets').rows.find(({label}) => label === 'USD/CNY')};
+  return {data, asked, message, payload, row: payload.sections.find(({id}) => id === 'markets').rows.find(({label}) => label === 'Yuan per US dollar')};
 }
 const line = ({row}) => row && [row.value, row.change, row.text ?? row.note];
 
@@ -38,8 +38,8 @@ test('December\'s briefs with the bank\'s rates: every line names its days, and 
   };
   for (const [day, [level, change, words]] of Object.entries(cases)) {
     const run = await yuanOn(day), arrow = {'+': '▲ ', '-': '▼ '}[change[0]] ?? '• ';
-    assert.deepEqual(line(run), [level, change, words + SOURCE], day);
-    assert.ok(run.message.includes('\nUSD/CNY <code>' + level + '</code> ' + arrow + change + '\n<i>' + words + SOURCE + '</i>\n'), run.message);
+    assert.deepEqual(line(run), [level, change, words + ' · ' + SOURCE], day);
+    assert.ok(run.message.includes('\nYuan per US dollar <code>' + level + '</code> ' + arrow + change + '\n<i>' + words + ' · ' + SOURCE + '</i>\n'), run.message);
   }
 });
 
@@ -67,13 +67,13 @@ test('no printed direction can come from the bank\'s own rounding', async () => 
 
 test('in the evening the bank\'s file holds the day itself, and the line follows the file', async () => {
   const rates = ecbRates(RATES);
-  assert.deepEqual(line(await yuanOn('2026-12-29', rates, '23:30')), ['6.673', '-0.2%', 'Yuan stronger against the dollar · Dec 28 to Dec 29' + SOURCE]);
-  assert.deepEqual(line(await yuanOn('2026-12-28', rates, '23:30')), ['6.683', '+0.1%', 'Yuan weaker against the dollar · Dec 24 to Dec 28' + SOURCE], 'a rate dated after the run is not read');
+  assert.deepEqual(line(await yuanOn('2026-12-29', rates, '23:30')), ['6.673', '-0.2%', 'Yuan stronger against the dollar · Dec 28 to Dec 29 · ' + SOURCE]);
+  assert.deepEqual(line(await yuanOn('2026-12-28', rates, '23:30')), ['6.683', '+0.1%', 'Yuan weaker against the dollar · Dec 24 to Dec 28 · ' + SOURCE], 'a rate dated after the run is not read');
 });
 
 test('across the turn of the year both dates are named', async () => {
   const run = await yuanOn('2027-01-05', ecbRates([['2026-12-31', 1.07, 7.1], ['2027-01-04', 1.07, 7.15]]));
-  assert.deepEqual(line(run), ['6.682', '+0.7%', 'Yuan weaker against the dollar · Dec 31 to Jan 4' + SOURCE]);
+  assert.deepEqual(line(run), ['6.682', '+0.7%', 'Yuan weaker against the dollar · Dec 31 to Jan 4 · ' + SOURCE]);
 });
 
 test('a rate that is missing or old is never replaced by another day', async () => {
@@ -82,8 +82,8 @@ test('a rate that is missing or old is never replaced by another day', async () 
   for (const [rows, level, day] of [[RATES.slice(-2, -1), '6.683', 'Dec 28'], [[...before('2026-12-19'), RATES.at(-2)], '6.683', 'Dec 28'],
     [[['2026-12-24', 1.0695, 7.1433], ['2026-12-28', 10.677, 7.1355]], '6.679', 'Dec 24']]) {
     const run = await yuanOn('2026-12-29', ecbRates(rows));
-    assert.deepEqual([line(run), run.data._health.missing], [[level, undefined, day + SOURCE], []]);
-    assert.ok(run.message.includes('\nUSD/CNY <code>' + level + '</code> <i>(' + day + SOURCE + ')</i>\n'));
+    assert.deepEqual([line(run), run.data._health.missing], [[level, undefined, day + ', ' + SOURCE], []]);
+    assert.ok(run.message.includes('\nYuan per US dollar <code>' + level + '</code> <i>(' + day + ', ' + SOURCE + ')</i>\n'));
   }
   for (const [rows, reason] of [[before('2026-12-19'), 'the newest figure is from 2026-12-18'], [[], 'no dated figure in the answer'],
     [[['2026-12-24', 1.0695, 7.1433], ['2026-12-28', 1.0677, 71.355]], 'the figures of 2026-12-24 and 2026-12-28 do not fit together']]) {
@@ -91,13 +91,13 @@ test('a rate that is missing or old is never replaced by another day', async () 
     assert.deepEqual([row, data._health.missing, data._health.failed[0].msg], [undefined, ['yuan'], reason]);
     assert.match(message, /PARTIAL DATA<\/b> - not available for this brief: yuan\./, 'the brief names what is missing');
   }
-  assert.deepEqual(line(await yuanOn('2026-12-25', ecbRates(before('2026-12-19')))), ['6.704', '0.0%', 'Yuan steady against the dollar · Dec 17 to Dec 18' + SOURCE], 'seven days old is still shown, with its date');
+  assert.deepEqual(line(await yuanOn('2026-12-25', ecbRates(before('2026-12-19')))), ['6.704', '0.0%', 'Yuan steady against the dollar · Dec 17 to Dec 18 · ' + SOURCE], 'seven days old is still shown, with its date');
 });
 
 test('a day without one of the two currencies is no day', async () => {
   const file = ecbRates(before('2026-12-29'));
   assert.deepEqual(line(await yuanOn('2026-12-29', file.replace('currency="CNY" rate="7.1355"', 'currency="CNY" rate="N/A"'))),
-    ['6.679', '-0.4%', 'Yuan stronger against the dollar · Dec 23 to Dec 24' + SOURCE]);
+    ['6.679', '-0.4%', 'Yuan stronger against the dollar · Dec 23 to Dec 24 · ' + SOURCE]);
 });
 
 test('an answer that is no list of rates leaves the line out, and the bank is credited only for a rate that is shown', async () => {
@@ -106,7 +106,7 @@ test('an answer that is no list of rates leaves the line out, and the bank is cr
   for (const answer of ['<html>Too many requests</html>', {error: 'not found'}, 'null', '', refused]) {
     const run = await yuanOn('2026-12-29', answer);
     assert.deepEqual([run.row, run.data._health.missing, credited(run)], [undefined, ['yuan'], [false, false]]);
-    assert.doesNotMatch(run.message, /USD\/CNY|Yuan /);
+    assert.doesNotMatch(run.message, /Yuan /);
   }
 });
 
@@ -119,7 +119,7 @@ const page = vm.runInNewContext(['el', 'row', 'showTrend'].map(pageFunction).joi
 
 test('the page: a zero in a table, in the trend tile and in the watchlist has no direction', () => {
   for (const [change, move, look] of [['+0.00%', '0.00%', 'change'], ['-0.00%', '0.00%', 'change'], ['+0.01%', '+0.01%', 'change up'], ['-0.01%', '-0.01%', 'change down'], ['N/A', 'N/A', 'change']]) {
-    const [, level, cell] = page.row('USD/CNY', '6.683', {change, period: 'Dec 24 to Dec 28' + SOURCE}).children;
+    const [, level, cell] = page.row('USD/CNY', '6.683', {change, period: 'Dec 24 to Dec 28, ' + SOURCE}).children;
     assert.deepEqual([level.textContent, cell.textContent, cell.className.trim()], ['6.683', move, look], change);
   }
   const tile = distance => {

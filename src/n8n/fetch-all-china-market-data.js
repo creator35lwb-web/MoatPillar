@@ -9,7 +9,7 @@ await figure('gold', 'gold', async () => monthlyAverage(await published(PRICES_F
 const { nbs, listing } = await readNbsList({ text, fail, hasTime, now });
 await figure('cpi', 'consumer prices', () => nbsChange('cpi', nbs.cpi, text));
 await figure('ppi', 'producer prices', () => nbsChange('ppi', nbs.ppi, text));
-await figure('pmi', 'factory survey', () => nbsSurvey(nbs.pmi, text));
+await figure('pmi', 'manufacturing PMI', () => nbsSurvey(nbs.pmi, text));
 await figure('gdp', 'GDP', async () => yearlyFigure(await text(WORLD_BANK_URL + 'NY.GDP.MKTP.KD.ZG' + WORLD_BANK_ROWS)));
 await figure('unemployment', 'unemployment', async () => yearlyFigure(await text(WORLD_BANK_URL + 'SL.UEM.TOTL.ZS' + WORLD_BANK_ROWS)));
 

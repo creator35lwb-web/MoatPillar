@@ -48,7 +48,7 @@ const RUN = {US: Date.parse('2026-12-24T13:00:30Z'), CN: Date.parse('2026-12-28T
 const briefOf = async edition => writeBrief(edition, (await runFetch(edition, publishers(edition, RUN[edition]), RUN[edition])).data, {now: new Date(RUN[edition]).toISOString()}).payload;
 
 test('each section is a card, in the order of the brief, with the pages to look things up after the releases', async () => {
-  for (const [edition, cards] of Object.entries({US: ['Rates', 'Global financial stress', 'Markets', 'Economy'], CN: ['Rates', 'Markets', 'Economy']})) {
+  for (const [edition, cards] of Object.entries({US: ['Rates', 'Global financial stress', 'Markets', 'Economy'], CN: ['Rates', 'Markets', 'Economy', 'Annual background']})) {
     const payload = await briefOf(edition), node = pageOf(payload);
     assert.deepEqual(node.querySelector('.brief-grid').find('h2').map(({textContent}) => textContent), cards);
     assert.deepEqual(node.parts.map(({className}) => className), ['brief-grid', 'news-section', 'card brief-card', 'record-text', 'footer']);
@@ -61,13 +61,13 @@ test('each section is a card, in the order of the brief, with the pages to look 
   }
 });
 
-test('every figure stands on the page with its long name, its change and its day', async () => {
+test('every figure stands on the page with its name, its change and its day', async () => {
   for (const edition of ['US', 'CN']) {
     const payload = await briefOf(edition), node = pageOf(payload), rows = payload.sections.flatMap(({rows: list = []}) => list), shown = node.find('ledger-row');
     assert.equal(shown.length, rows.length);
-    rows.forEach(({label, name = label, value, change, note = '', text = ''}, i) => {
+    rows.forEach(({label, value, change, note = '', text = ''}, i) => {
       const cell = kind => shown[i].querySelector('.' + kind);
-      assert.deepEqual([cell('label').textContent, cell('value').textContent, cell('row-text')?.textContent ?? ''], [name + note, value, text]);
+      assert.deepEqual([cell('label').textContent, cell('value').textContent, cell('row-text')?.textContent ?? ''], [label + note, value, text]);
       if (change) assert.deepEqual([cell('change').textContent, cell('change').className], [change, 'change ' + {'+': 'up', '-': 'down'}[change[0]]]);
     });
     for (const {day, value, text, ask} of payload.sections.filter(({id}) => id !== 'record')) {
@@ -90,7 +90,7 @@ test('links lead to the published addresses and open apart from the page; any ot
 
 test('the credits stand as each publisher asks: the day we read it, its licence, its own sentence', async () => {
   const footer = pageOf(await briefOf('US')).querySelector('.footer');
-  assert.equal(footer.parts[0].textContent, 'Sources: Federal Reserve · US Treasury · Office of Financial Research, accessed Dec 24 · US Bureau of Economic Analysis · World Bank, CC BY 4.0 · US Bureau of Labor Statistics, accessed Dec 24');
+  assert.equal(footer.parts[0].textContent, 'Sources: Federal Reserve · US Treasury · Office of Financial Research, accessed Dec 24, 2026 · US Bureau of Economic Analysis · World Bank, CC BY 4.0 · US Bureau of Labor Statistics, accessed Dec 24, 2026');
   assert.equal(footer.parts[1].textContent, 'BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.');
   assert.equal(pageOf(await briefOf('CN')).querySelector('.footer').parts.length, 1);
 });

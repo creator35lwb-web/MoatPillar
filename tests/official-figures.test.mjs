@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runFetch} from './helpers/fetch-node.mjs';
+import {writeBrief} from './helpers/n8n.mjs';
 import {ADDRESSES, COMMITTED, SERVED, beaCard, bondTable, dollarTable, fedChanges, laborSeries, pricesFile, publishers, refused, stressTable, treasuryXml, yearlyRows} from './helpers/publishers.mjs';
 
 // W80. The figures of a brief come from publishers that let everyone reuse them. Each is read in the publisher's own
@@ -73,7 +74,7 @@ test('the Federal Reserve\'s range is that of its newest change, whatever the or
   for (const [answer, reason] of [[fedChanges([[2006, [['June 29', 25, 0, '5.25']]]]), /^no rate change/], ['<h4>Policy tools</h4>', /^no rate change/],
     [fedChanges([[2026, [['December 10', 25, 0, '4.00-42.5']]]]), /^no rate change/], [fedChanges([[2026, [['December 10', 25, 0, '4.00-6.25']]]]), /^no usable range/],
     [fedChanges([[2026, [['December 10', 25, 0, '4.25-4.00']]]]), /^no usable range/], [fedChanges([[2026, [['Smarch 10', 25, 0, '4.00-4.25']]]]), /^no date in "Smarch 10"$/]]) {
-    await missing('US', 'Fed rate', {fedRange: answer}, reason);
+    await missing('US', 'Fed target range', {fedRange: answer}, reason);
   }
 });
 
@@ -171,7 +172,7 @@ test('China\'s yearly figures: the newest year that has one', async () => {
 });
 
 test('a brief without most of its figures is an outage, and one without some of them names each', async () => {
-  const LABELS = {US: {treasury: 'Treasury yields', fedRange: 'Fed rate', stress: 'financial stress', dollar: 'dollar index', gdp: 'GDP', cpi: 'consumer prices', unemployment: 'unemployment'},
+  const LABELS = {US: {treasury: 'Treasury yields', fedRange: 'Fed target range', stress: 'financial stress', dollar: 'dollar index', gdp: 'GDP', cpi: 'consumer prices', unemployment: 'unemployment'},
     CN: {bond: 'government bond yield', yuan: 'yuan', prices: 'gold', gdp: 'GDP', unemployment: 'unemployment'}};
   // Of nine figures six, and of eight five.
   for (const [edition, limit] of [['US', 6], ['CN', 5]]) {
@@ -188,6 +189,18 @@ test('a brief without most of its figures is an outage, and one without some of 
   }
 });
 
+test('a figure has one name: the fetch, the post and the page say the same is missing', async () => {
+  const PLACES = {US: ['treasury', 'fedRange', 'stress', 'dollar', 'prices', 'gdp', 'cpi', 'unemployment'], CN: ['bond', 'yuan', 'prices', 'list', 'gdp', 'unemployment']}, seen = {US: new Set(), CN: new Set()};
+  for (const [edition, places] of Object.entries(PLACES)) {
+    for (const place of places) {
+      const {data} = await read(edition, {[place]: place === 'list' ? [refused] : refused}), {message, payload} = writeBrief(edition, data, {now: new Date(RUN[edition]).toISOString()}), {missing: names} = data._health;
+      assert.deepEqual([payload.health, message.includes('⚠️ <b>PARTIAL DATA</b> - not available for this brief: ' + names.join(', ') + '.\n')], [{status: 'DEGRADED', missing: names}, true], edition + ' ' + place);
+      for (const name of names) seen[edition].add(name);
+    }
+  }
+  assert.deepEqual([seen.US.size, seen.CN.size], [9, 8], 'every figure was missing once');
+});
+
 test('a broken connection is tried again, and an answer that refuses is not', async () => {
   const flaky = failures => {
     let left = failures;
@@ -202,7 +215,7 @@ test('a broken connection is tried again, and an answer that refuses is not', as
   assert.deepEqual(same[2], same[0]);
   assert.match(twice.data._health.failed[0].msg, /no rate change/, 'the third answer was read');
   const thrice = await read('US', {fedRange: flaky(3)});
-  assert.deepEqual([thrice.asked.filter(url => url === ADDRESSES.US.fedRange).length, thrice.data._health.missing], [3, ['Fed rate']]);
+  assert.deepEqual([thrice.asked.filter(url => url === ADDRESSES.US.fedRange).length, thrice.data._health.missing], [3, ['Fed target range']]);
   const once = await read('US', {fedRange: refused});
   assert.deepEqual([once.asked.filter(url => url === ADDRESSES.US.fedRange).length, once.delays], [1, []]);
 });

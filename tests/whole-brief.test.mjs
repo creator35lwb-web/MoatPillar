@@ -90,7 +90,7 @@ for (const [edition, {file, now}] of Object.entries(EDITIONS)) {
 // One figure that may be shown and one that may not, for each market, from the request to the reader.
 test('followed through a run: the Treasury\'s 10-year yield and China\'s bond yield arrive, the S&P 500 and the CSI 300 are a link', async () => {
   const [us, cn] = await Promise.all([run('US'), run('CN')]);
-  for (const [result, start, label, value, note] of [[us, ADDRESSES.US.treasury, '10Y', '4.94%', 'Dec 29'], [cn, ADDRESSES.CN.bond, '10Y government bond', '1.62%', 'Dec 29']]) {
+  for (const [result, start, label, value, note] of [[us, ADDRESSES.US.treasury, '10-year Treasury', '4.94%', 'Dec 29'], [cn, ADDRESSES.CN.bond, '10-year government bond yield', '1.62%', 'Dec 29']]) {
     assert.ok(result.asked.some(url => url.startsWith(start)));
     assert.ok(result.sent[0].text.includes(label + ' <code>' + value + '</code>'));
     assert.deepEqual(published(result).sections[0].rows.filter(row => row.label === label).map(row => [row.value, row.note]), [[value, note]]);
@@ -105,14 +105,14 @@ test('followed through a run: the Treasury\'s 10-year yield and China\'s bond yi
   }
 });
 
-test('a paused call is no outage: the brief is whole, says that the call rests, and counts nothing for the day', async () => {
+test('a paused call is no outage: the brief is whole, says that the calls are paused, and counts nothing for the day', async () => {
   for (const edition of ['US', 'CN']) {
-    const paused = await run(edition), partial = await run(edition, {answers: {prices: refused}}), RESTS = 'The AI\'s daily call rests until we may use a yardstick for it.';
-    assert.ok(paused.sent[0].text.includes('1 of 2 calls right, up to Dec 30. ' + RESTS));
+    const paused = await run(edition), partial = await run(edition, {answers: {prices: refused}}), PAUSED = 'Daily AI calls are paused. The figures below cover past calls only.\n1 of 2 calls right, up to Dec 30.\n';
+    assert.ok(paused.sent[0].text.includes(PAUSED));
     assert.doesNotMatch(paused.sent[0].text, /OUTAGE|PARTIAL|UNAVAILABLE|withheld/);
     assert.deepEqual([published(paused).health.status, published(paused).trackRecord.status], ['OK', 'paused']);
     // A missing figure is told as such, beside the same record.
-    assert.ok(partial.sent[0].text.includes('⚠️ <b>PARTIAL DATA</b> - not available for this brief: gold') && partial.sent[0].text.includes(RESTS));
+    assert.ok(partial.sent[0].text.includes('⚠️ <b>PARTIAL DATA</b> - not available for this brief: gold') && partial.sent[0].text.includes(PAUSED));
     assert.equal(published(partial).health.status, 'DEGRADED');
     assert.deepEqual(published(partial).history, published(paused).history);
   }

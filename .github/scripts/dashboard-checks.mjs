@@ -69,7 +69,7 @@ function releaseMemory(memory, checks, ofFigures) {
   // A release that came out before the list began was never listed: null.
   entriesOf(memory.shown, `${path}.shown`, 200, time => time === null || isoTime(time), checks);
   entriesOf(memory.months, `${path}.months`, 10, month => nonempty(month, 20) && /^[A-Z][a-z]{2} \d{4}$/.test(month), checks);
-  if (ofFigures) entriesOf(memory.days, `${path}.days`, 40, (gaps, time) => isoTime(time) && Array.isArray(gaps) && gaps.length <= 10 && gaps.every(name => nonempty(name, 100)), checks);
+  if (ofFigures) entriesOf(memory.days, `${path}.days`, 40, (open, time) => isoTime(time) && Array.isArray(open) && open.length <= 20 && open.every(name => nonempty(name, 100)), checks);
 }
 export function officialReleases(releases, checks, { ofFigures = false } = {}) {
   const { fail, keys, strings, object } = checks;

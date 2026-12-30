@@ -1,5 +1,6 @@
 // Whom a brief credits (W80): every publisher that supplied one of its figures or releases, and nobody else. Each one
-// lets everyone reuse what it publishes; the terms, and the day we read them, are in CREDITS.md.
+// lets everyone reuse what it publishes; the terms, and the day we read them, are in CREDITS.md. The gate for the
+// published file runs this code too (W89).
 const MP_SOURCES = (function () {
   const CC_BY = {name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/'};
   // figures: what it supplies. publisher: the name its releases carry. accessed: it asks for the day we read it.
@@ -28,9 +29,12 @@ const MP_SOURCES = (function () {
   function credited(edition, {figures, releases, now}) {
     const listed = new Set((releases?.items ?? []).map(({publisher}) => publisher));
     // The brief's own day, in Malaysia.
-    const accessed = 'accessed ' + MP_BRIEF.spoken(new Date(now.getTime() + 8 * 3600000).toISOString().slice(0, 10), now);
+    const accessed = 'accessed ' + now.toLocaleDateString('en-US', {timeZone: 'Asia/Kuala_Lumpur', month: 'short', day: 'numeric', year: 'numeric'});
     return SOURCES[edition].filter(({figures: keys = [], publisher}) => keys.some(key => figures[key]) || listed.has(publisher))
       .map(({name, url, licence, statement, accessed: dated}) => ({name, url, ...(dated ? {note: accessed} : {}), ...(licence ? {licence} : {}), ...(statement ? {statement} : {})}));
   }
-  return {credited};
+  // The publishers whose releases a brief of this edition may list, by the name that a release carries.
+  const releasedBy = edition => SOURCES[edition].map(({publisher}) => publisher).filter(Boolean);
+  return {credited, releasedBy};
 })();
+if (typeof module !== 'undefined' && module.exports) module.exports = MP_SOURCES;

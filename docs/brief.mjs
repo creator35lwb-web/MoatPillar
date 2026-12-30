@@ -1,6 +1,6 @@
-// A brief's own cards (schema 3, W80). The published file holds its sections as the post prints them; the page has room
-// for the longer names. `el` and `row` are the page's builders.
-const ICONS = {rates: 'i-bank', stress: 'i-thermo', markets: 'i-grid', economy: 'i-economy', look: 'i-eye'};
+// A brief's own cards (schema 3, W80). The published file holds its sections in the words of the post. `el` and `row` are
+// the page's builders.
+const ICONS = {rates: 'i-bank', stress: 'i-thermo', markets: 'i-grid', economy: 'i-economy', background: 'i-clock', look: 'i-eye'};
 const SVG = 'http://www.w3.org/2000/svg';
 
 export function linkTo(el, {name, url}) {
@@ -26,8 +26,8 @@ function heading(el, id, title) {
 }
 function ledger(rows, {el, row}) {
   const table = el('div', 'ledger'), withChange = rows.some(({change}) => change);
-  for (const {label, name = label, value, change = '', note = '', text} of rows) {
-    const line = row(name, value, {period: note, ...(withChange ? {change} : {})});
+  for (const {label, value, change = '', note = '', text} of rows) {
+    const line = row(label, value, {period: note, ...(withChange ? {change} : {})});
     if (text) line.append(el('p', 'row-text', text));
     table.append(line);
   }

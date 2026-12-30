@@ -34,7 +34,7 @@ const CASES = {
   },
 };
 const STATUSES = ['delivered', 'quiet', 'partial', 'failed'];
-const SECTION = '📢 <b>OFFICIAL RELEASES</b> · <i>since the last brief</i>\n', AFTER = '\n\n🔎 <b>LOOK IT UP</b>\n';
+const SECTION = '📢 <b>SELECTED OFFICIAL RELEASES</b> · <i>found since our last check</i>\n', AFTER = '\n\n🔎 <b>LOOK IT UP</b>\n';
 const UNAVAILABLE = '⚠️ <b>RELEASES UNAVAILABLE</b> - the official publishers could not be read for this brief.\n\n';
 const NOTES = {
   US: {
@@ -61,6 +61,9 @@ const post = (edition, status) => {
 };
 // In these cases neither publisher supplies a figure, so it is credited for a release or not at all.
 const CREDIT = {US: 'US Census Bureau', CN: 'National Bureau of Statistics of China (www.stats.gov.cn)'};
+// The figures that these cases take away, by the name that a notice has for them: in the US they wait for their release.
+const HELD = {US: ['GDP', 'consumer prices', 'unemployment'], CN: ['consumer prices', 'producer prices', 'manufacturing PMI']};
+const ALL = {US: ['Treasury yields', 'Fed target range', 'financial stress', 'dollar index', 'gold', 'oil', ...HELD.US], CN: ['government bond yield', 'yuan', 'gold', ...HELD.CN, 'GDP', 'unemployment']};
 const STATE = () => Object.fromEntries(['mpLedger', 'mpTrackRecord'].map(kept => [kept, Object.fromEntries(['US', 'CN'].map(edition => [edition,
   [{date: '2026-09-08', sentiment: 'Bearish', phase: 'beta', priorDate: '2026-09-08', scoredDate: '2026-09-09', result: 'hit', actualChange: '-1.11%'}]]))]));
 const written = (edition, data, options) => writeBrief(edition, data, {state: STATE(), now: RUN, ...options});
@@ -88,12 +91,13 @@ for (const edition of ['US', 'CN']) {
   }
 
   test(`${edition}: missing figures and missing releases are two separate notices`, async () => {
-    const health = {status: 'DEGRADED', missing: ['GDP', 'unemployment']}, named = '⚠️ <b>PARTIAL DATA</b> - not available for this brief: GDP, unemployment.\n\n';
-    const both = written(edition, {...(await CASES[edition].failed()).data, _health: health});
-    assert.ok(both.message.includes(named + UNAVAILABLE));
-    assert.deepEqual(both.payload.health, health, 'the releases are not counted among the figures');
-    const figuresOnly = written(edition, {...(await CASES[edition].quiet()).data, _health: health}).message;
-    assert.ok(figuresOnly.includes(named) && !figuresOnly.includes('RELEASES UNAVAILABLE'));
+    const named = names => '⚠️ <b>PARTIAL DATA</b> - not available for this brief: ' + names.join(', ') + '.\n\n';
+    const both = written(edition, (await CASES[edition].failed()).data);
+    assert.ok(both.message.includes(named(HELD[edition]) + UNAVAILABLE));
+    assert.deepEqual(both.payload.health, {status: 'DEGRADED', missing: HELD[edition]}, 'the releases are not counted among the figures');
+    // On a quiet day too: GDP of the end of 2025 is too old for September, and China's list names no prices of the month.
+    const {data} = await CASES[edition].quiet(), {gold, ...figures} = data.figures, figuresOnly = written(edition, {...data, figures}).message;
+    assert.ok(gold && figuresOnly.includes(named(edition === 'US' ? ['gold', 'GDP'] : ['gold', ...HELD.CN])) && !figuresOnly.includes('RELEASES UNAVAILABLE'));
   });
 
   test(`${edition}: apart from their section and their credit, the releases change nothing in a brief or in the record`, async () => {
@@ -141,7 +145,7 @@ for (const edition of ['US', 'CN']) {
     assert.equal(newsPresentation(first.payload).items[0].text, long[0].text);
     // Still too long: the post says how many there are, and that the dashboard has each of them.
     const many = Array.from({length: 40}, (_, i) => ({...long[0], name: 'A release with a rather long name, about one part of the economy, number ' + i})), second = await withReleases(many);
-    assert.ok(second.message.includes(SECTION + '40 in all. They are on the dashboard, each with its link.' + AFTER));
+    assert.ok(second.message.includes(SECTION + '40 in all, on the dashboard.' + NOTE + AFTER));
     assert.equal(newsPresentation(second.payload).items.length, 40);
     for (const shortened of [first, second]) {
       assert.ok(lengthOf(shortened.message) <= 4096);
@@ -166,16 +170,16 @@ for (const edition of ['US', 'CN']) {
 
   test(`${edition}: without any figure, the notice, the section and the source line agree, and nothing is published`, async () => {
     for (const status of STATUSES) {
-      const {data} = await CASES[edition][status](), {message, payload, logs} = written(edition, {...data, figures: {}, _health: {status: 'OUTAGE', missing: ['GDP']}});
+      const {data} = await CASES[edition][status](), {message, payload, logs} = written(edition, {...data, figures: {}, _health: {status: 'OUTAGE', missing: ['another name']}});
       assert.equal(payload, null, 'the dashboard keeps the brief before');
       assert.match(logs.join(), /\[PUBLISH-GUARD\] dashboard publish SKIPPED \(figures=0, health=OUTAGE\)/);
-      assert.ok(message.includes('🚨 <b>DATA OUTAGE</b> - most sources could not be read for this brief: GDP.\n\n'));
+      assert.ok(message.includes('🚨 <b>DATA OUTAGE</b> - most sources could not be read for this brief: ' + ALL[edition].join(', ') + '.\n\n'));
       assert.ok(message.includes(status === 'failed' ? UNAVAILABLE : post(edition, status).slice(2)), status);
       assert.ok(message.includes(status === 'delivered' ? '📎 <i>' + CREDIT[edition] + '</i>\n' : '<i>No source could be read for this brief.</i>\n'), status);
     }
     // A run that hands over nothing at all.
     const nothing = written(edition, {});
-    assert.ok(nothing.message.includes('🚨 <b>DATA OUTAGE</b> - most sources could not be read for this brief.\n\n' + UNAVAILABLE));
+    assert.ok(nothing.message.includes('🚨 <b>DATA OUTAGE</b> - most sources could not be read for this brief: ' + ALL[edition].join(', ') + '.\n\n' + UNAVAILABLE));
     assert.equal(nothing.payload, null);
   });
 }
@@ -196,10 +200,10 @@ test('US: a new month of the labour department\'s figures is a release, and its 
   const run = await fetchUs({previous, now: '2026-09-10T13:00:00Z', calendar: planned('2026-08', '2026-09-10T12:30:00Z')});
   const {message, payload} = written('US', run.data, {now: '2026-09-10T13:00:00Z'});
   assert.ok(message.includes('• Consumer prices (CPI): the Aug 2026 figure is out, shown under Economy. <a href="https://www.bls.gov/news.release/cpi.nr0.htm">BLS, Sep 10</a>\n<i>BLS links open the newest release.</i>' + AFTER));
-  assert.ok(message.includes('Consumer prices <code>+10.0%</code> · Unemployment <code>4.0%</code> <i>(both Aug)</i>'));
+  assert.ok(message.includes('Consumer prices, 12-month change <code>+10.0%</code> <i>(Aug 2026)</i>\nUnemployment rate <code>4.0%</code> <i>(Aug 2026)</i>'));
   // The credit of the department stands with the sentence that it asks for.
   const {statement} = payload.credits.find(({name}) => name === 'US Bureau of Labor Statistics');
-  assert.ok(message.includes('US Bureau of Labor Statistics, accessed Sep 10</i>\n<i>' + statement + '</i>'));
+  assert.ok(message.includes('US Bureau of Labor Statistics, accessed Sep 10, 2026</i>\n<i>' + statement + '</i>'));
 });
 
 test('a release sentence is text, never markup, and without a page of the publisher\'s neither the post nor the page has its figures', async () => {
@@ -266,7 +270,7 @@ test('the data contract refuses a list that contradicts itself, in a brief of ei
     return contractErrors('US', copy).join(' ');
   };
   for (const pending of [undefined, null, [], {gdp: 'late'}, {gdp: ''}]) assert.match(alone(releases => { releases.pending = pending; }), /officialReleases\.pending/, JSON.stringify(pending));
-  for (const days of [undefined, null, {soon: []}, {[RUN]: 'BEA'}, {[RUN]: ['']}, {[RUN]: Array(11).fill('BEA')}]) assert.match(alone(releases => { releases.memory.days = days; }), /officialReleases\.memory\.days/, JSON.stringify(days));
+  for (const days of [undefined, null, {soon: []}, {[RUN]: 'BEA'}, {[RUN]: ['']}, {[RUN]: Array(21).fill('BEA')}]) assert.match(alone(releases => { releases.memory.days = days; }), /officialReleases\.memory\.days/, JSON.stringify(days));
   assert.match(FORMATS[1][1]('US', {...withAi, officialReleases: lists.quiet.officialReleases}).join(' '), /officialReleases\.pending: unexpected field.*officialReleases\.memory\.days: unexpected field/);
   // A brief of official figures always has the list. Those published before W77 name their news feed, and those before
   // W76 name nothing: both stay valid.

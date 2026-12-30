@@ -301,7 +301,7 @@ const MP_RELEASES = (function () {
     {name: 'Factory-gate prices (PPI)', plural: true, title: /^工业生产者出厂价格/, figure: 'ppi'},
     {name: 'Manufacturing PMI', title: /^中国采购经理指数/, figure: 'pmi',
       sentence: ({value, nonMfg}, period) => 'The manufacturing PMI was ' + value.toFixed(1) + ' in ' + period
-        + (nonMfg ? ', the non-manufacturing index ' + nonMfg.toFixed(1) : '') + '. Above 50 means growth on the month before.'},
+        + (nonMfg ? ', the non-manufacturing index ' + nonMfg.toFixed(1) : '') + '.'},
     {name: 'Industrial output', title: /^规模以上工业增加值/, subject: '规模以上工业增加值'},
     {name: 'Retail sales', plural: true, title: /^社会消费品零售总额/, subject: '社会消费品零售总额'},
     {name: 'Fixed-asset investment', title: /^全国固定资产投资/, subject: '全国固定资产投资（不含农户）'},
@@ -427,7 +427,7 @@ const MP_RELEASES = (function () {
   // since: when the list began. shown: each release, and the time of the brief that first listed it, or null for one
   // that came out before the list began: no brief has listed it, and none will. months: the last month settled for
   // each labour figure. The first list starts from the brief before it, which had none.
-  // days: what each brief of the last days could not settle, for the Weekly.
+  // days: what each brief of the last days could not settle or place, for the Weekly.
   // doubt: what came out before this time may have been listed without the record saying so, because a brief in between
   // left no file, or because a part of the record is damaged. Only without a doubt is a release called missed (W83).
   const WEEKLY = 10 * DAY;
@@ -575,8 +575,8 @@ const MP_RELEASES = (function () {
 
     for (const {key} of listed) shown[key] ??= iso(now);
     const settled = events.filter(({settles}) => settles).map(({series, settles}) => [series.name, settles]);
-    const report = outcome({items, leftOut, coverage, record});
-    return {...report, memory: {since: iso(record.since), shown, months: {...record.months, ...Object.fromEntries(settled)}, days: {...record.days, [iso(now)]: report.gaps}}};
+    const report = outcome({items, leftOut, coverage, record}), open = [...report.gaps, ...new Set(leftOut.map(({series}) => series.name))];
+    return {...report, memory: {since: iso(record.since), shown, months: {...record.months, ...Object.fromEntries(settled)}, days: {...record.days, [iso(now)]: open}}};
   }
 
   // `text` reads an address and `published` a file of ours, `fail` records a source that could not be read, `hasTime`

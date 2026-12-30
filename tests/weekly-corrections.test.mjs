@@ -26,7 +26,7 @@ test('the Weekly of that week names the calls and their results, no market move,
   const now = Date.parse('2026-12-20T00:00:00Z'), state = weekState(), before = structuredClone(state);
   const {items: [{json: {message}}]} = await runCodeStep('Compose Weekly Report', {respond: publishers('weekly', now), now, state});
   assert.match(message, /^📅 <b>MoatPillar Weekly<\/b> · Dec 13 to Dec 19 · /);
-  assert.ok(message.includes('\nThe AI\'s calls: Tue Dec 15 Cautiously Bearish ✅ · Wed Dec 16 Cautiously Bearish ❌\n🎯 2 of 3 calls right, up to Dec 17. '), message);
+  assert.ok(message.includes('\nThe AI\'s calls: Tue Dec 15 Cautiously Bearish ✅ · Wed Dec 16 Cautiously Bearish ❌\n🎯 Daily AI calls are paused. The figures below cover past calls only.\n2 of 3 calls right, up to Dec 17.\n'), message);
   assert.doesNotMatch(message, /\d%|market moved|corrected/);
   assert.deepEqual(state, before);
 });

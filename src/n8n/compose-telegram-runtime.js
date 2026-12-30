@@ -1,7 +1,7 @@
 // The Telegram post (W80): the brief's sections, the releases and the credits. Every text is escaped here, where it
 // enters the message.
 function MP_COMPOSE(EDITION, {$input, $getWorkflowStaticData, Date: RuntimeDate, console}) {
-  const now = new RuntimeDate(), {figures, releases, health} = MP_BRIEF.readRun($input.all());
+  const now = new RuntimeDate(), {figures, releases, health} = MP_BRIEF.readRun(EDITION, $input.all(), now);
   const esc = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const italic = text => '<i>' + esc(text) + '</i>';
   function linked(url, label) {
@@ -31,27 +31,14 @@ function MP_COMPOSE(EDITION, {$input, $getWorkflowStaticData, Date: RuntimeDate,
 
   // ---- Sections ----
   const arrow = change => ({'+': '▲ ', '-': '▼ '}[change[0]] ?? '• ');
-  const cell = ({label, value, change}) => esc(label) + ' <code>' + esc(value) + '</code>' + (change ? ' ' + arrow(change) + esc(change) : '');
-  const bracket = (note, shared = '') => (note ? ' ' + italic('(' + shared + note + ')') : '');
-  const oneLineEach = rows => rows.map(row => cell(row) + bracket(row.note) + (row.text ? '\n' + italic(row.text) : '')).join('\n');
-  // Rates and the economy run on in one paragraph. Neighbours with the same note share it: "(both Nov)", "(all Dec 28)".
-  function inOneParagraph(rows) {
-    const groups = [];
-    for (const row of rows) {
-      const group = groups.at(-1);
-      if (group?.note === row.note) group.cells.push(cell(row)); else groups.push({note: row.note, cells: [cell(row)]});
-    }
-    return groups.map(({note, cells}) => cells.join(' · ') + bracket(note, {1: '', 2: 'both '}[cells.length] ?? 'all ')).join(' · ');
-  }
+  const rowLine = ({label, value, change, note, text}) => esc(label) + ' <code>' + esc(value) + '</code>' + (change ? ' ' + arrow(change) + esc(change) : '')
+    + (note ? ' ' + italic('(' + note + ')') : '') + (text ? '\n' + italic(text) : '');
   const linkLine = ({lead, items}) => esc(lead) + ': ' + items.map(({name, of, url}) => (of ? esc(of) + ' (' + linked(url, name) + ')' : linked(url, name))).join(' · ');
-  function sectionText({id, icon, title, day, value, rows, links, text, ask}) {
-    const lines = [icon + ' <b>' + esc(title.toUpperCase()) + '</b>' + (day ? ' · ' + italic(day) : '')];
-    if (rows) lines.push(['rates', 'economy'].includes(id) ? inOneParagraph(rows) : oneLineEach(rows));
-    if (links) lines.push(...links.map(linkLine));
+  // A post asks one question, the last one. The page has room for the others (W89).
+  function sectionText({id, icon, title, day, value, rows = [], links = [], text, ask}) {
     const figure = value ? '<code>' + esc(value) + '</code> ' : '';
-    if (text) lines.push(rows ? italic(text) : figure + esc(text));
-    if (ask) lines.push(italic(ask));
-    return lines.join('\n');
+    return [icon + ' <b>' + esc(title.toUpperCase()) + '</b>' + (day ? ' · ' + italic(day) : ''), ...rows.map(rowLine), ...links.map(linkLine),
+      text && (rows.length ? italic(text) : figure + esc(text)), id === 'look' && italic(ask)].filter(Boolean).join('\n');
   }
 
   // ---- Official releases since the last brief (W77) ----
@@ -60,15 +47,14 @@ function MP_COMPOSE(EDITION, {$input, $getWorkflowStaticData, Date: RuntimeDate,
   function releaseLine({name, period, from, text, url}, inFull) {
     return '• ' + (inFull ? esc(text.replaceAll(/\s+/g, ' ')) + ' ' + linked(url, from) : linked(url, [name, period].filter(Boolean).join(', ')) + ' · ' + esc(from));
   }
-  const releaseTitle = '📢 <b>OFFICIAL RELEASES</b> · <i>since the last brief</i>\n';
+  const releaseTitle = '📢 <b>SELECTED OFFICIAL RELEASES</b> · <i>found since our last check</i>\n';
   const releaseSection = inFull => releaseTitle + [...releases.items.map((item, i) => releaseLine(item, inFull && i < 3)), ...releases.notes.map(italic)].join('\n');
-  const releasePointer = () => releaseTitle + releases.items.length + ' in all. They are on the dashboard, each with its link.';
+  const releasePointer = () => releaseTitle + [releases.items.length + ' in all, on the dashboard.', ...releases.notes.map(italic)].join('\n');
 
   // ---- The post ----
-  const {grades} = MP_BRIEF.stored(EDITION, $getWorkflowStaticData), sections = MP_BRIEF.sections(EDITION, {figures, grades, now});
+  const calls = MP_BRIEF.summary(MP_BRIEF.stored(EDITION, $getWorkflowStaticData).grades), sections = MP_BRIEF.sections(EDITION, {figures, calls, now});
   const split = sections.findIndex(({id}) => id === 'look'), before = sections.slice(0, split).map(sectionText), after = sections.slice(split).map(sectionText);
-  const date = now.toLocaleDateString('en-US', {weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'});
-  const header = '🏛️ <b>MoatPillar</b> · ' + (EDITION === 'US' ? 'US' : 'China') + ' Daily Brief · <i>' + MP_PHASE.LABEL + '</i>\n' + italic(date);
+  const header = '🏛️ <b>MoatPillar</b> · ' + (EDITION === 'US' ? 'US' : 'China') + ' Daily Brief · <i>' + MP_PHASE.LABEL + '</i>\n' + italic(MP_BRIEF.dateLabel(now));
   const credits = MP_SOURCES.credited(EDITION, {figures, releases, now});
   const footer = ['ℹ️ <b>ABOUT THIS BRIEF</b>',
     credits.length ? '📎 ' + italic(credits.map(({name, note, licence}) => [name, note, licence?.name].filter(Boolean).join(', ')).join(' · ')) : italic('No source could be read for this brief.'),
