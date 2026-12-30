@@ -114,8 +114,22 @@ function shillerCapeFromE10(doc, price, now) {
   return { cape, value: cape.toFixed(1), month };
 }
 
+// The entries of a news feed, each with its raw title and link.
+function feedEntries(rssResponse) {
+  const tag = (block, name) => new RegExp(String.raw`<${name}>([\s\S]*?)</${name}>`).exec(block)?.[1] || '';
+  const blocks = rssResponse.match(/<item>[\s\S]*?<\/item>/g);
+  if (blocks) return blocks.map(block => ({ title: tag(block, 'title'), link: tag(block, 'link') }));
+  // No usable item blocks: keep the bare titles, without links. The first is the feed's own, and so is the one
+  // on its logo: on a quiet day "Google News" itself was printed as a headline (W76).
+  const titles = rssResponse.replace(/<image>[\s\S]*?<\/image>/, '').match(/<title>[^<]+<\/title>/g) || [];
+  return titles.slice(1).map(title => ({ title, link: '' }));
+}
+
+// Reads the headlines, and keeps the outcome so that a brief without news can say why (W76): delivered, empty
+// (the feed listed nothing) or filtered (it listed entries, none with a usable title). An answer that is not a
+// feed is an error, which the caller records like a refused request.
 function populateMarketHeadlines(results, rssResponse, stripAttribution = false) {
-  if (!rssResponse || typeof rssResponse !== 'string') return;
+  if (typeof rssResponse !== 'string' || !/<(?:rss|feed|rdf:RDF)[\s>]/i.test(rssResponse)) throw new Error('the answer is not a news feed');
   const cleanTitle = title => {
     const cleaned = String(title || '')
       .replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1')
@@ -128,28 +142,19 @@ function populateMarketHeadlines(results, rssResponse, stripAttribution = false)
   };
   const cleaned = [];
   const links = [];
-  for (const block of rssResponse.match(/<item>[\s\S]*?<\/item>/g) || []) {
+  const entries = feedEntries(rssResponse);
+  for (const entry of entries) {
     if (cleaned.length >= 8) break;
-    const titleMatch = /<title>([\s\S]*?)<\/title>/.exec(block);
-    const linkMatch = /<link>([\s\S]*?)<\/link>/.exec(block);
-    const title = titleMatch ? cleanTitle(titleMatch[1]) : '';
+    const title = cleanTitle(entry.title);
     if (title.length > 10) {
       cleaned.push(title);
-      const href = linkMatch ? linkMatch[1].replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1').trim() : '';
+      const href = entry.link.replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1').trim();
       links.push(/^https?:\/\//.test(href) ? href : null);
     }
   }
-  if (!cleaned.length) {
-    // Keep the existing title-only fallback when a feed has no usable item blocks.
-    const titles = rssResponse.match(/<title>([^<]+)<\/title>/g);
-    if (titles && titles.length > 1) {
-      for (let index = 1; index < Math.min(titles.length, 9); index++) {
-        const title = cleanTitle(titles[index]);
-        if (title.length > 10) { cleaned.push(title); links.push(null); }
-      }
-    }
-  }
+  results.newsFeedStatus = entries.length ? 'filtered' : 'empty';
   if (cleaned.length > 0) {
+    results.newsFeedStatus = 'delivered';
     results.headlinesList = cleaned;
     results.headlinesLinks = links;
     results.headlinesCount = cleaned.length;

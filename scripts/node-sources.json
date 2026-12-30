@@ -16,7 +16,7 @@
   },
   "Compose Telegram Message": {
     "file": "compose-telegram-message.js",
-    "includes": ["long-term-reading.js", "public-links.js", "record-phase.js", "compose-telegram-runtime.js"],
+    "includes": ["long-term-reading.js", "public-links.js", "record-phase.js", "source-credits.js", "compose-telegram-runtime.js"],
     "policy": true
   },
   "Sanitize Error": {
@@ -49,7 +49,7 @@
   },
   "Compose Telegram Message1": {
     "file": "compose-telegram-message1.js",
-    "includes": ["long-term-reading.js", "public-links.js", "record-phase.js", "compose-telegram-runtime.js"],
+    "includes": ["long-term-reading.js", "public-links.js", "record-phase.js", "source-credits.js", "compose-telegram-runtime.js"],
     "policy": true
   },
   "Verify AI Analysis": {
@@ -64,12 +64,12 @@
   },
   "Prepare Dashboard Data": {
     "file": "prepare-dashboard-data.js",
-    "includes": ["long-term-reading.js", "record-phase.js", "prepare-dashboard-runtime.js"],
+    "includes": ["long-term-reading.js", "record-phase.js", "source-credits.js", "prepare-dashboard-runtime.js"],
     "policy": true
   },
   "Prepare Dashboard Data1": {
     "file": "prepare-dashboard-data1.js",
-    "includes": ["long-term-reading.js", "record-phase.js", "prepare-dashboard-runtime.js"],
+    "includes": ["long-term-reading.js", "record-phase.js", "source-credits.js", "prepare-dashboard-runtime.js"],
     "policy": true
   },
   "Compose Weekly Report": {

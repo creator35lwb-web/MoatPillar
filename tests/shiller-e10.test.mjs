@@ -46,7 +46,7 @@ test('the published E10 file names Shiller, a month, and E10 = P / CAPE', () => 
 });
 
 test('the brief and the dashboard name the CAPE source the run used', () => {
-  const run = shillerSource => pipeline('US', validAnalysis('US'), { data: { ...groundTruth('US'), ...(shillerSource ? { shillerSource } : {}) } });
+  const run = shillerSource => pipeline('US', validAnalysis('US'), { data: { ...groundTruth('US'), shillerPE: '42.4', ...(shillerSource ? { shillerSource } : {}) } });
   const backup = run('Robert Shiller (shillerdata.com)');
   assert.match(backup.message, /Yahoo Finance · Robert Shiller \(shillerdata\.com\)<\/i>/);
   assert.doesNotMatch(backup.message, /multpl\.com/);

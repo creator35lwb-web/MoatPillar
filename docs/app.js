@@ -1,4 +1,4 @@
-import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey, presentationState, verificationPresentation} from './dashboard-state.mjs';
+import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey, newsPresentation, presentationState, verificationPresentation} from './dashboard-state.mjs';
 
 (function () {
   'use strict';
@@ -325,7 +325,10 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
     var h = data.health || {};
     var suspect = Array.isArray(h.suspect) ? h.suspect : [];
     var undated = undatedNotice(suspect);
-    var after = undated ? ' ' + undated : '';
+    // The news feed has its own notice: the status above counts readings only (W76).
+    var news = newsPresentation(data);
+    var missedNews = news?.status === 'failed' ? news.message : '';
+    var after = [undated, missedNews].filter(Boolean).map(function (notice) { return ' ' + notice; }).join('');
     suspect = suspect.filter(function (s) { return s.check !== 'session'; });
     if (h.status === 'OUTAGE') set('Data outage.', 'Most live sources failed to load this run. Values below may be missing.' + after);
     else if (h.status === 'DEGRADED') set('Partial data.', 'Some sources were unavailable this run.' + after);
@@ -340,7 +343,8 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
       });
       if (cross.length) parts.push('the two valuation measures disagree (' + cross.join(' vs ') + ')');
       set('Data check.', parts.join('; ') + '. Treat these readings with care until confirmed.' + after);
-    } else if (undated) set('Data check.', undated);
+    } else if (undated) set('Data check.', after.trim());
+    else if (missedNews) set('News unavailable.', missedNews);
   }
 
   function calendarFlag(item) {
@@ -523,7 +527,10 @@ import {additionalEvidence, calendarPresentation, citationEvidence, headlineKey,
         }
         list.appendChild(li);
       });
-    } else node.querySelector('.news-section').hidden = true;
+    } else {
+      node.querySelector('.news-section .hint').textContent = newsPresentation(data).message;
+      node.querySelector('.news-list').hidden = true;
+    }
 
     // Cited facts with no visible row elsewhere (for example watchlist changes).
     var visibleKeys = [];

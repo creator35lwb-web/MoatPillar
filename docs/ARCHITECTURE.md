@@ -56,6 +56,8 @@ Approved commentary then passes two editorial rules. `analysis-policy.js` remove
 
 Headline references retain their original `headline_N` identity when earlier items are missing. A reference must resolve to an actual bounded title. A source URL may be null; supplied links must use HTTP(S), and the dashboard labels unavailable links. Title existence does not validate the underlying story or the model's interpretation.
 
+A brief without headlines says why. The fetch records whether the news source delivered headlines, answered with an empty list, answered with entries that had no usable title, or failed (refused, timed out, or returned something that is not a feed). The post and the dashboard show that outcome apart from the notice about missing readings. `source-credits.js` then credits a source only when something in the brief came from it, so a source that failed, or answered with nothing usable, is not listed. When no source supplied anything, the post's source line reads "No usable data for this brief".
+
 ## Dashboard contract
 
 Each new edition file uses `schemaVersion: 2` and is stored at `docs/data/latest-us.json` or `docs/data/latest-cn.json`.
@@ -67,6 +69,8 @@ Each new edition file uses `schemaVersion: 2` and is stored at `docs/data/latest
 | `facts` | Usable source values keyed by stable fact identifiers |
 | `dashboard`, `screener`, `economic` | Displayed values agree with their published facts |
 | `news` | Explicit stable headline keys, actual titles, and nullable source links |
+| `newsCoverage` | Optional: the news source and its outcome (`delivered`, `empty`, `filtered`, `failed`, `unknown`); must agree with `news` and `sources` |
+| `sources` | Names of the sources that supplied something in this brief |
 | `analysis` | Approved qualitative content or the exact empty withheld sentinel |
 | `verification` | Version, approval status, checked claim count, and reason codes |
 | `history`, `trackRecord` | Retained historical ledger information; not retroactively approved |
