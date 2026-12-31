@@ -148,7 +148,7 @@ const MP_RELEASES = (function () {
 
   // The statement's own words, from the page of that day (W90). Until they are read, the release goes by its title.
   function decision(html, event) {
-    const page = plain(html), [, day] = /(\w+ \d{1,2}, \d{4}) Federal Reserve issues FOMC statement/.exec(page) ?? [];
+    const page = plain(html), [, day] = /([A-Z][a-z]{2,8} \d{1,2}, \d{4}) Federal Reserve issues FOMC statement/.exec(page) ?? [];
     if (dayIn(day) !== event.day) throw new Error('its page is not the statement of that day');
     const [, words] = /decided to ((?:maintain|raise|lower) the target range for the federal funds rate [^.]{5,120} percent)/.exec(page) ?? [];
     if (!words) throw new Error('the decision was not found in the statement');
