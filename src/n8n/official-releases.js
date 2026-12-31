@@ -188,7 +188,7 @@ const MP_RELEASES = (function () {
     const [, way, less, rate, span, year] = says.exec(opening) ?? [], [, quarter, month, of] = US_PERIOD.exec(title) ?? [];
     const estimate = /\((\w+) Estimate\)/.exec(title)?.[1].toLowerCase(), stage = /^the (\w+) estimate /.exec(closing)?.[1];
     if (!span || span !== (QUARTERS[quarter - 1] ?? month) || (year ?? of) !== of || (stage ?? estimate) !== estimate) return null;
-    const beside = Number.parseFloat(tile[1]), said = less ? 0 : Number((way === 'de' ? '-' : '') + rate);
+    const beside = Number.parseFloat(tile[1]), sign = way === 'de' ? -1 : 1, said = less ? 0 : sign * Number(rate);
     if (!Number.isNaN(beside) && beside !== said) return null;
     const more = A_PERIOD.test(second) ? null : also?.exec(second)?.[0];
     return opening + (stage ? ' (' + stage + ' estimate)' : '') + (more ? '; ' + more : '') + '.';
@@ -218,24 +218,29 @@ const MP_RELEASES = (function () {
     if (due) return {kind: 'due', due};
     return card.next > card.day || plans.some(({day}) => day > card.day) ? null : {kind: 'open'};
   }
-  // The hour of a release: by its own page, else by our calendar's entry for that day. Undefined: neither says.
-  async function hourFound({series, url}, card, plans, {text, hasTime, fail}) {
+  // From when on a release counts as out: from the hour on its own page, else from the one our calendar plans for that
+  // day, else from the end of the day in New York. Null: its page is about another release, or another day. The brief
+  // states an hour only if the publisher does: a plan says when a release was due, not when it came out (W90).
+  async function outSince(event, card, plans, {text, hasTime, fail}) {
     try {
-      if (url && hasTime()) return hourOf(await askTwice(() => text(url), hasTime), card);
-    } catch (e) { fail('BEA ' + series.name + ' release', e); }
-    return plans.find(({day}) => day === card.day)?.time;
+      if (event.url && hasTime()) {
+        const hour = hourOf(await askTwice(() => text(event.url), hasTime), card);
+        if (hour) Object.assign(event, timed(hour, NEW_YORK));
+        return hour;
+      }
+    } catch (e) { fail('BEA ' + event.series.name + ' release', e); }
+    return plans.find(({day}) => day === card.day)?.time ?? event.until;
   }
-  // One page's newest release, and what is left open. A release counts once its hour has passed for certain, or, without
-  // an hour, when the day is over in New York. Until then it is held, on no record, and tried again in the next brief.
+  // One page's newest release, and what is left open. Until its hour has passed for certain a release is held, on no
+  // record, and tried again in the next brief.
   async function beaRelease(series, run) {
     const {text, calendar, record, now} = run, card = beaPage(await text(series.page)), plans = plansOf(series, calendar), held = {events: [], issue: {kind: 'held'}};
     const event = release(series, feedPeriod('BEA', card), dated(card.day, NEW_YORK), {url: card.link, text: beaWords(series, card)});
     if (!series.title.test(card.title) || !event.period) throw new Error('the page does not show a release of this statistic');
     if (event.from > now) return held;
     if (isNew(event, {...record, now})) {
-      const hour = await hourFound(event, card, plans, run);
-      if (hour === null || (hour ?? event.until) > now) return held;
-      if (hour) Object.assign(event, timed(hour, NEW_YORK));
+      const out = await outSince(event, card, plans, run);
+      if (out === null || out > now) return held;
     }
     return {events: [event], issue: behind(card, plans, now)};
   }
