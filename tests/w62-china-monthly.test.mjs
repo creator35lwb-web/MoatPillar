@@ -96,6 +96,26 @@ test('a title that tells the change in words: the figure comes from the release\
   }
 });
 
+// L's W90: a right title proves nothing about the words below it.
+test('a figure on a release\'s own page counts only for the month in its title', async () => {
+  const told = ['2026-12-09', '2026年11月份工业生产者出厂价格同比涨幅回落', 't20261209_9'];
+  const page = (first, second = first) => '<h1>' + PMI[1] + '</h1><p>' + first + '，制造业采购经理指数（ PMI ）为 49.4% ，比上月上升 0.1 个百分点。</p><p>' + second + '，非制造业商务活动指数为 49.7% 。</p>';
+  const prices = month => pageOf(told[1], month + '，全国工业生产者出厂价格同比上涨 5.3% ，');
+  const read = async (survey, change) => { const {data} = await chinaWith([[CPI, told, PMI]], {releases: {[PMI[2]]: survey, [told[2]]: change}}), {ppi, pmi} = data.figures; return [pmi?.at, pmi?.value, pmi?.nonMfg, ppi?.at, ppi?.value, data._health.missing]; };
+  const whole = ['2026-11', 49.4, 49.7, '2026-11', 5.3, []], right = [page('11 月份'), prices('2026 年 11 月份')];
+  assert.deepEqual(await read(...right), whole);
+  assert.deepEqual(await read(page('2026 年 11 月份'), prices('11 月份')), whole, 'with its year and without');
+  assert.deepEqual(await read(page('11 月份，受假期影响'), prices('11 月份')), whole, 'with other words in between');
+  // Under the right title the words of another month, or of a year before. Without a title, words without a month.
+  for (const [month, titled] of [['10 月份', true], ['1 月份', true], ['2025 年 11 月份', true], ['', false]]) {
+    const under = (html, [, title]) => (titled ? html : html.replace(title, ''));
+    assert.deepEqual(await read(under(page(month), PMI), right[1]), [undefined, undefined, undefined, '2026-11', 5.3, ['manufacturing PMI']], month);
+    assert.deepEqual(await read(right[0], under(prices(month), told)), ['2026-11', 49.4, 49.7, undefined, undefined, ['producer prices']], month);
+  }
+  // The second index alone may be another month's.
+  assert.deepEqual(await read(page('11 月份', '10 月份'), right[1]), ['2026-11', 49.4, undefined, '2026-11', 5.3, []]);
+});
+
 test('a release whose figure cannot be read is named as missing, and no older month takes its place', async () => {
   const title = '2026年12月份工业生产者出厂价格同比涨幅回落';
   for (const body of ['<p>页面维护中</p>', pageOf(title, '全国工业生产者出厂价格同比上涨 53% ，'), new Error('HTTP 404')]) {

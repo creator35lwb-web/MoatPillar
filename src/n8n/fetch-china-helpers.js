@@ -39,12 +39,18 @@ function yearlyFigure(answer) {
 }
 
 const NBS_URL = 'https://www.stats.gov.cn/sj/zxfb/';
+// Whether the month that a release's page names last before `index` is the one in its title. A right title proves nothing
+// about the words below it (W90). The bureau puts the month right before each figure: "12 月份，制造业采购经理指数…".
+function namesMonth(words, index, at) {
+  const [, year = at.slice(0, 4), month] = [...words.slice(0, index).matchAll(/(?:(\d{4}) ?年 ?)?(\d{1,2}) ?月/g)].at(-1) ?? [];
+  return year + '-' + twoDigits(month) === at;
+}
 // The year-on-year change stated after `subject` in a title or sentence of the statistics bureau, spaces removed:
 // "同比下降2.3%，降幅…" gives -2.3, "同比由上月下降0.9%转为上涨0.5%" gives 0.5 and "同比持平" gives 0.
-// Null when it is told in words only ("同比降幅收窄").
-function nbsYearOnYear(text, subject) {
+// Null when it is told in words only ("同比降幅收窄"), or on the page of the release about `at` for another month.
+function nbsYearOnYear(text, subject, at) {
   const start = text.indexOf(subject + '同比');
-  if (start < 0) return null;
+  if (start < 0 || (at && !namesMonth(text, start, at))) return null;
   const clause = text.slice(start + subject.length + 2).split(/[，,；;。]|环比/)[0].split('转为').at(-1);
   if (clause.startsWith('持平')) return 0;
   const [, direction, value] = /^(上涨|下降)(\d+(?:\.\d+)?)%/.exec(clause) || [];
@@ -107,15 +113,15 @@ async function nbsPage(release, text) {
 // release's own page, in its first sentence.
 async function nbsChange(kind, release, text) {
   const { at, yoy } = release ?? {};
-  const stated = yoy ?? nbsYearOnYear(stripTags(await nbsPage(release, text)).replaceAll(/\s+/g, ''), '全国' + NBS_SUBJECTS[kind]);
+  const stated = yoy ?? nbsYearOnYear(stripTags(await nbsPage(release, text)).replaceAll(/\s+/g, ''), '全国' + NBS_SUBJECTS[kind], at);
   return { at, value: usable(stated, -15, 15), page: release.url };
 }
-// The PMI release page reads "制造业采购经理指数（PMI）为 50.1%" and "非制造业商务活动指数为 50.2%".
+// The PMI release page reads "12 月份，制造业采购经理指数（PMI）为 50.1%" and "12 月份，非制造业商务活动指数为 50.2%".
 async function nbsSurvey(release, text) {
   // Whitespace is collapsed first, so each optional gap is at most one space and the match stays linear.
-  const words = stripTags(await nbsPage(release, text)).replaceAll(/\s+/g, ' ');
-  const [, factories] = /(?<!非)制造业采购经理指数 ?[（(] ?PMI ?[）)] ?为 ?(\d+(?:\.\d+)?) ?%/.exec(words) ?? [];
-  const [, others] = /非制造业商务活动指数为 ?(\d+(?:\.\d+)?) ?%/.exec(words) ?? [];
+  const words = stripTags(await nbsPage(release, text)).replaceAll(/\s+/g, ' '), ofMonth = found => (found && namesMonth(words, found.index, release.at) ? found[1] : undefined);
+  const factories = ofMonth(/(?<!非)制造业采购经理指数 ?[（(] ?PMI ?[）)] ?为 ?(\d+(?:\.\d+)?) ?%/.exec(words));
+  const others = ofMonth(/非制造业商务活动指数为 ?(\d+(?:\.\d+)?) ?%/.exec(words));
   const survey = { at: release.at, value: usable(factories, 30, 70), page: release.url };
   return decimal(others) >= 30 && decimal(others) <= 70 ? { ...survey, nonMfg: Number(others) } : survey;
 }

@@ -143,16 +143,21 @@ const MP_RELEASES = (function () {
   }
 
   // The words of a feed's entry, or null. A right title proves nothing about the words below it, so they count only where
-  // they name the statistic and the month (W90). The Census Bureau's summary ends where its table begins.
+  // they name the statistic, and its month and year before any other (W90). The Census Bureau's summary ends where its
+  // table begins.
+  const A_MONTH = new RegExp(String.raw`\b(${MONTHS.join('|')})\b(?: (\d{4}))?`);
   function feedWords({title, description}, {publisher, says}, {period}) {
     if (publisher === 'Federal Reserve') return title + '.';
     const words = plain(description.replace(/^<p>/, '').split(/<p>|<\/p>/)[0]).replaceAll(/[*°]/g, '');
-    return period && says.test(words) && words.includes(period.split(' ')[0]) ? words : null;
+    const [month, year] = period?.split(' ') ?? [], [, named, of = year] = A_MONTH.exec(words) ?? [];
+    return named && named === month && of === year && says.test(words) ? words : null;
   }
 
-  // The statement's own words. Until its page is read, the release goes by its title.
+  // The statement's own words, from the page of that day (W90). Until they are read, the release goes by its title.
   function decision(html, event) {
-    const [, words] = /decided to ((?:maintain|raise|lower) the target range for the federal funds rate [^.]{5,120} percent)/.exec(plain(html)) ?? [];
+    const page = plain(html), [, day] = /(\w+ \d{1,2}, \d{4}) Federal Reserve issues FOMC statement/.exec(page) ?? [];
+    if (dayIn(day) !== event.day) throw new Error('its page is not the statement of that day');
+    const [, words] = /decided to ((?:maintain|raise|lower) the target range for the federal funds rate [^.]{5,120} percent)/.exec(page) ?? [];
     if (!words) throw new Error('the decision was not found in the statement');
     event.text = 'The Federal Open Market Committee decided to ' + words + '.';
   }
