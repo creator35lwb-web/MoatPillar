@@ -6,7 +6,8 @@ name: Release calendar refresh
 # is never printed. A source that cannot be read keeps its earlier entries, and the card says so. The
 # commit reaches GitHub Pages with the next daily publication, which deploys the docs folder whole.
 # The last step turns the job red, after the commit, when someone has to look: a source unread for two
-# weeks, a BLS date that FRED does not confirm, or copied dates that are running out.
+# weeks, a date in China's table that cannot be read, a BLS date that FRED does not confirm, or copied
+# dates that are running out.
 on:
   schedule:
     - cron: '20 2 * * 1'   # Mondays 02:20 UTC, 10:20 MYT

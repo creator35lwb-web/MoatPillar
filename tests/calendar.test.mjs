@@ -95,7 +95,7 @@ test('the dashboard lists the next items in Malaysia time and marks what was rel
 });
 
 test('the card passes on what the calendar says is missing', () => {
-  const notices = ['The Federal Reserve could not be read on 4 Jan. Its dates are from 28 Dec.', 'China’s statistics bureau had listed no 2027 dates by 4 Jan.'];
+  const notices = ['The Federal Reserve could not be read on 4 Jan. Its dates are from 28 Dec.', 'On 4 Jan we found no 2027 dates from China’s statistics bureau.'];
   const at = new Date('2026-10-14T13:30:00Z');
   assert.deepEqual(calendarPresentation({...handSourced, notices}, null, at).notices, notices);
   assert.deepEqual(calendarPresentation({events: [], notices}, null, at), {items: [], sourceNames: [], notices});
