@@ -149,6 +149,8 @@ test('the page\'s file says the same as the post: every figure, change, day, sen
     // The next brief may not go back behind a figure of this one, so the record keeps the period of each.
     const newest = Object.fromEntries(Object.entries(FIGURES[edition]).map(([key, {at}]) => [key, at]));
     assert.deepEqual(payload.officialReleases, {...LIST[edition], memory: {...MEMORY, plans: {}, newest}});
+    const later = brief(edition, {officialReleases: {...LIST[edition], memory: {...MEMORY, newest: {gold: '2026-09', stranger: '2026-09'}}}}).payload.officialReleases.memory.newest;
+    assert.deepEqual(later, {...newest, stranger: '2026-09'}, 'a newer period takes the place of the older one, and one that is not shown today stays');
     // The calls behind the record, with their results. What the market did on those days is an index's figure.
     assert.deepEqual(payload.history.map(({date, sentiment, result}) => [date, sentiment, result]), CALLS.map(({date, sentiment, result}) => [date, sentiment, result ?? null]));
     assert.deepEqual([payload.phase, payload.trackRecord], ['beta', {status: 'paused', since: '2026-12-21', upTo: '2026-12-28', hits: 2, misses: 1, flat: 1}]);

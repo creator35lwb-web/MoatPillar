@@ -35,12 +35,14 @@ function history(calls, { fail, object, text, keys }) {
   });
 }
 // "Census Bureau, Dec 23": who released it, and the day on which it came out there. "BLS, scheduled for Jan 8": the day
-// for which it was planned, where nobody says when it came out. A remark can follow in brackets.
-const ZONES = { US: 'America/New_York', CN: 'Asia/Shanghai' };
+// for which it was planned, where nobody says when it came out. An earlier post may have had it. That the last brief
+// missed it can be said only of a day that the publisher names.
+const ZONES = { US: 'America/New_York', CN: 'Asia/Shanghai' }, REPEATED = ' (may repeat an earlier post)', MISSED = ' (missed by the last brief)';
 function hasByline({ from, publisher, published }, edition) {
-  const [byline] = String(from).split(' ('), timeZone = isoDate(published) ? 'UTC' : ZONES[edition];
-  if (published === null) return byline === publisher + ', scheduled for ' + /[A-Z][a-z]{2} \d{1,2}$/.exec(byline)?.[0];
-  return byline === publisher + ', ' + new Date(published).toLocaleDateString('en-US', { timeZone, month: 'short', day: 'numeric' });
+  const [planned] = /scheduled for [A-Z][a-z]{2} \d{1,2}(?= \(|$)/.exec(from) ?? [], timeZone = isoDate(published) ? 'UTC' : ZONES[edition];
+  if (published === null) return !!planned && ['', REPEATED].some(remark => from === publisher + ', ' + planned + remark);
+  const day = new Date(published).toLocaleDateString('en-US', { timeZone, month: 'short', day: 'numeric' });
+  return ['', REPEATED, MISSED].some(remark => from === publisher + ', ' + day + remark);
 }
 // Each release is one of a publisher that this edition may list, and was out when the brief was written.
 function releases(list, { edition, generatedAt }, checks) {

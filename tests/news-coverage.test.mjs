@@ -275,6 +275,12 @@ test('the data contract refuses a list that contradicts itself, in a brief of ei
   for (const pending of [undefined, null, [], {gdp: 'late'}, {gdp: ''}]) assert.match(alone(releases => { releases.pending = pending; }), /officialReleases\.pending/, JSON.stringify(pending));
   for (const days of [undefined, null, {soon: []}, {[RUN]: 'BEA'}, {[RUN]: ['']}, {[RUN]: Array(21).fill('BEA')}]) assert.match(alone(releases => { releases.memory.days = days; }), /officialReleases\.memory\.days/, JSON.stringify(days));
   assert.match(FORMATS[1][1]('US', {...withAi, officialReleases: lists.quiet.officialReleases}).join(' '), /officialReleases\.pending: unexpected field.*memory\.days: unexpected field.*memory\.plans: unexpected field.*memory\.newest: unexpected field/);
+  // The labour department names no hour. Those briefs gave the planned one as the time of its release.
+  const labor = releases => { Object.assign(releases.items[0], {publisher: 'BLS', from: 'BLS, Sep 10', published: '2026-09-10T12:30:00.000Z'}); };
+  assert.match(alone(labor, 'delivered'), /items\[0\]\.published: must be null/);
+  const planned = earlier(lists.delivered);
+  labor(planned.officialReleases);
+  assert.deepEqual(FORMATS[1][1]('US', planned), []);
   // A lost time is written as one only since then.
   const lost = releases => { releases.memory.shown = {'GDP|x': 'before ' + RUN}; };
   assert.equal(alone(lost), '');

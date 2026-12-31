@@ -182,10 +182,12 @@ test('a release names its publisher and the day it came out there, and the labou
   accepted(data);
   assert.deepEqual(items.map(({from, published}) => [from, published]), [['Federal Reserve, Dec 23', '2026-12-24T04:30:00.000Z'], ['BLS, scheduled for Dec 23', null], ['BLS, scheduled for Dec 23', null], ['BEA, Dec 23', '2026-12-23T13:30:00.000Z'], ['BEA, Dec 23', '2026-12-23T13:30:00.000Z']]);
   const with1 = (i, change) => check({...data, officialReleases: {...data.officialReleases, items: items.map((one, k) => (k === i ? {...one, ...change} : one))}}, 'US').errors;
-  assert.deepEqual([with1(0, {from: 'Federal Reserve, Dec 23 (may repeat an earlier post)'}), with1(1, {from: 'BLS, scheduled for Dec 23 (may repeat an earlier post)'})], [[], []], 'with a remark');
+  assert.deepEqual([with1(0, {from: 'Federal Reserve, Dec 23 (may repeat an earlier post)'}), with1(0, {from: 'Federal Reserve, Dec 23 (missed by the last brief)'}), with1(1, {from: 'BLS, scheduled for Dec 23 (may repeat an earlier post)'})], [[], [], []], 'with a remark');
   for (const [i, change, field] of [[0, {from: 'Federal Reserve, Dec 24'}, 'from'], [0, {from: 'Federal Reserve'}, 'from'], [0, {from: 'BEA, Dec 23'}, 'from'], [0, {from: 'Federal Reserve, Dec 23 at last'}, 'from'], [0, {published: '2026-12-22'}, 'from'],
-    [0, {published: '2026-12-02'}, 'from'], [0, {published: null}, 'published'], [1, {from: 'BLS, scheduled for soon'}, 'from'], [1, {from: 'BLS, scheduled for'}, 'from'],
-    // What nobody says is not made up: neither a moment nor a day (W90).
+    [0, {published: '2026-12-02'}, 'from'], [0, {published: null}, 'published'], [1, {from: 'BLS, scheduled for soon'}, 'from'], [1, {from: 'BLS, scheduled for'}, 'from'], [1, {from: 'BLS, scheduled for undefined'}, 'from'], [1, {from: 'BLS, undefined'}, 'from'],
+    [0, {from: 'Federal Reserve, Dec 23 (at last)'}, 'from'], [0, {from: 'Federal Reserve, Dec 23 (missed by the last brief) (may repeat an earlier post)'}, 'from'], [0, {from: 7}, 'from'], [1, {from: 'BLS, scheduled for Dec 23 (on time)'}, 'from'], [1, {from: undefined}, 'from'],
+    // What nobody says is not made up: neither a moment nor a day, nor that a brief missed it (W90).
+    [1, {from: 'BLS, scheduled for Dec 23 (missed by the last brief)'}, 'from'],
     [1, {from: 'BLS, Dec 23'}, 'from'], [1, {published: '2026-12-23'}, 'published'], [1, {published: '2026-12-23T13:30:00.000Z'}, 'published'], [1, {from: 'BLS, Dec 23', published: '2026-12-23T13:30:00.000Z'}, 'published'], [1, {published: undefined}, 'published']]) {
     assert.ok(with1(i, change).some(error => error.startsWith(`officialReleases.items[${i}].${field}: must`)), JSON.stringify([change, with1(i, change)]));
   }
@@ -199,7 +201,8 @@ test('the period of each figure is on record, so that no later brief goes back b
       rejected(edition, one => { delete one.officialReleases.memory.newest[key]; }, `officialReleases.memory.newest.${key}: must be the period of the figure`);
       rejected(edition, one => { one.officialReleases.memory.newest[key] = '2026-01'; }, `officialReleases.memory.newest.${key}: must be the period of the figure`);
     }
-    for (const newest of [undefined, null, [], {extra: 'soon'}, {extra: '2026-1'}, {extra: 7}, {extra: null}]) rejected(edition, one => { one.officialReleases.memory.newest = newest; }, 'officialReleases.memory.newest');
+    for (const newest of [undefined, null, []]) rejected(edition, one => { one.officialReleases.memory.newest = newest; }, 'officialReleases.memory.newest');
+    for (const extra of ['soon', '2026-1', '2026-Q5', 7, null]) rejected(edition, one => { one.officialReleases.memory.newest.extra = extra; }, 'officialReleases.memory.newest: holds an invalid entry');
     // That of a figure which this brief does not show is carried on.
     accepted({...data, officialReleases: {...data.officialReleases, memory: {...data.officialReleases.memory, newest: {...data.officialReleases.memory.newest, extra: '2026-Q3'}}}});
   }

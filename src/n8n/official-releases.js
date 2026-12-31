@@ -26,7 +26,8 @@ const MP_RELEASES = (function () {
   // The last day of a period of the brief's figures: 2026-12-29, 2026-11, 2026-Q3 or 2025. NaN: it is none.
   function endOf(at) {
     const [, year, quarter, month = 12, day] = /^(\d{4})(?:-Q([1-4])|-(0[1-9]|1[0-2])(?:-(\d\d))?)?$/.exec(at) ?? [];
-    return day ? Date.parse(at) : lastDay(Number(year), quarter ? quarter * 3 : Number(month));
+    if (day) return Date.parse(at);
+    return lastDay(Number(year), quarter ? quarter * 3 : Number(month));
   }
   // No figure goes back (W90). An answer that is older than what an earlier brief had is an old page, and no news.
   const wentBack = (key, figures, {newest}) => figures[key]?.at < newest[key];
@@ -294,7 +295,8 @@ const MP_RELEASES = (function () {
     const plans = plansFor(series, run), plan = plans.find(one => one.at === at), due = firstDay(plans.filter(one => one.at > at && one.time <= now));
     if (plan?.time > now) return {events: [], issue: {kind: 'held'}};
     const issue = due ? {kind: 'due', due} : null, event = laborEvent(series, {at, plan, where: !issue && at === figure.at ? ', shown under Economy' : '', settled, now});
-    if (since === 0 && !(now - timeOf(record.shown[event.key]) < RERUN)) return {events: [], issue};
+    const listedToday = now - timeOf(record.shown[event.key]) < RERUN;
+    if (since === 0 && !listedToday) return {events: [], issue};
     if (!plan) fail('BLS ' + series.name, new Error('its release cannot be dated'));
     return {events: [event], issue};
   }
@@ -472,7 +474,7 @@ const MP_RELEASES = (function () {
   const isMap = value => typeof value === 'object' && value !== null && !Array.isArray(value);
   const mapOf = (value, valid) => Object.fromEntries(Object.entries(isMap(value) ? value : {}).filter(([key, entry]) => valid(entry, key)));
   // A time on record, or NaN. Only this form is one: Date.parse finds a year in nearly any words.
-  const timeOf = text => (typeof text === 'string' ? Date.parse(/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?Z$/.exec(text)?.[0]) : NaN);
+  const timeOf = text => (typeof text === 'string' ? Date.parse(/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?Z$/.exec(text)?.[0]) : Number.NaN);
   // An entry whose time cannot be read, or lies after the brief that wrote it, still says that a brief listed the
   // release. It stays as "before" that brief: no time is made up for it, and the Weekly counts it in no week (W90).
   const BEFORE = /^before /, listedAt = entry => timeOf(entry.replace(BEFORE, ''));
@@ -523,10 +525,11 @@ const MP_RELEASES = (function () {
   }
 
   // What a reader would otherwise misread: an older release should have been in an earlier brief.
-  function remark({key, from, until}, {last, doubt, shown}) {
+  // Nobody says whether a planned day was kept, so no brief is said to have missed what was planned for it (W90).
+  function remark({key, from, until, planned}, {last, doubt, shown}) {
     if (known(shown[key])) return '';
     if (from < doubt) return ' (may repeat an earlier post)';
-    return until <= last ? ' (missed by the last brief)' : '';
+    return until <= last && !planned ? ' (missed by the last brief)' : '';
   }
 
   // What the brief publishes of a release. Without a page of the publisher's there is no evidence, so its figures are left
