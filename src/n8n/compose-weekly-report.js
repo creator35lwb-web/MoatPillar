@@ -46,19 +46,20 @@ function releases(edition, brief) {
     [without.length, 'No brief on record for ' + namesOf(without) + '.'])];
 }
 
-// The calls of the week and what became of those that were due. The market's own change is not shown.
+// The calls of the week, what became of those that were due, and the score so far. The market's own change is not shown.
+// A week without a call says nothing of calls: the page keeps the record.
 const MARK = { hit: '✅', miss: '❌', flat: '⚪ too flat to judge' };
 function called({ calls, grades }) {
   const resultOf = new Map(grades.map(({ priorDate, result }) => [priorDate, result]));
   const lines = calls.filter(({ date }) => thisWeek(date)).map(({ date, sentiment }) => weekday(date) + ' ' + esc(sentiment || 'no verdict') + ' ' + (MARK[resultOf.get(date)] ?? '(not judged)'));
-  return lines.length ? ['The AI\'s calls: ' + lines.join(' · ')] : [];
+  const score = grades.length ? ['🎯 ' + esc(MP_BRIEF.record({ calls: MP_BRIEF.summary(grades), now }).text)] : [];
+  return lines.length ? ['The AI\'s calls: ' + lines.join(' · '), ...score] : [];
 }
 
 const editions = [['US', '🇺🇸 <b>US</b>', 'latest-us.json'], ['CN', '🇨🇳 <b>China</b>', 'latest-cn.json']], parts = [];
 for (const [edition, title, file] of editions) {
   const kept = MP_BRIEF.stored(edition, $getWorkflowStaticData);
-  const record = kept.grades.length ? ['🎯 ' + esc(MP_BRIEF.record({ calls: MP_BRIEF.summary(kept.grades), now }).text)] : [];
-  parts.push([title, ...releases(edition, await published(file, 'Last published brief')), ...called(kept), ...record].join('\n'));
+  parts.push([title, ...releases(edition, await published(file, 'Last published brief')), ...called(kept)].join('\n'));
 }
 
 // The next seven days on our calendar of official dates. An event without an hour, such as a meeting, has its own day.

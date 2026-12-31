@@ -157,8 +157,8 @@ const MP_BRIEF = (function () {
       : 'Can a business show a profit and still struggle to make its next payment? Which date and which account would you check?'});
 
   // The record of the AI's daily calls as it stood when they were paused: they were judged by index prices that we may not
-  // show. A day without a call is no miss, so nothing is added and nothing is counted. The page and the Weekly show it. A
-  // daily post hands over no calls, and so leaves it out.
+  // show. A day without a call is no miss, so nothing is added and nothing is counted. The page shows it, and
+  // so does the Weekly of a week that still has a call. A daily post hands over no calls, and so leaves it out.
   const dayOrNone = at => (Number.isNaN(lastDay(at, 'day')) ? '' : at);
   function summary(grades) {
     const count = outcome => grades.filter(({result}) => result === outcome).length;
@@ -166,8 +166,9 @@ const MP_BRIEF = (function () {
   }
   function record({calls, now}) {
     if (!calls) return null;
-    const {upTo, hits, misses, flat} = calls, decided = hits + misses, counted = hits + ' of ' + decided + ' calls right' + (flat ? ', ' + flat + ' more too flat to judge' : '') + (upTo && ', up to ' + spoken(upTo, now)) + '.';
-    return {id: 'record', icon: '🎯', title: 'Track record', text: 'Daily AI calls are paused.' + (decided ? ' The figures below cover past calls only.\n' + counted : '')};
+    const {since, upTo, hits, misses, flat} = calls, decided = hits + misses, span = since && upTo ? ' from ' + spoken(since, now) + ' to ' + spoken(upTo, now) : '';
+    const score = 'Cumulative score' + span + ': ' + hits + ' of ' + decided + ' calls right' + (flat ? ', ' + flat + ' more too flat to judge' : '') + '.';
+    return {id: 'record', icon: '🎯', title: 'Track record', text: 'Daily AI calls are paused.' + (decided ? ' The figures below cover past calls only.\n' + score : '')};
   }
 
   const EDITIONS = {

@@ -46,7 +46,7 @@ test('the Weekly, word for word, from three files of our own and the stored reco
 First listed in our briefs this week: Durable goods orders (November 2026) · Trade in goods, advance figure (November 2026) · Fed meeting minutes
 The AI's calls: Mon Dec 28 Bearish ✅ · Tue Dec 29 Neutral ⚪ too flat to judge · Wed Dec 30 Cautiously Bearish (not judged)
 🎯 Daily AI calls are paused. The figures below cover past calls only.
-1 of 2 calls right, 1 more too flat to judge, up to Dec 30.
+Cumulative score from Dec 23 to Dec 30: 1 of 2 calls right, 1 more too flat to judge.
 
 🇨🇳 <b>China</b>
 First listed in our briefs this week: Industrial profits (January–November 2026) · Factory survey (PMI) (December 2026)
@@ -114,14 +114,26 @@ test('what the list of releases cannot know is said below it', async () => {
 test('the calls of the week stand with what became of them, and a week without one says nothing of calls', async () => {
   const us = async calls => part((await weekly({state: recordOf(calls)})).text, 'US').slice(1), PAUSED = '🎯 Daily AI calls are paused.', PAST = PAUSED + ' The figures below cover past calls only.';
   assert.deepEqual(await us([]), []);
-  assert.deepEqual(await us(CALLS.slice(0, 1)), [PAST, '0 of 1 calls right, up to Dec 24.']);
+  // The call of an earlier week: its score stays on the page.
+  assert.deepEqual(await us(CALLS.slice(0, 1)), []);
   assert.deepEqual(await us(CALLS.slice(2, 3)), ['The AI\'s calls: Tue Dec 29 Neutral ⚪ too flat to judge', PAUSED]);
   assert.deepEqual(await us(CALLS.slice(3)), ['The AI\'s calls: Wed Dec 30 Cautiously Bearish (not judged)']);
-  assert.deepEqual(await us([call('2026-12-28', '', 'miss', '2026-12-29')]), ['The AI\'s calls: Mon Dec 28 no verdict ❌', PAST, '0 of 1 calls right, up to Dec 29.']);
+  assert.deepEqual(await us([call('2026-12-28', '', 'miss', '2026-12-29')]), ['The AI\'s calls: Mon Dec 28 no verdict ❌', PAST, 'Cumulative score from Dec 28 to Dec 29: 0 of 1 calls right.']);
   // A call from before the beta is no part of the record.
   const {phase, ...before} = CALLS[1];
   assert.equal(phase, 'beta');
   assert.deepEqual(await us([before]), []);
+});
+
+test('the score goes with the calls of the week: from its first day to its last, and for each market by itself', async () => {
+  const PAST = ['🎯 Daily AI calls are paused. The figures below cover past calls only.', 'Cumulative score from Dec 23 to Jan 2: 1 of 2 calls right.'], old = CALLS[0];
+  for (const [date, name] of [['2026-12-26'], ['2026-12-27', 'Sun Dec 27'], ['2027-01-02', 'Sat Jan 2'], ['2027-01-03']]) {
+    const calls = [old, call(date, 'Bearish', 'hit', '2027-01-02')], expected = name ? ['The AI\'s calls: ' + name + ' Bearish ✅', ...PAST] : [];
+    for (const [edition, title, other] of [['US', 'US', 'China'], ['CN', 'China', 'US']]) {
+      const state = {mpLedger: {US: [old], CN: [old], [edition]: calls}, mpTrackRecord: {US: [old], CN: [old], [edition]: calls}}, {text} = await weekly({state});
+      assert.deepEqual([part(text, title).slice(1), part(text, other).slice(1)], [expected, []], date + ' ' + edition);
+    }
+  }
 });
 
 test('the calendar: an empty week, an old file and an unread one are told apart, and no market is named', async () => {

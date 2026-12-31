@@ -3,7 +3,7 @@
   "contractVersion": 2,
   "exportDate": "2026-09-10",
   "nodeCount": 46,
-  "workflowSha256": "c2c8e0d3d738ad886a33ff7adf2d329b5e5691e43de4a56c048168327875ba25",
+  "workflowSha256": "eda5f3797b79acb7219a4023aaee7aa9679abecd470428ec57ede49388384ce2",
   "sources": {
     "scripts/analysis-contract.txt": "e33ff2b7d09ac10dee12de79c3431daa6b9ae56c6c628748faa1bcfe9fc044ef",
     "scripts/analysis-contract-backup.txt": "cbd9ce3919c5cd72ffa355a4138005ca559bdde804486e25a5a7691ad0b8465d",
@@ -18,7 +18,7 @@
     "combine-data-runtime.js": "d05fed10254bb8a8366a994258af9ec01842fb72e8acec2f65e91c3a34bbb558",
     "combine-all-data.js": "9fed2dc86a164f346847a6e733daacb3e6a42c35fecdbb0ca69b8b45688392e6",
     "public-links.js": "7af271bc2cf2d7c348130450ef5be4612bbf73f5a4b475a812220df4b0bcd521",
-    "brief-sections.js": "76bc67f36d94c8e479332e95bd66bb434d13c68972ef118e89e43d46d2b210cc",
+    "brief-sections.js": "6c380942d35e489d7aa950572c48073c37293569b34a03bcbbce26ab313c0e72",
     "source-credits.js": "b42c41d937397d650e2842aae30369d66d52649c49adbc7594d5bc98925679d6",
     "compose-telegram-runtime.js": "b8d17b3b85254a10ae5c507b5924704c9b13426a22034b22241f780ed4ad959c",
     "compose-telegram-message.js": "6cc35ab9cc068ddf23165d7fd6e1a7947ee055c3d5a65f6d2d25ac56ff1930dd",
@@ -38,6 +38,6 @@
     "prepare-dashboard-runtime.js": "7e20a427628c67e349c6d9f0611193ca2a3907706a7d8bcab7fdafb31a92505b",
     "prepare-dashboard-data.js": "1092398e0509ca452b9565c03f3ce48af25af689309c719fff01bc1a4456a4ee",
     "prepare-dashboard-data1.js": "3b4c068ea96184bf32932154828243a2dd6d7c42e1c6a951c596fe47fcf45c9f",
-    "compose-weekly-report.js": "0bdbe8f5c3d373774aaf9ccf95805204cbdc1908ea02c144d8a1c9948c873d5b"
+    "compose-weekly-report.js": "bd6422316e5b7aa9f3f9a809d2fa7ed04522a338a306cb077c1c155f45704d06"
   }
 }

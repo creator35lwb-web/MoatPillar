@@ -107,7 +107,7 @@ test('followed through a run: the Treasury\'s 10-year yield and China\'s bond yi
 
 test('a paused call is no outage: the brief is whole, the page alone says that the calls are paused, and nothing is counted for the day', async () => {
   for (const edition of ['US', 'CN']) {
-    const paused = await run(edition), partial = await run(edition, {answers: {prices: refused}}), PAUSED = 'Daily AI calls are paused. The figures below cover past calls only.\n1 of 2 calls right, up to Dec 30.';
+    const paused = await run(edition), partial = await run(edition, {answers: {prices: refused}}), PAUSED = 'Daily AI calls are paused. The figures below cover past calls only.\nCumulative score from Dec 28 to Dec 30: 1 of 2 calls right.';
     for (const result of [paused, partial]) {
       assert.equal(published(result).sections.at(-1).text, PAUSED);
       assert.doesNotMatch(result.sent[0].text, /🎯|record|paused|\bcalls?\b/i);

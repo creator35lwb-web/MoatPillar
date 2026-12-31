@@ -121,7 +121,7 @@ Price against earnings of the CSI 300: China Securities Index (<a href="https://
 
 test('a daily post leaves the paused calls to the page, whatever the record holds', () => {
   for (const edition of ['US', 'CN']) {
-    const {message, payload} = brief(edition), TEXT = 'Daily AI calls are paused. The figures below cover past calls only.\n2 of 3 calls right, 1 more too flat to judge, up to Dec 28.';
+    const {message, payload} = brief(edition), TEXT = 'Daily AI calls are paused. The figures below cover past calls only.\nCumulative score from Dec 21 to Dec 28: 2 of 3 calls right, 1 more too flat to judge.';
     assert.deepEqual(payload.sections.at(-1), {id: 'record', icon: '🎯', title: 'Track record', text: TEXT});
     for (const state of [{}, recordOf(), recordOf(CALLS[0]), recordOf(...CALLS)]) assert.equal(brief(edition, {state}).message, message);
     // The same holds for a brief with gaps, for one without a list of releases and for an outage.
@@ -367,13 +367,13 @@ test('the record counts what was graded, and a paused day adds nothing', () => {
   assert.equal(told(), PAUSED);
   assert.equal(told(call('2026-12-28')), PAUSED);
   assert.equal(told(call('2026-12-24', 'flat', '2026-12-28')), PAUSED);
-  assert.equal(told(...CALLS.slice(0, 2)), counted('1 of 2 calls right, up to Dec 23.'));
-  assert.equal(told(...CALLS), counted('2 of 3 calls right, 1 more too flat to judge, up to Dec 28.'));
+  assert.equal(told(...CALLS.slice(0, 2)), counted('Cumulative score from Dec 21 to Dec 23: 1 of 2 calls right.'));
+  assert.equal(told(...CALLS), counted('Cumulative score from Dec 21 to Dec 28: 2 of 3 calls right, 1 more too flat to judge.'));
   // A call or a grade from before the beta is not part of it, and a record that cannot be read breaks nothing.
   const {phase, ...before} = CALLS[0];
   assert.equal(phase, 'beta');
-  assert.equal(told(before, ...CALLS.slice(1, 2)), counted('0 of 1 calls right, up to Dec 23.'));
-  assert.equal(told({...CALLS[0], scoredDate: 'PLANTED', priorDate: 'PLANTED'}), counted('1 of 1 calls right.'));
+  assert.equal(told(before, ...CALLS.slice(1, 2)), counted('Cumulative score from Dec 22 to Dec 23: 0 of 1 calls right.'));
+  assert.equal(told({...CALLS[0], scoredDate: 'PLANTED', priorDate: 'PLANTED'}), counted('Cumulative score: 1 of 1 calls right.'));
   for (const state of [{}, {mpLedger: null, mpTrackRecord: 7}, {mpTrackRecord: {US: 'x'}}]) assert.equal(sectionOf(brief('US', {state}), 'record').text, PAUSED);
   // The same record a week later, after seven briefs without a call.
   const later = brief('US', {now: '2027-01-06T13:00:30.000Z', change: {yields: undefined}});

@@ -63,7 +63,7 @@ test('deploy replay: the beta ignores the calls before it, then grades its own f
   assert.match(next.previousAnalysis, /^On 2026-10-12 your sentiment was Bearish/);
   verify('US', validAnalysis('US'), {data: next, state, ...clock('2026-10-13T13:00:10Z')});
   const second = writeBrief('US', RUN, {state, now: '2026-10-13T13:00:20Z'});
-  assert.equal(recordOf(second), 'Daily AI calls are paused. The figures below cover past calls only.\n1 of 1 calls right, up to Oct 13.');
+  assert.equal(recordOf(second), 'Daily AI calls are paused. The figures below cover past calls only.\nCumulative score from Oct 12 to Oct 13: 1 of 1 calls right.');
   assert.deepEqual(second.payload.trackRecord, {status: 'paused', since: '2026-10-12', upTo: '2026-10-13', hits: 1, misses: 0, flat: 0});
   assert.deepEqual(second.payload.history.map(h => [h.date, h.result]), [['2026-10-12', 'hit'], ['2026-10-13', null]]);
 });
@@ -84,7 +84,7 @@ test('the weekly report restates the beta record only', async () => {
   };
   assert.match(await weekly({}), /^📅 <b>MoatPillar Weekly<\/b> · Sep 6 to Sep 12 · <i>Beta<\/i>/);
   assert.doesNotMatch(await weekly({}), /calls|🎯/);
-  assert.match(await weekly({phase: 'beta'}), /The AI's calls: Tue Sep 8 Cautiously Bearish ✅\n🎯 Daily AI calls are paused\. The figures below cover past calls only\.\n1 of 1 calls right, up to Sep 8\./);
+  assert.match(await weekly({phase: 'beta'}), /The AI's calls: Tue Sep 8 Cautiously Bearish ✅\n🎯 Daily AI calls are paused\. The figures below cover past calls only\.\nCumulative score from Sep 8 to Sep 8: 1 of 1 calls right\./);
 });
 
 test('the dashboard contract accepts the phase and start date, and rejects anything else', () => {
