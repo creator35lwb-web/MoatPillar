@@ -9,7 +9,7 @@ import { gunzipSync } from 'node:zlib';
 import { validateDashboardData, validateDashboardFile } from '../.github/scripts/validate-dashboard-data.mjs';
 import { approvedPayload, withheldPayload, VALIDATION_NOW as now } from './dashboard-contract-fixtures.mjs';
 import { historicalGzipBase64 } from './dashboard-contract-historical-fixtures.mjs';
-import { pipeline, validAnalysis, FIXTURE_NOW } from './helpers/n8n.mjs';
+import { writeBrief } from './helpers/n8n.mjs';
 
 const script = fileURLToPath(new URL('../.github/scripts/validate-dashboard-data.mjs', import.meta.url));
 const historicalBytes = edition => gunzipSync(Buffer.from(historicalGzipBase64[edition], 'base64'));
@@ -62,20 +62,6 @@ test('missing optional source labels and periods do not reject available values'
 test('withheld model and provider attribution may be explicitly null', () => {
   const data = withheldPayload(); data.analysisModel = null; data.analysisProvider = null; accepted(data);
 });
-for (const edition of ['US', 'CN']) {
-  test(`${edition} actual Prepare output validates through the public contract`, () => {
-    const { payload } = pipeline(edition, validAnalysis(edition));
-    assert.ok(payload);
-    const result = validateDashboardData(payload, { edition, now: Date.parse(FIXTURE_NOW) });
-    assert.equal(result.ok, true, result.errors.join('\n'));
-  });
-  test(`${edition} malformed model output is safely withheld through Prepare and contract`, () => {
-    const { payload } = pipeline(edition, { claims: [null] });
-    assert.ok(payload); assert.equal(payload.verification.status, 'withheld');
-    const result = validateDashboardData(payload, { edition, now: Date.parse(FIXTURE_NOW) });
-    assert.equal(result.ok, true, result.errors.join('\n'));
-  });
-}
 
 for (const value of [null, false, 0, '', [], 'payload']) {
   test(`reject root type ${JSON.stringify(value)} without crashing`, () => rejected(value));
@@ -201,6 +187,14 @@ test('CLI explicit historical mode preserves recovery without asserting approval
   assert.equal(run.status, 0, run.stderr);
   assert.match(run.stderr, /archived\/unverified/);
   assert.doesNotMatch(run.stdout, /contract accepted/);
+});
+test('CLI accepts a new brief beside one of the format before it, and names what each was checked as', t => {
+  const dir = cliFixture(t), data = edition => join(dir, 'docs', 'data', `latest-${edition}.json`);
+  const { payload } = writeBrief('US', { figures: { gold: { at: '2026-08', value: 3500 } }, _health: { status: 'OK', missing: [] } });
+  writeFileSync(data('us'), JSON.stringify(payload)); writeFileSync(data('cn'), JSON.stringify(approvedPayload('CN')));
+  const run = spawnSync(process.execPath, [script], { cwd: dir, encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /latest-us\.json: schema-v3 publication contract accepted[\s\S]*latest-cn\.json: schema-v2 publication contract accepted/);
 });
 test('CLI default refuses legacy data and missing required files', t => {
   const run = spawnSync(process.execPath, [script], { cwd: cliFixture(t), encoding: 'utf8' });

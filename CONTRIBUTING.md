@@ -23,8 +23,8 @@ Every change keeps these promises:
 
 - **It explains; it never forecasts.** No predictions, price targets or expected returns.
 - **It is not financial advice.** No buy or sell signals, suggested allocations or stock picks. Readers draw their own conclusions.
-- **Rules and AI are kept apart.** The long-term reading comes from fixed rules in the code. The AI comments only on the short term.
-- **Every claim can be checked.** Each AI claim cites the fetched data behind it, and the page names its sources. AI commentary is published word for word, or not at all.
+- **Every figure names its source and its day.** It comes from a publisher that lets everyone reuse it, free of charge, and stands with the day or period it is about, so that a reader can look it up. That doesn't make it right: publishers revise their figures, and we make mistakes. [CREDITS.md](CREDITS.md) lists the publishers and their terms. For anything else the brief links to a free page.
+- **Rules and AI are kept apart.** A reading by fixed rules never comes from the AI, and AI commentary cites the data behind each claim. Both are paused, because the figures they need may not be shown.
 - **The record stands as published.** Past results are never rewritten, and a missed brief is never filled in later.
 
 A change that breaks one of these promises can't be merged, however well it is built. If you're not sure, ask in an issue before you start.
@@ -89,6 +89,18 @@ Do not hand-edit only `marketpulse-workflow-CURRENT.json` or its manifest. Rebui
 
 Keep behavior shared between editions in the common runtime or fetching helpers. The resolver prepends declared dependencies once, then the edition wrapper. The builder checks syntax without executing node code and hashes every included source. Tests execute those same resolved bodies with mocked n8n dependencies.
 
+### Adding or changing a figure
+
+Bring five things in the pull request:
+
+1. **A dated source.** The publisher's own page, file or data service, open to everyone and free of charge, that gives the day or period with each value.
+2. **The basis for showing it.** The publisher's terms, with a link and the day you read them, that let everyone reuse the figure. They go into [CREDITS.md](CREDITS.md). Read them before the first request: some sites close themselves to programs.
+3. **Its definition.** What is measured, in which unit, for which period and compared with what, how old it may get, and the lowest and highest number it can have. It goes into `src/n8n/brief-sections.js`.
+4. **Its credit.** The words the publisher asks for, in `src/n8n/source-credits.js`.
+5. **An example that must fail.** A test with an answer that looks right and is wrong: an old day, another unit, the column beside it. The brief then names the figure as missing.
+
+The gate checks every published file against the same definition. A change of a label or a unit needs a step of its own while the running workflow still has the former words: see [Changing what a brief says](docs/ARCHITECTURE.md#changing-what-a-brief-says).
+
 ### Reporting a workflow problem
 
 For a problem in the workflow or in your own installation, include the affected edition, expected and actual behavior, relevant timestamps, n8n and Node versions, and a small sanitized example.
@@ -113,7 +125,7 @@ On Windows, Git may list the two generated workflow files as changed after the b
 
 The Node suite uses offline fixtures and mocked providers. Add focused regression coverage when changing a contract, numeric calculation, failure path, or persistent-state rule. Use realistic source formats and exercise both editions when they share behavior. Do not send live channel messages or modify a production workflow as part of an ordinary test run.
 
-The validator defaults to schema v2. Its historical flag recognizes only the frozen original snapshots, not arbitrary legacy input. Do not extend that allowlist to make new invalid data pass.
+The validator accepts schema v3 and the schema v2 before it. A new figure needs its definition first: see [Adding or changing a figure](#adding-or-changing-a-figure). The historical flag recognizes only the frozen original snapshots, not arbitrary legacy input. Do not extend that allowlist to make new invalid data pass.
 
 For monitoring changes, an observation-only check is available:
 

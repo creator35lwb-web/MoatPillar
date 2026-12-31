@@ -1,115 +1,105 @@
-// Shared source-health and quote handling for both market editions.
-function createMarketHealth() {
-  const health = { status: 'OK', failed: [], missing: [] };
+// What a market fetch read, and what it could not (W80). A brief holds only figures that their publisher lets everyone
+// reuse. Each one stands with the day, month, quarter or year it is about: 2026-12-28, 2026-11, 2026-Q3 or 2025.
+const TIME_BUDGET_MS = 235000;    // n8n stops a Code node after 300 s, and then all that was read is lost
+const RETRY_RESERVE_MS = 20000;   // with less than this left, nothing new is started
+
+// The steps shared by both editions. Failures are loud, so that a missing figure never passes for a quiet day.
+// In n8n's log: [MarketPulse][FETCH-FAIL], [MarketPulse][DATA-HEALTH], [MarketPulse][TIME-BUDGET].
+function marketFetch(httpRequest) {
+  const started = Date.now(), msLeft = () => TIME_BUDGET_MS - (Date.now() - started), hasTime = () => msLeft() > RETRY_RESERVE_MS;
+  const health = { status: 'OK', failed: [], missing: [] }, figures = {};
+  let expected = 0;
+  const text = textReader(retrySourceFetch(httpRequest, {
+    msLeft, reserveMs: RETRY_RESERVE_MS, includeNetwork: true,
+    logRetry: (attempt, { url }) => console.log('Retry ' + attempt + '/2 (' + Math.round(msLeft() / 1000) + 's budget left): ' + url.slice(0, 60)),
+  }));
+
   function fail(source, error) {
-    const code = (error && (error.code || (error.cause && error.cause.code))) || '';
-    const msg = ((error && error.message) || String(error)).slice(0, 180);
+    const code = error?.code || error?.cause?.code || '', msg = String(error?.message || error).slice(0, 180);
     health.failed.push({ source, code, msg });
     console.error('🔴 [MarketPulse][FETCH-FAIL] ' + source + ' :: ' + code + ' ' + msg);
   }
-  return { health, fail };
-}
-
-function auditMarketHealth(results, health, critical, changeBounds) {
-  for (const [label, key] of Object.entries(critical)) {
-    const value = results[key];
-    if (value === undefined || value === null || value === '' || value === 'N/A') health.missing.push(label);
-  }
-  if (health.missing.length === 0) health.status = 'OK';
-  else if (health.missing.length >= Math.ceil(Object.keys(critical).length * 0.6)) health.status = 'OUTAGE';
-  else health.status = 'DEGRADED';
-
-  // Availability and plausibility are separate: flag outliers without removing them.
-  for (const field of Object.keys(changeBounds)) {
-    const raw = results[field];
-    if (raw === undefined || raw === null || raw === 'N/A') continue;
-    const number = parseFloat(String(raw).replace('%', ''));
-    if (!isNaN(number) && Math.abs(number) > changeBounds[field]) {
-      health.suspect = health.suspect || [];
-      health.suspect.push({ field, value: raw, bound: changeBounds[field] });
-      console.error('🟠 [MarketPulse][DATA-QUALITY] ' + field + ' = ' + raw + ' exceeds plausible ±' + changeBounds[field] + '% - flagged for review, not withheld');
+  // One figure, under the name that brief-sections.js has for it when it is missing. `read` gives it, or throws what is
+  // wrong with the answer.
+  async function figure(key, label, read) {
+    expected++;
+    try {
+      if (!hasTime()) throw new Error('TIME_BUDGET_EXCEEDED: skipped to protect the run');
+      figures[key] = await read();
+    } catch (e) {
+      fail(label, e);
+      health.missing.push(label);
     }
   }
-}
-
-function publishMarketHealth(results, health, critical) {
-  results._health = health;
-  if (health.status !== 'OK') {
-    console.error('🔴 [MarketPulse][DATA-HEALTH] ' + health.status + ' | missing: ' + (health.missing.join(', ') || 'none') + ' | fetch errors: ' + health.failed.length);
-  } else {
-    console.log('✅ [MarketPulse][DATA-HEALTH] OK - all ' + Object.keys(critical).length + ' critical sources populated');
+  function finish(officialReleases) {
+    const missing = health.missing.length;
+    if (missing) health.status = missing >= Math.ceil(expected * 0.6) ? 'OUTAGE' : 'DEGRADED';
+    health.elapsedMs = Date.now() - started;
+    if (msLeft() <= 0) console.error('🟠 [MarketPulse][TIME-BUDGET] exhausted after ' + Math.round(health.elapsedMs / 1000) + 's - some sources were skipped to protect the run');
+    if (missing) console.error('🔴 [MarketPulse][DATA-HEALTH] ' + health.status + ' | missing: ' + health.missing.join(', ') + ' | fetch errors: ' + health.failed.length);
+    else console.log('✅ [MarketPulse][DATA-HEALTH] OK - all ' + expected + ' figures read');
+    return [{ json: { figures, officialReleases, _health: health } }];
   }
+  return { figures, text, fail, hasTime, figure, finish, published: (name, label) => publishedFile(name, label, { text, fail }) };
 }
 
-// A quote published from two dated closes (W69; the rule is MP_SESSIONS.closes). Gold and oil are futures:
-// Yahoo's GC=F and CL=F move on to the next contract, and their daily history changes contract with them.
-// On 2026-11-30 the two closes in GC=F read +0.72% across that switch, while the February contract had
-// slipped 0.07%. So the contract Yahoo names ("Gold Feb 27") is read under its own symbol (GCG27.CMX),
-// and both closes are that contract's. A name that cannot be read gives no figure.
-const FUTURES_MONTHS = { Jan: 'F', Feb: 'G', Mar: 'H', Apr: 'J', May: 'K', Jun: 'M', Jul: 'N', Aug: 'Q', Sep: 'U', Oct: 'V', Nov: 'X', Dec: 'Z' };
-function futuresContract(name, { root, venue }) {
-  const [, month, year] = /\s([A-Z][a-z]{2})\s(\d{2})$/.exec(String(name ?? '')) || [];
-  if (!Object.hasOwn(FUTURES_MONTHS, month ?? '')) throw new Error('the contract behind ' + root + '=F could not be read');
-  return root + FUTURES_MONTHS[month] + year + '.' + venue;
-}
-async function publishDatedCloses(quote, { results, health, request, now }) {
-  const chart = async (symbol, range) => yahooChartResult(await request(yahooChartRequest(symbol, range)));
-  const symbol = quote.future ? futuresContract((await chart(quote.symbol, '1d'))?.meta?.shortName, quote.future) : quote.symbol;
-  const dated = MP_SESSIONS.closes({ bars: MP_SESSIONS.yahooBars(await chart(symbol, '1mo'), 'US', quote.zone), now });
-  results.indexSessions[quote.namePrice] = MP_SESSIONS.evidence(dated, 'Yahoo Finance ' + symbol + ' daily bars');
-  if (dated.close !== null) results[quote.namePrice] = quote.format(dated.close);
-  if (dated.ok) { results[quote.nameChange] = dated.change; return; }
-  health.suspect = health.suspect || [];
-  health.suspect.push(MP_SESSIONS.flag(quote.nameChange, dated));
-  console.error('🟠 [MarketPulse][SESSION] ' + quote.nameChange + ' unavailable: ' + dated.reason);
-}
-
-// Year-over-year change of a monthly FRED series, to one decimal as the BLS states it, from the newest
-// month whose same month a year earlier has a value. FRED marks a month that was never published with
-// "." (CPIAUCNS has no October 2025: the BLS published no index for it during the 2025 shutdown), and the
-// old fixed pair (newest against the 13th) then printed "NaN%". The month shown is the month computed.
-// Returns null when no pair exists, so the field stays 'N/A' and the health audit reports it.
-function fredYearOverYear(observations) {
-  const byDate = new Map();
-  for (const o of observations || []) {
-    const value = Number.parseFloat(o?.value);
-    if (Number.isFinite(value) && /^\d{4}-\d{2}-\d{2}$/.test(String(o.date))) byDate.set(o.date, value);
+// ---- Reading a figure ----
+// Tags are removed by scanning once, character by character, so a hostile page cannot slow the run.
+function stripTags(html) {
+  let out = '', inTag = false;
+  for (const ch of String(html)) {
+    if (ch === '<') { inTag = true; out += ' '; }
+    else if (ch === '>') inTag = false;
+    else if (!inTag) out += ch;
   }
-  // ISO dates order as text; newest first.
-  for (const date of [...byDate.keys()].sort((a, b) => b.localeCompare(a))) {
-    const prior = (Number(date.slice(0, 4)) - 1) + date.slice(4);
-    if (byDate.has(prior) && byDate.get(prior) !== 0) {
-      return { value: ((byDate.get(date) - byDate.get(prior)) / byDate.get(prior) * 100).toFixed(1) + '%', date };
-    }
-  }
-  return null;
+  return out;
+}
+// A plain decimal number, or NaN: Number('') is zero, and a gap is no zero.
+const decimal = value => (/^[+-]?\d+(?:\.\d+)?$/.test(String(value ?? '').trim()) ? Number(value) : Number.NaN);
+// The number, if it lies where such a figure can lie. Everything else was misread or misprinted.
+function usable(value, low, high) {
+  const number = decimal(value);
+  if (!(number >= low && number <= high)) throw new Error('no usable figure: ' + String(value).slice(0, 40));
+  return number;
 }
 
-// The brief's CAPE labels. The long-term reading keeps its own fixed bands (long-term-reading.js).
-function capeBand(cape) {
-  if (cape < 20) return ['Undervalued', '🟢🟢'];
-  if (cape < 25) return ['Fair Value', '🟢'];
-  if (cape < 30) return ['Slightly Overvalued', '🟡'];
-  if (cape < 35) return ['Overvalued', '🟠'];
-  return ['Strongly Overvalued', '🔴'];
+const DAY_MS = 86400000;
+const twoDigits = number => String(number).padStart(2, '0');
+const isDay = at => /^\d{4}-\d{2}-\d{2}$/.test(at) && !Number.isNaN(Date.parse(at));
+const daysBetween = (from, to) => (Date.parse(to) - Date.parse(from)) / DAY_MS;
+// "December 10" or "Dec. 10" in the given year, as 2026-12-10.
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function dayOf(words, year) {
+  const [, month, day] = /^([A-Z][a-z]{2})[a-z.]* (\d{1,2})$/.exec(String(words).trim()) ?? [];
+  const at = year + '-' + twoDigits(MONTH_NAMES.indexOf(month) + 1) + '-' + twoDigits(day);
+  if (!isDay(at)) throw new Error('no date in "' + String(words).slice(0, 40) + '"');
+  return at;
 }
 
-// CAPE backup (W34, 2026-11-29). multpl.com refused every connection from 2026-11-24. CAPE is the
-// S&P 500 over its 10-year average real earnings (E10). Robert Shiller publishes E10 monthly in his
-// own data file (shillerdata.com); a weekly Action copies the newest month to docs/data/shiller-e10.json
-// (scripts/build-shiller-e10.py). Today's index over that E10 is the construction multpl.com uses.
-// Returns null when the file is unusable or too old, so the field stays 'N/A' and the audit reports it.
-const SHILLER_E10_MAX_AGE_MONTHS = 4;
-function shillerCapeFromE10(doc, price, now) {
-  if (typeof doc === 'string') {
-    try { doc = JSON.parse(doc); } catch { return null; }
-  }
-  const e10 = Number(doc?.e10);
-  const month = String(doc?.month ?? '');
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !Number.isFinite(e10) || e10 <= 0 || !Number.isFinite(price) || price <= 0) return null;
-  const age = (now.getUTCFullYear() * 12 + now.getUTCMonth()) - (Number(month.slice(0, 4)) * 12 + Number(month.slice(5)) - 1);
-  if (age < 0 || age > SHILLER_E10_MAX_AGE_MONTHS) return null;
-  const cape = price / e10;
-  if (cape < 5 || cape > 80) return null;
-  return { cape, value: cape.toFixed(1), month };
+// The newest of the dated rows and the one before it. A source that stands still for longer than its holidays ever last
+// gives no figure, and a day that has not come yet was misread.
+function newest(rows, now, maxAge) {
+  const today = new Date(now).toISOString().slice(0, 10);
+  const [latest, before] = rows.filter(({ at }) => isDay(at) && at <= today).sort((a, b) => b.at.localeCompare(a.at));
+  if (!latest) throw new Error('no dated figure in the answer');
+  if (daysBetween(latest.at, today) > maxAge) throw new Error('the newest figure is from ' + latest.at);
+  return [latest, before];
+}
+// A level with the one before it. Of two neighbours that lie this far apart one is broken, and nothing says which (W27).
+function withBefore(latest, before) {
+  if (!before) return { at: latest.at, value: latest.value };
+  if (!(before.value > latest.value / 2 && before.value < latest.value * 2)) throw new Error('the figures of ' + before.at + ' and ' + latest.at + ' do not fit together');
+  return { at: latest.at, value: latest.value, beforeAt: before.at, before: before.value };
+}
+
+// The World Bank's average of a month beside the one before it, from the file that a weekly job of ours keeps
+// (scripts/build-monthly-prices.mjs). The bank publishes early in a month for the month before.
+const PRICES_FILE = 'monthly-prices.json';
+function monthlyAverage(file, name, now) {
+  const { at, value, beforeAt, before } = file?.prices?.[name] ?? {}, day = new Date(now);
+  const months = month => (/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month) ? Number(month.slice(0, 4)) * 12 + Number(month.slice(5)) - 1 : Number.NaN);
+  const age = day.getUTCFullYear() * 12 + day.getUTCMonth() - months(at);
+  if (!(age >= 1 && age <= 2)) throw new Error('the newest average is from ' + at);
+  if (months(at) - months(beforeAt) !== 1) throw new Error('the month before ' + at + ' is missing');
+  return withBefore({ at, value: usable(value, 1, 1e6) }, { at: beforeAt, value: usable(before, 1, 1e6) });
 }

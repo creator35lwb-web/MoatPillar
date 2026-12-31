@@ -117,11 +117,12 @@ export function verificationPresentation(data, state = presentationState(data)) 
 }
 
 // The news card: its title, the hint under it, its lines, the notes below them, and an alert for the page's banner.
-// Since W77 it lists selected official releases, for readers only. Earlier briefs list headlines from a news feed, or
-// say why they have none (W76); those published before the outcome was recorded say only that.
+// Since W77 it lists selected official releases, for readers only: while a brief had AI commentary (schema 2), it says
+// that the AI does not use them. Earlier briefs list headlines from a news feed, or say why they have none (W76); those
+// published before the outcome was recorded say only that.
 const RELEASES_HINT = {
-  US: 'Main statistics and Federal Reserve decisions published since the last brief, with a link where the publisher gives one. Company news and other policy are not covered.',
-  CN: 'Main figures of the National Bureau of Statistics published since the last brief, with a link where the bureau gives one. Company news and policy, the central bank’s included, are not covered.',
+  US: 'Main statistics and Federal Reserve decisions found since our last check, with a link where the publisher gives one. Company news and other policy are not covered.',
+  CN: 'Main figures of the National Bureau of Statistics found since our last check, with a link where the bureau gives one. Company news and policy, the central bank’s included, are not covered.',
 };
 const NO_HEADLINES = {
   failed: ' could not be read for this brief, so it has no headlines.',
@@ -131,7 +132,7 @@ const NO_HEADLINES = {
 export function newsPresentation(data) {
   if (data.officialReleases) {
     const {status, items, notes} = data.officialReleases;
-    return {title: 'Selected official releases', hint: RELEASES_HINT[data.edition] + ' The AI commentary does not use this list.', items, notes,
+    return {title: 'Selected official releases', hint: RELEASES_HINT[data.edition] + (data.schemaVersion === 3 ? '' : ' The AI commentary does not use this list.'), items, notes,
       alert: status === 'failed' ? 'The official publishers could not be read for this brief, so it lists no releases.' : ''};
   }
   const items = (data.news || []).map((item, index) => ({key: headlineKey(item, index, data.schemaVersion === undefined), text: item.title, url: item.url}));
@@ -143,9 +144,9 @@ export function newsPresentation(data) {
 }
 
 // ---- Scheduled releases (W31) ----
-// docs/data/calendar.json is copied by hand from the official release calendars (BLS, BEA, the Federal
-// Reserve, NBS, the St. Louis Fed's FRED calendar), each entry with its source. The dashboard shows the
-// next few items in Malaysia time and marks what has already been released. Nothing here predicts a figure.
+// docs/data/calendar.json is rebuilt every week from the offices that publish the figures (W81,
+// scripts/build-calendar.mjs), each entry with its source. The dashboard shows the next few items in
+// Malaysia time, marks what has already been released, and says what is missing. Nothing here predicts a figure.
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DISPLAY_ZONE = 'Asia/Kuala_Lumpur';
 const RELEASE_WINDOW_MS = 18 * 60 * 60 * 1000; // a release stays listed until the next morning
@@ -245,6 +246,6 @@ export function calendarPresentation(calendar, data, now = new Date(), limit = 5
   const todayLabel = dayLabel(displayDay(now));
   const items = events.map(event => calendarItem(event, sources, now, todayLabel)).filter(Boolean);
   items.sort((a, b) => a.start - b.start);
-  const shown = items.slice(0, limit);
-  return {items: shown, sourceNames: [...new Set(shown.map(item => item.source?.name).filter(Boolean))]};
+  const shown = items.slice(0, limit), notices = Array.isArray(calendar?.notices) ? calendar.notices.filter(text) : [];
+  return {items: shown, sourceNames: [...new Set(shown.map(item => item.source?.name).filter(Boolean))], notices};
 }

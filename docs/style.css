@@ -409,6 +409,21 @@ section.card > .card-title { margin-bottom: 12px; }
 .sentiment-word:hover { text-decoration-color: var(--accent); }
 .confidence { font-size: var(--fs-sm); color: var(--muted); }
 .hint { margin: 2px 0 10px; font-size: 12px; color: var(--muted); }
+
+/* A brief of official figures (W80): one card a section, two abreast; an odd last one takes the whole width. */
+.brief-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; align-items: stretch; }
+.brief-grid > .card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.brief-card .ledger-row .label .period { display: block; margin-left: 0; }
+/* Where a card is narrow, a value with a unit takes two lines, and the name beside it keeps its room. */
+.brief-card .ledger-row.two-col { grid-template-columns: minmax(0, 1fr) fit-content(56%); }
+.brief-card .ledger-row .value { white-space: normal; text-wrap: balance; }
+.brief-card .ledger-row .row-text { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--muted); }
+.brief-card .hint { margin: 10px 0 0; }
+.brief-card .tile-value { margin-bottom: 10px; }
+.brief-card .tile-unit { margin-left: 10px; font-family: var(--sans); }
+.brief-text { margin: 0 0 10px; font-size: 15px; line-height: 1.6; max-width: 68ch; }
+.record-text { white-space: pre-line; }
+.brief-card .wisdom { margin: 14px 0 0; font-size: 17px; }
 .analysis-notice { font-size: var(--fs-sm); color: var(--muted); }
 
 .claim {
@@ -624,7 +639,7 @@ section.card > .card-title { margin-bottom: 12px; }
 }
 
 @media (max-width: 680px) {
-  .grid-2 { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .grid-2, .brief-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .context-strip { grid-template-columns: minmax(0, 1fr); }
   .card, .reading-card { padding: 16px; }
   .band-labels { font-size: 10.5px; }
@@ -652,6 +667,7 @@ section.card > .card-title { margin-bottom: 12px; }
 .calendar-item.is-done .flag { color: var(--muted); background: var(--surface-2); }
 .calendar-item.is-done .name { color: var(--muted); }
 .calendar-item .src { font-size: 12px; color: var(--muted); }
+.calendar-notice { margin: 10px 0 0; font-size: 13px; color: var(--text); }
 .calendar-sources { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
 @media (max-width: 560px) {
   .calendar-item { grid-template-columns: minmax(0, 1fr) auto auto; }

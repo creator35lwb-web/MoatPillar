@@ -27,10 +27,17 @@ test('reader-facing text says MoatPillar, and MarketPulse remains only in old ad
 
 test('the posts, the share text and the dashboard carry the new name', () => {
   assert.match(read('src/n8n/compose-telegram-runtime.js'), /const header = '🏛️ <b>MoatPillar<\/b> · '/);
-  assert.match(read('src/n8n/compose-weekly-report.js'), /'📅 <b>MoatPillar Weekly — '/);
-  assert.match(read('src/n8n/public-links.js'), /const PITCH = 'MoatPillar: a free daily US and China market brief/);
+  assert.match(read('src/n8n/compose-weekly-report.js'), /'📅 <b>MoatPillar Weekly<\/b> · '/);
+  assert.match(read('src/n8n/public-links.js'), /const PITCH = 'MoatPillar: a free US and China brief for value investors\. /);
   assert.match(read('docs/index.html'), /<title>MoatPillar — Market Brief<\/title>/);
   assert.match(read('docs/index.html'), /<meta property="og:site_name" content="MoatPillar">/);
+});
+
+test('no public text promises an official figure for every number: some we calculate, and one is an estimate (W80)', () => {
+  for (const file of ['src/n8n/public-links.js', 'docs/index.html', 'README.md', 'CREDITS.md']) assert.doesNotMatch(read(file), /official figures/i, file);
+  const credits = read('CREDITS.md');
+  assert.match(credits, /We calculate the yuan per US dollar, the difference between the two Treasury yields, the change in US consumer prices over twelve months/);
+  assert.match(credits, /its yearly unemployment, an estimate modeled by the ILO/);
 });
 
 test('the channel is addressed as @MoatPillar everywhere, since the old handle no longer exists', () => {

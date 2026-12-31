@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import L from '../src/n8n/long-term-reading.js';
 import policy from '../src/n8n/analysis-policy.js';
 import {validateDashboardData} from '../.github/scripts/validate-dashboard-data.mjs';
-import {runNode, groundTruth, validAnalysis, pipeline} from './helpers/n8n.mjs';
+import {approvedPayload} from './dashboard-contract-fixtures.mjs';
+import {runNode, groundTruth, validAnalysis, verify} from './helpers/n8n.mjs';
 
-// Published values from the 2026-10-07 US edition (session time 13:39 UTC, a late wake).
+// Published values from the 2026-10-07 US edition (session time 13:39 UTC, a late wake). Since W80 the reading rests: its
+// inputs may not be shown. The page still shows it for the briefs that had it.
 const OCT7 = {buffettIndicator:'251%', shillerPE:'41.9', yieldCurve:'+0.47%', sp500VsMa200:'+7.3%', fearGreedValue:'47',
   fearGreedChange1d:'+0', fearGreedChange1w:'+17', treasury10Y:'5.31%', treasury2Y:'4.84%', cpiValue:'3.35%'};
 const at = iso => new Date(iso);
@@ -160,56 +162,26 @@ test('editorial rules: a recommended stance is advice, while describing a stance
   assert.deepEqual(trimmed.notes, ['ADVICE_TRIMMED']);
 });
 
-test('pipeline: a bearish valuation-only claim is withheld; a neutral one is published with the reading', () => {
-  const data = {...groundTruth('US'), ...OCT7, sp500MarketTime:sessionAt('2026-09-09T20:00:00Z')};
-  const combined = runNode('combine-all-data', [{json:data}], {state:{}})[0].json;
-  const bearish = {...validAnalysis('US'), claims:[{claim:'Valuations remain far above historical norms.', basedOn:['buffettIndicator','shillerPE'], direction:'supports_bearish'},
+test('a bearish valuation-only claim is withheld, and a neutral one is approved', () => {
+  const combined = runNode('combine-all-data', [{json:{...groundTruth('US'), ...OCT7}}], {state:{}})[0].json;
+  const analysis = {...validAnalysis('US'), claims:[{claim:'Valuations remain far above historical norms.', basedOn:['buffettIndicator','shillerPE'], direction:'supports_bearish'},
     {claim:'Equities face pressure.', basedOn:['sp500Change'], direction:'supports_bearish'}]};
-  const withheld = pipeline('US', bearish, {data:combined});
-  assert.equal(withheld.data._verification.status, 'FAIL'); assert.deepEqual([...withheld.data._verification.reasonCodes], ['LONG_TERM_DIRECTION']);
-  bearish.claims[0].direction = 'neutral';
-  const ok = pipeline('US', bearish, {data:combined});
-  assert.equal(ok.data._verification.status, 'PASS');
-  assert.match(ok.message, /🧭 <b>LONG-TERM READING<\/b>/); assert.match(ok.message, /Valuation · VERY EXPENSIVE/);
-  assert.match(ok.message, /CAPE under <code>35<\/code> and Buffett Indicator under <code>200%<\/code> \(≈16% \/ 20% lower\)/);
-  assert.match(ok.message, /🕒 <i>Prices as of the Wed, Sep 9 close<\/i>/);
-  assert.equal(ok.payload.longTermReading.valuation.label, 'Very expensive'); assert.equal(ok.payload.asOf.closed, false);
-  assert.equal(validateDashboardData(ok.payload, {edition:'US', now:Date.parse('2026-09-10T12:05:00Z')}).ok, true);
-  const cn = pipeline('CN', validAnalysis('CN'));
-  assert.doesNotMatch(cn.message, /LONG-TERM READING/); assert.equal(Object.hasOwn(cn.payload, 'longTermReading'), false);
+  assert.deepEqual(verify('US', analysis, {data:combined}).data._verification.reasonCodes, ['LONG_TERM_DIRECTION']);
+  analysis.claims[0].direction = 'neutral';
+  assert.equal(verify('US', analysis, {data:combined}).data._verification.status, 'PASS');
 });
 
 test('contract: the published reading must quote the published facts', () => {
-  const data = {...groundTruth('US'), ...OCT7};
-  const combined = runNode('combine-all-data', [{json:data}], {state:{}})[0].json;
-  const ok = pipeline('US', validAnalysis('US'), {data:combined});
-  const now = Date.parse('2026-09-10T12:05:00Z');
-  assert.equal(validateDashboardData(ok.payload, {edition:'US', now}).ok, true);
-  const tampered = structuredClone(ok.payload); tampered.longTermReading.measures.shillerPE.value = '20.0';
-  assert.equal(validateDashboardData(tampered, {edition:'US', now}).ok, false);
-  const wrongEdition = structuredClone(ok.payload); wrongEdition.edition = 'CN';
-  assert.ok(validateDashboardData(wrongEdition, {now}).errors.some(e => e.startsWith('longTermReading')));
-  const badAsOf = structuredClone(ok.payload); badAsOf.asOf.closed = 'no';
-  assert.equal(validateDashboardData(badAsOf, {edition:'US', now}).ok, false);
-});
-
-test('the US digest with the long-term reading stays within the 3,900-character budget', () => {
-  const data = {...groundTruth('US'), ...OCT7, sp500:'7770.67', sp500Change:'-0.62%', dowJones:'51073.31', dowJonesChange:'-0.87%', vix:'15.81', vixChange:'+5.33%',
-    gold:'$4116.60', goldChange:'-1.68%', oil:'$90.39', oilChange:'+1.06%', dxy:'102.42', dxyChange:'+0.58%', btc:'$83,060', btcChange:'-2.91%',
-    gdpValue:'+2.2% (QoQ annualized)', gdpYear:'Apr 2026', cpiValue:'3.35%', cpiYear:'Aug 2026', unemploymentValue:'4.2%', unemploymentYear:'Sep 2026', fedRateValue:'4.00%',
-    stockDetails:['GOOGL','BABA','ADBE','SOFI','ASML'].map(n => ({name:n, symbol:n, price:'$1792.88', change:'-2.25%'}))};
-  const combined = runNode('combine-all-data', [{json:data}], {state:{}})[0].json;
-  const analysis = {sentiment:'Cautiously Bearish', confidence:'High',
-    claims:[{claim:'Overall equity valuations are markedly above historical norms, limiting margin of safety.', basedOn:['buffettIndicator','shillerPE'], direction:'neutral'},
-      {claim:'The flattening yield curve signals heightened uncertainty about future growth.', basedOn:['yieldCurve'], direction:'supports_bearish'},
-      {claim:'Equity momentum remains positive as the broad market trades above its long term trend line.', basedOn:['sp500VsMa200'], direction:'supports_bullish'},
-      {claim:'Market volatility has ticked higher, reflecting increasing investor nervousness.', basedOn:['vix','vixChange'], direction:'supports_bearish'}],
-    interpretation:'Equity valuations are still far above what earnings and output would justify, eroding the safety cushion that value investors seek. At the same time, price momentum is strong, though the flat yield curve and rising volatility point to meaningful downside risk.',
-    wisdom:'Price is what you pay, value is what you get.'};
-  const r = pipeline('US', analysis, {data:combined});
-  assert.equal(r.data._verification.status, 'PASS');
-  assert.ok(r.message.length <= 3900, 'message is ' + r.message.length + ' characters');
-  for (const tag of ['b','i','code','pre','blockquote']) {
-    assert.equal((r.message.match(new RegExp('<' + tag + '[ >]', 'g')) || []).length, (r.message.match(new RegExp('</' + tag + '>', 'g')) || []).length, tag + ' tags balance');
-  }
+  const now = Date.parse('2026-09-10T12:05:00Z'), {reading} = L.compute(OCT7, {}, at('2026-10-07T13:39:14Z'), sessionAt('2026-10-07T13:39:14Z'));
+  const base = approvedPayload('US'), facts = {...base.facts, buffettIndicator:OCT7.buffettIndicator, shillerPE:OCT7.shillerPE, fearGreedValue:OCT7.fearGreedValue};
+  const brief = {...base, facts, longTermReading:reading, asOf:{label:'Prices as of the Wed, Sep 9 close', session:'2026-09-09', closed:false, intraday:false}};
+  const errorsAfter = (change, edition) => {
+    const copy = structuredClone(brief);
+    change(copy);
+    return validateDashboardData(copy, {edition, now}).errors.join(' ');
+  };
+  assert.equal(errorsAfter(() => {}, 'US'), '');
+  assert.match(errorsAfter(copy => { copy.longTermReading.measures.shillerPE.value = '20.0'; }, 'US'), /measures\.shillerPE\.value/);
+  assert.match(errorsAfter(copy => { copy.edition = 'CN'; }), /longTermReading/);
+  assert.match(errorsAfter(copy => { copy.asOf.closed = 'no'; }, 'US'), /asOf\.closed/);
 });

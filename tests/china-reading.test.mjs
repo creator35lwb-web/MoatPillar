@@ -5,9 +5,11 @@ import {readFileSync} from 'node:fs';
 import L from '../src/n8n/long-term-reading.js';
 import policy from '../src/n8n/analysis-policy.js';
 import {validateDashboardData} from '../.github/scripts/validate-dashboard-data.mjs';
-import {runNode, groundTruth, pipeline, publishedSourceFixture} from './helpers/n8n.mjs';
+import {approvedPayload} from './dashboard-contract-fixtures.mjs';
+import {runNode, groundTruth, verify} from './helpers/n8n.mjs';
 
-// The China edition of 2026-10-14, read from the official sources that afternoon (W32).
+// The China edition of 2026-10-14, read from the official sources that afternoon (W32). Since W80 the reading rests: its
+// price against earnings may not be shown. The page still shows it for the briefs that had it.
 const OCT14 = {csi300PE:'13.10', csi300PEDate:'2026-10-13', cgb10Y:'1.65%', cgb10YDate:'2026-10-14', lpr1Y:'3.00%', lpr5Y:'3.50%', lprDate:'2026-09-20',
   csi300VsMa200:'-9.9%', maSignal:'Death Cross', csi300Turnover:'368', ppiValue:'+5.0%', ppiMonth:'Sep 2026', pmiValue:'50.1', pmiMonth:'Sep 2026',
   cpiValue:'+0.9%', cpiYear:'Sep 2026'};
@@ -78,133 +80,47 @@ test('editorial rule: a China claim resting only on the P/E must be neutral', ()
   assert.ok(policy.factKeysFor('CN').includes('csi300PE') && policy.factKeysFor('CN').includes('cgb10Y') && policy.factKeysFor('CN').includes('pmiValue'));
 });
 
-test('pipeline: the China digest and dashboard carry the reading, the new rows and the sources, within budget', () => {
-  const fixture = publishedSourceFixture('CN');
-  const data = {...fixture.data, ...OCT14, stockDetails: ['Moutai', 'CATL', 'BYD', 'Alibaba', 'Tencent'].map(n => ({name: n, symbol: n, price: '¥1,286.00', change: '-3.11%'}))};
-  const combined = runNode('combine-all-data1', [{json: data}], {state: {}})[0].json;
-  const analysis = {sentiment: 'Cautiously Bearish', confidence: 'Medium',
-    claims: [{claim: 'Mainland benchmarks fell across the board.', basedOn: ['csi300Change', 'sseCompositeChange', 'szseComponentChange'], direction: 'supports_bearish'},
-      {claim: 'The index sits below its long-run trend line.', basedOn: ['csi300VsMa200', 'maSignal'], direction: 'supports_bearish'},
-      {claim: 'Factory-gate prices are rising while consumer inflation stays mild.', basedOn: ['ppiValue', 'cpiValue'], direction: 'neutral'},
-      {claim: 'The valuation sits in the middle of its own history.', basedOn: ['csi300PE'], direction: 'neutral'}],
-    interpretation: 'Prices weakened while the policy rates held and factory-gate inflation climbed. The read moved to cautious from the prior session.',
-    wisdom: 'Judge a market against its own history, not against another market\'s.'};
-  const r = pipeline('CN', analysis, {data: combined});
-  assert.equal(r.data._verification.status, 'PASS');
-  const now = Date.parse('2026-09-10T12:05:00Z');
-  const check = validateDashboardData(r.payload, {edition: 'CN', now});
-  assert.deepEqual(check.errors, []); assert.equal(check.ok, true);
-  assert.equal(r.payload.longTermReading.version, 'ltr.cn.v1'); assert.equal(r.payload.longTermReading.valuation.label, 'Fair');
-  assert.equal(r.payload.longTermReading.stocksVsBonds.basis, 'nominal'); assert.equal(r.payload.longTermReading.measures.csi300PE.asOf, '2026-10-13');
-  assert.deepEqual(r.payload.economic.map(row => row.factKey), ['gdpValue', 'cpiValue', 'unemploymentValue', 'ppiValue', 'pmiValue', 'cgb10Y', 'csi300PE', 'csi300Turnover']);
-  assert.deepEqual(r.payload.economic.find(row => row.factKey === 'cpiValue'), {label: 'Inflation/CPI', period: 'Sep 2026', factKey: 'cpiValue', value: '+0.9%'});
-  assert.deepEqual(r.payload.sources, ['Yahoo Finance', 'European Central Bank', 'China Securities Index Co.', 'ChinaBond', 'National Bureau of Statistics of China (www.stats.gov.cn)', 'World Bank']);
-  assert.match(r.message, /🧭 <b>LONG-TERM READING<\/b>/); assert.match(r.message, /CSI 300 P\/E <code>13\.10<\/code> <i>\(2026-10-13\)<\/i>/);
-  assert.match(r.message, /vs 10Y government bond <code>1\.65%<\/code> <i>\(nominal\)<\/i>/);
-  assert.match(r.message, /📈 <b>TREND<\/b> CSI 300 <code>-9\.9%<\/code>/); assert.match(r.message, /🏦 <b>RATES<\/b> 10Y bond <code>1\.65%<\/code> <i>\(2026-10-14\)<\/i>\n/); assert.match(r.message, /TURNOVER<\/b> CSI 300 <code>¥368bn<\/code>/);
-  assert.match(r.message, /PPI <code>\+5\.0%<\/code> \(Sep 2026\) · PMI <code>50\.1<\/code> \(Sep 2026\)/);
-  // Every cited new key renders its evidence under the claim, with a reader-facing label.
-  assert.match(r.message, /evidence: CSI 300 vs 200D-MA -9\.9%; Trend Signal Death Cross/);
-  assert.match(r.message, /evidence: PPI \+5\.0%; CPI \+0\.9%/); assert.match(r.message, /evidence: CSI 300 P\/E 13\.10/);
-  assert.match(r.message, /Yahoo Finance · European Central Bank · CSI · ChinaBond · NBS \(www\.stats\.gov\.cn\) · World Bank<\/i>/);
-  assert.ok(r.message.length <= 3900, 'message is ' + r.message.length + ' characters');
-  for (const tag of ['b', 'i', 'code', 'pre', 'blockquote']) {
-    assert.equal((r.message.match(new RegExp('<' + tag + '[ >]', 'g')) || []).length, (r.message.match(new RegExp('</' + tag + '>', 'g')) || []).length, tag + ' tags balance');
-  }
-  // A US-shaped reading under the China edition is refused, and a tampered P/E is caught.
-  const tampered = structuredClone(r.payload); tampered.longTermReading.measures.csi300PE.value = '9.0';
-  assert.equal(validateDashboardData(tampered, {edition: 'CN', now}).ok, false);
-  const wrongBasis = structuredClone(r.payload); delete wrongBasis.longTermReading.stocksVsBonds.basis;
-  assert.ok(validateDashboardData(wrongBasis, {edition: 'CN', now}).errors.some(e => e.includes('stocksVsBonds.basis')));
+test('a claim may cite the new readings, and one that turns the P/E into a direction withholds the commentary', () => {
+  const combined = runNode('combine-all-data1', [{json: {...groundTruth('CN'), ...OCT14}}], {state: {}})[0].json;
+  const analysis = {sentiment: 'Cautiously Bearish', confidence: 'Medium', interpretation: 'Prices weakened while factory-gate inflation climbed.', wisdom: 'Judge a market against its own history.',
+    claims: [{claim: 'The index sits below its long-run trend line.', basedOn: ['csi300VsMa200', 'maSignal'], direction: 'supports_bearish'},
+      {claim: 'Factory-gate prices are rising while consumer inflation stays mild.', basedOn: ['ppiValue', 'cpiValue', 'cgb10Y'], direction: 'neutral'},
+      {claim: 'The valuation sits in the middle of its own history.', basedOn: ['csi300PE'], direction: 'neutral'}]};
+  assert.equal(verify('CN', analysis, {data: combined}).data._verification.status, 'PASS');
+  analysis.claims[2].direction = 'supports_bearish';
+  assert.deepEqual(verify('CN', analysis, {data: combined}).data._verification.reasonCodes, ['LONG_TERM_DIRECTION']);
 });
 
-test('without a loan prime rate the China brief keeps the bond yield, and names neither the rate nor its source (W80)', () => {
-  const fixture = publishedSourceFixture('CN');
-  const combined = runNode('combine-all-data1', [{json: {...fixture.data, ...OCT14, lpr1Y: 'N/A', lpr5Y: 'N/A', lprDate: 'N/A'}}], {state: {}})[0].json;
-  const r = pipeline('CN', fixture.analysis, {data: combined});
-  assert.match(r.message, /\n🏦 <b>RATES<\/b> 10Y bond <code>1\.65%<\/code> <i>\(2026-10-14\)<\/i>\n/);
-  assert.ok(r.payload.economic.some(row => row.factKey === 'cgb10Y' && row.value === '1.65%'));
-  // Neither the post, nor the dashboard file, nor the summary the AI reads.
-  assert.doesNotMatch([r.message, JSON.stringify(r.payload), combined.longTermSummary].join('\n'), /lpr|loan prime|nifc/i);
-  assert.deepEqual(validateDashboardData(r.payload, {edition: 'CN', now: Date.parse('2026-09-10T12:05:00Z')}).errors, []);
+test('contract: a published China reading is nominal and quotes its own facts', () => {
+  const now = Date.parse('2026-09-10T12:05:00Z'), {reading} = L.computeCN(OCT14, {}, at('2026-10-14T08:30:00Z'), sessionAt('2026-10-14T07:00:00Z'));
+  const base = approvedPayload('CN'), brief = {...base, facts: {...base.facts, csi300PE: '13.10', cgb10Y: '1.65%'}, longTermReading: reading};
+  const errorsAfter = change => {
+    const copy = structuredClone(brief);
+    change(copy.longTermReading, copy);
+    return validateDashboardData(copy, {edition: 'CN', now}).errors.join(' ');
+  };
+  assert.equal(errorsAfter(() => {}), '');
+  assert.match(errorsAfter(shown => { shown.measures.csi300PE.value = '9.0'; }), /measures\.csi300PE\.value/);
+  assert.match(errorsAfter(shown => { delete shown.stocksVsBonds.basis; }), /stocksVsBonds\.basis/);
+  assert.match(errorsAfter(shown => { shown.version = 'ltr.v1'; }), /version/);
 });
 
 // The page's own tile, run from docs/app.js.
 const TILE_SOURCE = /\n {2}function renderChinaRates\(tile, bond\) \{[\s\S]*?\n {2}\}\n/.exec(readFileSync('docs/app.js', 'utf8').replaceAll('\r\n', '\n'))[0];
-function ratesTile(payload) {
+function ratesTile(bond) {
   const parts = {'.curve-value': {}, '.curve-label': {}}, tile = {hidden: false, dataset: {}, querySelector: name => parts[name]};
-  vm.runInNewContext(TILE_SOURCE + 'renderChinaRates(tile, bond);', {tile, bond: payload.economic.find(row => row.factKey === 'cgb10Y')});
+  vm.runInNewContext(TILE_SOURCE + 'renderChinaRates(tile, bond);', {tile, bond});
   return tile.hidden ? null : [parts['.curve-value'].textContent, parts['.curve-label'].textContent];
 }
-test('the bond yield shows its own date, however old, and nothing stands in for a missing one (W82)', () => {
-  const brief = given => {
-    const fixture = publishedSourceFixture('CN');
-    const combined = runNode('combine-all-data1', [{json: {...fixture.data, ...OCT14, lpr1Y: 'N/A', lpr5Y: 'N/A', lprDate: 'N/A', ...given}}], {state: {}})[0].json;
-    return pipeline('CN', fixture.analysis, {data: combined});
-  };
+test('the page shows a bond yield with its own date, however old, and none without one (W82, W83)', () => {
   // The day before the brief, as on every weekday, and the last curve before a holiday week.
-  for (const date of ['2026-10-13', '2026-09-30']) {
-    const {message, payload} = brief({cgb10YDate: date});
-    assert.match(message, new RegExp('\n🏦 <b>RATES</b> 10Y bond <code>1\\.65%</code> <i>\\(' + date + '\\)</i>\n'));
-    assert.deepEqual(ratesTile(payload), ['1.65%', '10-year government bond · as of ' + date]);
-  }
-  // W83: no date, no yield. A yield without its day is left out like a missing one, and so is the comparison with stocks.
-  for (const given of [{cgb10Y: 'N/A', cgb10YDate: 'N/A'}, {cgb10YDate: 'N/A'}, {cgb10YDate: ''}, {cgb10YDate: undefined}, {cgb10YDate: 'today'}, {cgb10YDate: '2026-13-45'}]) {
-    const {message, payload} = brief(given), name = JSON.stringify(given);
-    assert.doesNotMatch(message, /<b>RATES<\/b>|10Y|1\.65|Stocks vs bonds|ChinaBond/, name);
-    assert.doesNotMatch(JSON.stringify(payload), /cgb10Y"|10Y government bond|1\.65|ChinaBond|lpr|"bonds"/i, name);
-    assert.equal(ratesTile(payload), null, name);
-    assert.equal(payload.longTermReading.valuation.label, 'Fair', 'the valuation does not need the yield');
-    assert.deepEqual(payload.longTermReading.changes.map(change => change.kind), ['valuation', 'valuation']);
-    assert.deepEqual(validateDashboardData(payload, {edition: 'CN', now: Date.parse('2026-09-10T12:05:00Z')}).errors, [], name);
-  }
-  // The page follows the same rule for a file published before it.
-  for (const period of [undefined, '', 'N/A']) assert.equal(ratesTile({economic: [{factKey: 'cgb10Y', value: '1.65%', period}]}), null);
+  for (const period of ['2026-10-13', '2026-09-30']) assert.deepEqual(ratesTile({value: '1.65%', period}), ['1.65%', '10-year government bond · as of ' + period]);
+  for (const bond of [undefined, ...[undefined, '', 'N/A', 'today'].map(period => ({value: '1.65%', period}))]) assert.equal(ratesTile(bond), null);
 });
 
-test('a run that still carries the loan prime rate does not print it, on either surface (W83)', () => {
-  const fixture = publishedSourceFixture('CN');
-  const combined = runNode('combine-all-data1', [{json: {...fixture.data, ...OCT14}}], {state: {}})[0].json;
-  assert.deepEqual([combined.lpr1Y, combined.longTermReading.rates.lpr5Y], ['3.00%', '3.50%'], 'the old run does carry it');
-  const {message, payload} = pipeline('CN', fixture.analysis, {data: combined});
-  assert.doesNotMatch(message + JSON.stringify(payload), /lpr|loan prime|nifc|3\.00%|3\.50%|2026-09-20/i);
-  assert.equal(payload.facts.cgb10Y, '1.65%');
-  assert.deepEqual(payload.longTermReading.rates, {cgb10Y: '1.65%'});
-  assert.deepEqual(validateDashboardData(payload, {edition: 'CN', now: Date.parse('2026-09-10T12:05:00Z')}).errors, []);
-  // A commentary that rests on it is withheld, as for any reading the brief does not have.
-  const citing = {...fixture.analysis, claims: [{claim: 'Policy rates stayed low.', basedOn: ['lpr1Y'], direction: 'neutral'}]};
-  const withheld = pipeline('CN', citing, {data: combined});
-  assert.equal(withheld.data._verification.status, 'PASS', 'the check before this one accepted it');
-  assert.deepEqual([withheld.payload.verification.status, withheld.payload.verification.reasonCodes], ['withheld', ['FACT_UNAVAILABLE']]);
-  assert.doesNotMatch(withheld.message + JSON.stringify(withheld.payload), /lpr|Policy rates stayed low/i);
-});
-
-test('the AI is no longer given a loan prime rate, and a claim that cites the bond yield shows its day (W83)', () => {
+test('no prompt is given a loan prime rate (W83)', () => {
   const template = JSON.parse(readFileSync('scripts/workflow-template.json', 'utf8'));
   const prompts = template.nodes.filter(({parameters}) => /json\.cgb10Y /.test(parameters.text || ''));
   assert.deepEqual(prompts.map(({name}) => name).sort(), ['China Market LLM Chain', 'Groq Analyst1']);
   for (const {parameters} of prompts) assert.doesNotMatch(parameters.text, /lpr|loan prime/i);
-  const fixture = publishedSourceFixture('CN');
-  const {message} = pipeline('CN', {...fixture.analysis, claims: [{claim: 'The government bond yield stayed low.', basedOn: ['cgb10Y'], direction: 'neutral'}]}, {data: {...fixture.data, ...OCT14}});
-  assert.match(message, /evidence: 10Y gov bond 1\.65% \(2026-10-14\)/);
-});
-
-test('the US brief has no Chinese bond day, and keeps its own bonds and rates (W83)', () => {
-  const {data, analysis} = publishedSourceFixture('US');
-  const {message, payload} = pipeline('US', analysis, {data: runNode('combine-all-data', [{json: {...data, buffettIndicator: '220%'}}], {state: {}})[0].json});
-  assert.match(message, /Stocks vs bonds · /);
-  assert.equal(payload.longTermReading.stocksVsBonds.realYield10Y, 1.2);
-  assert.equal(payload.longTermReading.rates.curve, '+0.44%');
-  assert.ok(payload.longTermReading.changes.some(change => change.kind === 'rates'));
-});
-
-test('without the new sources the China edition still publishes as before: no reading block, no reading key, the three annual rows', () => {
-  const fixture = publishedSourceFixture('CN');
-  const combined = runNode('combine-all-data1', [{json: fixture.data}], {state: {}})[0].json;
-  const r = pipeline('CN', fixture.analysis, {data: combined});
-  const check = validateDashboardData(r.payload, {edition: 'CN', now: Date.parse('2026-09-10T12:05:00Z')});
-  assert.deepEqual(check.errors, []);
-  assert.equal(Object.hasOwn(r.payload, 'longTermReading'), false); assert.equal(r.payload.economic.length, 3);
-  assert.doesNotMatch(r.message, /LONG-TERM READING/);
-  assert.doesNotMatch(r.message, /TREND<\/b> CSI 300/);
 });

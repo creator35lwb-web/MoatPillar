@@ -1,0 +1,41 @@
+name: Monthly prices refresh
+
+# Copies the World Bank's newest monthly average prices of gold and oil (CC BY 4.0) to
+# docs/data/monthly-prices.json, which the daily briefs read (W80). The bank publishes them early in a
+# month for the month before. A surprise in the page or the spreadsheet fails this job and keeps the
+# earlier file. The commit reaches GitHub Pages with the next daily publication, which deploys the docs folder.
+on:
+  schedule:
+    - cron: '50 2 * * 1'   # Mondays 02:50 UTC, 10:50 MYT
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monthly-prices
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Copy the newest prices
+        run: node scripts/build-monthly-prices.mjs --write
+      - name: Check the file the way the tests do
+        run: node --test tests/monthly-prices.test.mjs
+      - name: Commit when the prices changed
+        run: |
+          if git diff --quiet -- docs/data/monthly-prices.json; then
+            echo "prices unchanged; nothing to commit"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/monthly-prices.json
+          git commit -m "Refresh the monthly prices from the World Bank (automated)"
+          git push

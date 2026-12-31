@@ -1,30 +1,37 @@
-// Rebuilds docs/data/calendar.json from the official release calendars (W31 step 6):
-//   - FRED's release dates (the BLS and BEA schedules), through the keyed API, for the US releases;
-//   - the NBS press release calendar page, a plain HTML table, for China;
-//   - the Federal Reserve's FOMC dates, copied by hand into scripts/calendar-sources.json.
-// A source that cannot be read keeps its existing entries: nothing is invented and nothing is dropped
-// for a transient failure. The FRED key comes from the environment and is never printed.
+// Rebuilds docs/data/calendar.json from the offices that publish the figures (W31 step 6, W81):
+//   - the Federal Reserve's meetings and BEA's GDP dates, read from their own pages;
+//   - China's statistics bureau: the list of its yearly calendars, then the table of each year in the window;
+//   - the BLS dates, copied by hand once a year into scripts/calendar-sources.json, because bls.gov turns automated
+//     readers away. FRED is asked to confirm them, and nothing it answers is kept or shown.
+// A source that cannot be read keeps its earlier entries, and the card says so. Nothing is invented. The FRED key
+// comes from the environment and is never printed.
 //
 //   node scripts/build-calendar.mjs            dry run: prints what would change
 //   node scripts/build-calendar.mjs --write    writes docs/data/calendar.json
+//   node scripts/build-calendar.mjs --check    fails when someone has to look, see needsAttention()
 import {readFileSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {localToUtc} from '../docs/dashboard-state.mjs';
+import {localToUtc, zoneOffsetMinutes} from '../docs/dashboard-state.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 const read = path => readFileSync(new URL(path, ROOT), 'utf8');
+const AGENT = 'MoatPillar calendar refresh (+https://github.com/creator35lwb-web/MoatPillar)';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const QUARTERS = ['first', 'second', 'third', 'fourth'];
+const GROUPS = ['bls', 'bea', 'fomc', 'nbs'];
 const pad = n => String(n).padStart(2, '0');
 const isoDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
-const weekdayOf = iso => WEEKDAYS[new Date(iso + 'T12:00:00Z').getUTCDay()];
-const shiftDays = (iso, days) => new Date(Date.parse(iso + 'T12:00:00Z') + days * 86400000).toISOString().slice(0, 10);
-const utcOf = (date, time, zone) => localToUtc(date, time, zone).toISOString().replace('.000Z', 'Z');
+const yearOf = iso => Number(iso.slice(0, 4));
+const noon = iso => Date.parse(iso + 'T12:00:00Z');
+const weekdayOf = iso => WEEKDAYS[new Date(noon(iso)).getUTCDay()];
+const shiftDays = (iso, days) => new Date(noon(iso) + days * 86400000).toISOString().slice(0, 10);
+const daysBetween = (from, to) => Math.round((noon(to) - noon(from)) / 86400000);
+const dayMonth = iso => Number(iso.slice(8)) + ' ' + MONTHS[Number(iso.slice(5, 7)) - 1].slice(0, 3);
+const instant = date => date.toISOString().replace('.000Z', 'Z');
+const utcOf = (date, time, zone) => instant(localToUtc(date, time, zone));
+const monthNumber = name => MONTHS.findIndex(month => month.slice(0, 3) === name.trim().slice(0, 3)) + 1;
 const previousMonth = (y, m) => (m === 1 ? {year: y - 1, month: 12} : {year: y, month: m - 1});
-// Every message that could carry a request keeps the key out of it.
-const safeMessage = error => String(error?.message || error).replaceAll(/api_key=[^&\s]*/g, 'api_key=…').slice(0, 120);
 
 // Tags are removed by one scan, so a hostile page cannot slow the run.
 export function stripTags(html) {
@@ -37,41 +44,59 @@ export function stripTags(html) {
   return out.replaceAll(/\s+/g, ' ').trim();
 }
 
-// ---- FRED: {"release_dates":[{"release_id":10,"date":"2026-11-10"}]}, one request per release ----
-// The all-releases list (fred/releases/dates) is capped at 1000 rows and ran out a few weeks ahead on the first
-// keyed run (2026-10-15: 5 events mapped), so each configured release is asked for its own dates. Those
-// answers carry release_id, not release_name; the rule is found by either. Dates from a week back are kept,
-// so a release that just happened still shows as done.
-export function eventsFromFred(json, config, today) {
-  const dates = Array.isArray(json?.release_dates) ? json.release_dates : [];
-  const byId = new Map(Object.values(config.releases).filter(rule => Number.isInteger(rule.id)).map(rule => [rule.id, rule]));
-  const floor = shiftDays(today, -7);
-  const out = new Map();
-  for (const entry of dates) {
-    const rule = byId.get(entry?.release_id) ?? config.releases[entry?.release_name];
-    if (!rule || !isoDate(entry.date) || entry.date < floor) continue;
-    const [y, m] = entry.date.split('-').map(Number);
-    let id, name;
-    if (rule.kind === 'monthly') {
-      const ref = previousMonth(y, m);
-      id = `us-${rule.slug}-${ref.year}-${pad(ref.month)}`;
-      name = `${rule.name}, ${MONTHS[ref.month - 1]}`;
-    } else {
-      // GDP: the quarter before the release month; advance, second and third estimates by the month within the quarter.
-      const index = Math.floor((m - 1) / 3);
-      const quarter = index === 0 ? 4 : index, year = index === 0 ? y - 1 : y;
-      const estimate = ['advance', 'second', 'third'][(m - 1) % 3];
-      id = `us-gdp-${year}-q${quarter}-${estimate}`;
-      name = `GDP, ${QUARTERS[quarter - 1]} quarter, ${estimate} estimate`;
-    }
-    if (out.has(id)) continue;
-    out.set(id, {id, region: 'US', kind: 'release', name, date: entry.date, time: config.time, zone: config.zone,
-      utc: utcOf(entry.date, config.time, config.zone), source: config.source.id});
-  }
-  return [...out.values()];
+// ---- BLS: the dates copied by hand, each under the month its figure is for ----
+export function eventsFromBls({releases, source, time, zone}) {
+  return Object.entries(releases).flatMap(([slug, {name, dates}]) => Object.entries(dates).map(([month, date]) => ({
+    id: `us-${slug}-${month}`, region: 'US', kind: 'release', name: `${name}, ${MONTHS[Number(month.slice(5)) - 1]}`,
+    date, time, zone, utc: utcOf(date, time, zone), source: source.id,
+  })));
 }
 
-// ---- NBS: one table, a row of dates per indicator ("19/Mon", "……" for none) followed by a row of times ----
+// ---- BEA: {"Gross Domestic Product": {"release_dates": ["2027-01-28T13:30:00+00:00"]}} ----
+// The titles are copied by hand from its schedule. A date BEA has moved since then has none and reads "GDP".
+export function eventsFromBea(json, {release, zone, names, source}, today) {
+  const stamps = json?.[release]?.release_dates;
+  if (!Array.isArray(stamps)) throw new Error(`no dates for ${release}`);
+  const instants = [...new Set(stamps.map(stamp => Date.parse(stamp)).filter(Number.isFinite))];
+  const events = instants.map(ms => {
+    const local = new Date(ms + zoneOffsetMinutes(zone, new Date(ms)) * 60000).toISOString(), date = local.slice(0, 10);
+    return {id: `us-gdp-${date}`, region: 'US', kind: 'release', name: names[date] || 'GDP', date, time: local.slice(11, 16), zone,
+      utc: instant(new Date(ms)), source: source.id};
+  });
+  if (!events.some(e => e.date >= today)) throw new Error('no coming GDP date');
+  return events;
+}
+
+// ---- The Federal Reserve: a block a year, a row a meeting: "January" or "Apr/May", "26-27", a star for projections ----
+const STRATEGY_MEETING = 'Monetary Policy Strategy Meeting';
+function meetingName(starred, note) {
+  if (note.includes(STRATEGY_MEETING)) return 'FOMC, ' + STRATEGY_MEETING;
+  return starred ? 'FOMC meeting, with economic projections' : 'FOMC meeting';
+}
+function meetingFromRow(row) {
+  // The split at the month's class leaves the rest of that tag in front: with its "<" back, it goes with the other tags.
+  const [month = '', days = '', ...cells] = ('<' + row).split('</div>').map(stripTags);
+  return {months: month.split('/').map(monthNumber), days: /^(\d{1,2})-(\d{1,2})(\*?)$/.exec(days),
+    note: cells.slice(0, 5).join(' '), label: `${month} ${days}`};
+}
+export function eventsFromFed(html, {source}, today) {
+  const events = [], warnings = [], parts = String(html).split(/(\d{4}) FOMC Meetings/);
+  for (let i = 1; i < parts.length; i += 2) {
+    const year = Number(parts[i]);
+    if (year < yearOf(today)) continue;
+    for (const row of parts[i + 1].split('fomc-meeting__month').slice(1)) {
+      const {months, days, note, label} = meetingFromRow(row);
+      if (!days || months.includes(0)) { warnings.push(`${year}: unreadable row "${label}"`); continue; }
+      const date = `${year}-${pad(months[0])}-${pad(Number(days[1]))}`;
+      events.push({id: `us-fomc-${date.slice(0, 7)}`, region: 'US', kind: 'meeting', name: meetingName(days[3], note),
+        date, endDate: `${year}-${pad(months.at(-1))}-${pad(Number(days[2]))}`, allDay: true, zone: 'America/New_York', source: source.id});
+    }
+  }
+  if (!events.some(e => e.endDate >= today)) throw new Error('no coming meeting');
+  return {events, warnings};
+}
+
+// ---- NBS: one table a year, a row of dates per indicator ("19/Mon", "……" for none) followed by a row of times ----
 const CN_ZONE = 'Asia/Shanghai';
 const cnEvent = (id, name, date, weekday, time, source, extra = {}) =>
   ({id, region: 'CN', kind: 'release', name, date, weekday, time, zone: CN_ZONE, utc: utcOf(date, time, CN_ZONE), source, ...extra});
@@ -119,46 +144,62 @@ export function eventsFromNbs(html, config) {
   return {events: merged, warnings};
 }
 
-// ---- FOMC: the meeting days as published, all-day, with the publisher's own dates ----
-export function fomcEvents(config) {
-  return (config.meetings || []).filter(m => isoDate(m.date) && isoDate(m.endDate)).map(m => ({
-    id: `us-fomc-${m.date.slice(0, 7)}`, region: 'US', kind: 'meeting',
-    name: m.projections ? 'FOMC meeting, with economic projections' : 'FOMC meeting',
-    date: m.date, endDate: m.endDate, allDay: true, zone: 'America/New_York', source: config.source.id,
-  }));
+// The bureau puts each year's calendar on a page of its own and lists them: {2026: "https://www.stats.gov.cn/…"}.
+export function nbsCalendars(html, listUrl) {
+  const found = {}, link = /href="([^"<>]{1,200})"[^<>]{0,200}>[^<>]{0,40}Press Release Calendar of NBS in (\d{4})/g;
+  for (const [, href, year] of String(html).matchAll(link)) {
+    const url = new URL(href, listUrl);
+    if (url.origin === new URL(listUrl).origin) found[year] ??= url.href;
+  }
+  return found;
 }
 
-// ---- Assembly: fresh events replace a group; a group that could not be read keeps its existing entries ----
-const GROUPS = {
-  us: new Set(['fred-releases', 'fred-calendar', 'bls-cpi', 'bls-ppi', 'bls-empsit', 'bea-schedule']),
-  nbs: new Set(['nbs-calendar']),
-  fomc: new Set(['fed-fomc']),
-};
+// ---- Assembly: what was read replaces a group; a group that could not be read keeps its entries and is named ----
 const startOf = e => e.allDay ? localToUtc(e.date, '00:00', e.zone).toISOString() : (e.utc || utcOf(e.date, e.time, e.zone));
-export function assemble({existing, fred, nbs, fomc, today, config, now = new Date()}) {
+function unreadNotice({label}, since, today) {
+  return `${label} could not be read on ${dayMonth(today)}. ` + (since ? `Its dates are from ${dayMonth(since)}.` : 'Its dates are missing.');
+}
+function groupState(group, {existing, fresh, today, config}) {
+  const {id, label, name, url, retrievedAt} = config[group].source, known = existing?.sources?.[id]?.retrievedAt;
+  const isRead = Array.isArray(fresh[group]), since = isRead ? retrievedAt || today : known;
   const previous = Array.isArray(existing?.events) ? existing.events : [];
-  const fresh = {us: fred, nbs, fomc};
-  const events = [];
-  for (const [group, ids] of Object.entries(GROUPS)) events.push(...(fresh[group] ?? previous.filter(e => ids.has(e.source))));
-  events.push(...previous.filter(e => !Object.values(GROUPS).some(ids => ids.has(e.source))));
+  return {
+    events: isRead ? fresh[group] : previous.filter(e => e.source === id),
+    source: {name, url, ...(since ? {retrievedAt: since} : {})},
+    notices: isRead ? [] : [unreadNotice({label}, since, today)],
+  };
+}
+// A calendar that is still missing matters to a reader from four weeks before its year begins.
+const missingNotices = (years, {label}, today) => years.filter(year => shiftDays(today, 28) >= `${year}-01-01`)
+  .map(year => `${label} had listed no ${year} dates by ${dayMonth(today)}.`);
+function leftOutNotice(names, {label}) {
+  if (!names.length) return [];
+  if (names.length > 3) return [`${label}: ${names.length} releases are left out until their dates are checked.`];
+  return [`Left out until its date is checked: ${names.join('; ')}.`];
+}
+export function assemble({existing, fresh, missingYears = [], held = [], today, config, now = new Date()}) {
   const floor = shiftDays(today, -7), horizon = shiftDays(today, config.horizonDays);
-  const unique = new Map();
-  for (const e of events) if (e.date >= floor && e.date <= horizon && !unique.has(e.id)) unique.set(e.id, e);
-  const sorted = [...unique.values()].sort((a, b) => startOf(a).localeCompare(startOf(b)));
-  const sources = {...existing?.sources};
-  for (const [group, cfg] of [['us', config.fred], ['nbs', config.nbs], ['fomc', config.fomc]]) {
-    if (fresh[group]) sources[cfg.source.id] = {name: cfg.source.name, url: cfg.source.url, retrievedAt: cfg.source.retrievedAt || today};
+  const sources = {}, notices = [], events = new Map(), left = [];
+  for (const group of GROUPS) {
+    const state = groupState(group, {existing, fresh, today, config});
+    sources[config[group].source.id] = state.source;
+    notices.push(...state.notices);
+    for (const e of state.events) {
+      if (e.date < floor || e.date > horizon) continue;
+      if (held.includes(e.id)) left.push(e.name);
+      else events.set(e.id, e);
+    }
   }
-  const used = new Set(sorted.map(e => e.source));
-  for (const id of Object.keys(sources)) if (!used.has(id)) delete sources[id];
+  notices.push(...missingNotices(missingYears, config.nbs.source, today), ...leftOutNotice(left, config.bls.source));
   return {
     schemaVersion: 1,
     generatedAt: now.toISOString().replace(/\.\d{3}Z$/, 'Z'),
-    note: 'Rebuilt by scripts/build-calendar.mjs from the official calendars listed under sources: FRED’s release dates for the BLS and BEA '
-      + 'releases, the NBS press release calendar, and the Federal Reserve’s FOMC dates. date and time are the publisher’s local wall clock; '
-      + 'utc is derived. A source that could not be read keeps its earlier entries. Nothing here predicts a figure.',
+    note: 'Rebuilt by scripts/build-calendar.mjs from the offices listed under sources. date and time are the publisher’s local wall clock; '
+      + 'utc is derived. A source that could not be read keeps its earlier entries, and notices says so. Nothing here predicts a figure.',
     sources,
-    events: sorted,
+    notices,
+    held: left,
+    events: [...events.values()].sort((a, b) => startOf(a).localeCompare(startOf(b))),
   };
 }
 
@@ -168,6 +209,7 @@ export function validateCalendar(doc) {
   const check = (ok, message) => { if (!ok) problems.push(message); };
   check(doc?.schemaVersion === 1, 'schemaVersion must be 1');
   check(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(doc?.generatedAt || ''), 'generatedAt must be an ISO instant');
+  check(Array.isArray(doc?.notices) && doc.notices.every(n => typeof n === 'string' && n.trim() && n.length <= 300), 'notices must be short texts');
   for (const [id, source] of Object.entries(doc?.sources || {})) {
     check(/^[a-z0-9-]+$/.test(id) && typeof source?.name === 'string' && source.name.trim() && String(source?.url || '').startsWith('https://'), `source ${id} is incomplete`);
   }
@@ -187,64 +229,131 @@ export function validateCalendar(doc) {
   return true;
 }
 
-// ---- Fetching, with the key kept out of every message ----
-async function fetchText(url, timeoutMs, fetchImpl) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetchImpl(url, {signal: controller.signal, headers: {'User-Agent': 'MoatPillar calendar refresh (+https://github.com/creator35lwb-web/MoatPillar)'}});
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    return await response.text();
-  } finally { clearTimeout(timer); }
+// ---- When someone has to look: the job turns red after the good entries are published ----
+const LIVE_LIMIT_DAYS = 10;   // the job runs once a week: one missed read is 7 days, two are 14
+const COPY_AGAIN_DAYS = 45;   // the official list for 2027 was out in October 2026
+function staleSources(doc, config, today) {
+  return ['bea', 'fomc', 'nbs'].flatMap(group => {
+    const {id, label} = config[group].source, since = doc.sources?.[id]?.retrievedAt;
+    if (since && daysBetween(since, today) <= LIVE_LIMIT_DAYS) return [];
+    return [`${label} was last read ${since ? 'on ' + since : 'never'}.`];
+  });
 }
-export async function fetchFred(config, today, log, {fetchImpl = globalThis.fetch, key = process.env.FRED_API_KEY} = {}) {
-  if (!key) { log('FRED: no key in the environment; the existing US entries are kept'); return null; }
-  const start = shiftDays(today, -7), end = shiftDays(today, config.horizonDays);
-  const releases = Object.entries(config.releases).filter(([, rule]) => Number.isInteger(rule.id)).map(([fredName, rule]) => ({...rule, fredName}));
-  const keyed = query => 'https://api.stlouisfed.org/fred/release' + query + '&file_type=json&api_key=' + encodeURIComponent(key);
-  const readRelease = async release => {
-    // The id is checked against the release's own name first: a wrong id would file another release's dates under this name.
-    const about = JSON.parse(await fetchText(keyed('?release_id=' + release.id), 30000, fetchImpl));
-    const name = about?.releases?.[0]?.name;
-    if (name !== release.fredName) throw new Error(`release ${release.id} is "${name}", not "${release.fredName}"`);
-    const json = JSON.parse(await fetchText(keyed('/dates?release_id=' + release.id + '&include_release_dates_with_no_data=true'
-      + '&realtime_start=' + start + '&realtime_end=' + end + '&sort_order=asc&limit=1000'), 30000, fetchImpl));
-    if (!Array.isArray(json?.release_dates)) throw new Error('release ' + release.id + ': no release_dates in the answer');
-    return json.release_dates.map(entry => ({...entry, release_id: release.id}));
-  };
-  try {
-    // One release failing keeps the whole US group as it was: a partial replacement would drop its entries.
-    const dates = (await Promise.all(releases.map(readRelease))).flat();
-    const events = eventsFromFred({release_dates: dates}, config, today);
-    log(`FRED: ${dates.length} release dates from ${releases.length} releases; ${events.length} mapped to events`);
-    return events;
-  } catch (error) {
-    log('FRED: request failed (' + safeMessage(error) + '); the existing US entries are kept');
-    return null;
-  }
+function endingCopies({releases, source}, today) {
+  return Object.values(releases).flatMap(({name, dates}) => {
+    const last = Object.values(dates).sort((a, b) => a.localeCompare(b)).at(-1);
+    return daysBetween(today, last) < COPY_AGAIN_DAYS ? [`The copied dates of the ${name} end on ${last}: copy the next year's from ${source.url}.`] : [];
+  });
 }
-export async function fetchNbs(config, log, {fetchImpl = globalThis.fetch} = {}) {
-  try {
-    const {events, warnings} = eventsFromNbs(await fetchText(config.source.url, 60000, fetchImpl), config);
-    for (const warning of warnings) log('NBS: ' + warning);
-    if (!events.length) throw new Error('no release rows found');
-    log(`NBS: ${events.length} events for ${config.year}`);
-    return events;
-  } catch (error) {
-    log('NBS: request failed (' + safeMessage(error) + '); the existing China entries are kept');
-    return null;
-  }
+// The bureau publishes about three times a month, and its calendars for 2023 to 2026 came out between 26 December and 6 January.
+function emptyChina(doc, {source}, today) {
+  const day = today.slice(5), until = shiftDays(today, 35);
+  const quiet = day > '01-15' && day < '12-20' && !doc.events.some(e => e.source === source.id && e.date > today && e.date <= until);
+  return quiet ? [`${source.label} has no date in the next five weeks.`] : [];
+}
+const untitled = (doc, {source}, today) => doc.events.filter(e => e.source === source.id && e.name === 'GDP' && e.date > today)
+  .map(e => `${source.label} has a GDP date without a copied title, ${e.date}: see ${source.url}.`);
+export function needsAttention(doc, config, today) {
+  const held = (doc.held || []).map(name => `FRED does not confirm the date of this release: ${name}.`);
+  return [...staleSources(doc, config, today), ...held, ...endingCopies(config.bls, today), ...untitled(doc, config.bea, today),
+    ...emptyChina(doc, config.nbs, today)];
 }
 
-export async function buildCalendar({config, existing, today, log = () => {}, fetchImpl = globalThis.fetch, key, now} = {}) {
-  const sourcesConfig = {...config, fred: {...config.fred, horizonDays: config.horizonDays}};
-  const fred = await fetchFred(sourcesConfig.fred, today, log, {fetchImpl, key});
-  const nbs = await fetchNbs(config.nbs, log, {fetchImpl});
-  const doc = assemble({existing, fred, nbs, fomc: fomcEvents(config.fomc), today, config, now});
+// ---- Reading: two tries, and the key kept out of every message ----
+const pause = ms => new Promise(done => { setTimeout(done, ms); });
+const plain = message => String(message).replaceAll(/api_key=[^&\s]*/g, 'api_key=…').replaceAll('::', ': ').replaceAll(/\s+/g, ' ').slice(0, 220);
+async function request(url, fetchImpl) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60000);
+  try {
+    const response = await fetchImpl(url, {signal: controller.signal, headers: {'User-Agent': AGENT}});
+    const body = await response.text();
+    if (response.ok) return body;
+    throw Object.assign(new Error('HTTP ' + response.status), {body, final: response.status < 500 && response.status !== 429});
+  } finally { clearTimeout(timer); }
+}
+async function fetchText(url, {fetchImpl = globalThis.fetch, wait = pause} = {}) {
+  try { return await request(url, fetchImpl); } catch (error) {
+    if (error.final) throw error;
+    await wait(20000);
+    return request(url, fetchImpl);
+  }
+}
+// One source: its events, or null when it could not be read.
+async function readSource({label}, log, work) {
+  try {
+    const {events, warnings = [], ...rest} = await work();
+    for (const warning of warnings) log(`${label}: ${plain(warning)}`);
+    log(`${label}: ${events.length} dates`);
+    return {events, ...rest};
+  } catch (error) {
+    log(`${label}: could not be read (${plain(error?.message || error)}); its earlier entries are kept`);
+    return {events: null};
+  }
+}
+async function readNbs({source}, today, horizonDays, net) {
+  const calendars = nbsCalendars(await fetchText(source.url, net), source.url);
+  if (!Object.keys(calendars).length) throw new Error('its list names no calendar');
+  const events = [], warnings = [], missingYears = [];
+  for (let year = yearOf(shiftDays(today, -7)); year <= yearOf(shiftDays(today, horizonDays)); year += 1) {
+    if (!calendars[year]) { missingYears.push(year); continue; }
+    const table = eventsFromNbs(await fetchText(calendars[year], net), {year, source});
+    if (!table.events.length) throw new Error(`no release rows found for ${year}`);
+    events.push(...table.events); warnings.push(...table.warnings);
+  }
+  return {events, warnings, missingYears};
+}
+
+// ---- FRED confirms the BLS dates. What it answers is compared and forgotten ----
+// A date of ours is in doubt when its list goes past it without naming it, or names another up to 20 days before it.
+export function unconfirmed(ours, listed, today) {
+  const last = listed.at(-1) || '', others = listed.filter(date => !ours.includes(date));
+  return ours.filter(own => own >= today && !listed.includes(own)
+    && (own <= last || others.some(date => date < own && daysBetween(date, own) <= 20)));
+}
+// FRED explains a refusal in its answer: {"error_code": 400, "error_message": "…"}.
+function fredReason(error) {
+  try { return `${error.message}, ${JSON.parse(error.body).error_message}`; } catch { return error?.message || String(error); }
+}
+async function fredDates(id, today, horizonDays, {key, ...net}) {
+  const query = new URLSearchParams({release_id: id, include_release_dates_with_no_data: 'true', realtime_start: today,
+    realtime_end: shiftDays(today, horizonDays), sort_order: 'asc', limit: '1000', file_type: 'json', api_key: key});
+  const answer = JSON.parse(await fetchText('https://api.stlouisfed.org/fred/release/dates?' + query, net));
+  if (!Array.isArray(answer?.release_dates)) throw new Error('no release_dates in the answer');
+  return answer.release_dates.map(entry => entry?.date).filter(date => isoDate(date) && date >= today).sort((a, b) => a.localeCompare(b));
+}
+function confirmation(listed, doubtful) {
+  if (doubtful.length) return 'does not confirm ' + doubtful.join(', ');
+  return listed.length ? 'nothing against our dates up to ' + listed.at(-1) : 'lists no coming date yet';
+}
+export async function confirmBls({releases}, today, horizonDays, log, net) {
+  if (!net.key) { log('FRED: no key, so the BLS dates are not confirmed in this run'); return []; }
+  const held = [];
+  for (const [slug, {name, fredId, dates}] of Object.entries(releases)) {
+    try {
+      const listed = await fredDates(fredId, today, horizonDays, net), doubtful = unconfirmed(Object.values(dates), listed, today);
+      held.push(...Object.entries(dates).filter(([, date]) => doubtful.includes(date)).map(([month]) => `us-${slug}-${month}`));
+      log(`FRED: ${name}: ${confirmation(listed, doubtful)}`);
+    } catch (error) {
+      log(`FRED: ${name}: could not be asked (${plain(fredReason(error).replaceAll(net.key, '…'))})`);
+    }
+  }
+  return held;
+}
+
+export async function buildCalendar({config, existing, today, log = () => {}, key, now, ...net} = {}) {
+  const {bls, bea, fomc, nbs, horizonDays} = config;
+  const gdp = await readSource(bea.source, log, async () => ({events: eventsFromBea(JSON.parse(await fetchText(bea.data, net)), bea, today)}));
+  const fed = await readSource(fomc.source, log, async () => eventsFromFed(await fetchText(fomc.source.url, net), fomc, today));
+  const china = await readSource(nbs.source, log, () => readNbs(nbs, today, horizonDays, net));
+  const held = await confirmBls(bls, today, horizonDays, log, {key, ...net});
+  const doc = assemble({existing, fresh: {bls: eventsFromBls(bls), bea: gdp.events, fomc: fed.events, nbs: china.events},
+    missingYears: china.missingYears, held, today, config, now});
   validateCalendar(doc);
   const before = new Set((existing?.events || []).map(e => e.id)), after = new Set(doc.events.map(e => e.id));
   log(`added: ${[...after].filter(id => !before.has(id)).join(', ') || 'none'}`);
   log(`removed: ${[...before].filter(id => !after.has(id)).join(', ') || 'none'}`);
+  for (const notice of doc.notices) log(`notice on the card: ${notice}`);
   return doc;
 }
 
@@ -253,12 +362,18 @@ async function main() {
   const config = JSON.parse(read('scripts/calendar-sources.json'));
   const existing = JSON.parse(read('docs/data/calendar.json'));
   const today = new Date().toISOString().slice(0, 10);
-  const doc = await buildCalendar({config, existing, today, log: line => console.log(line)});
-  const changed = JSON.stringify(doc.events) !== JSON.stringify(existing.events) || JSON.stringify(doc.sources) !== JSON.stringify(existing.sources);
-  if (!changed) { console.log('calendar unchanged'); return; }
+  if (args.has('--check')) {
+    const reasons = needsAttention(existing, config, today);
+    for (const reason of reasons) console.log((process.env.GITHUB_ACTIONS ? '::error::' : '') + reason);
+    if (reasons.length) process.exitCode = 1; else console.log('nothing to look at');
+    return;
+  }
+  const doc = await buildCalendar({config, existing, today, log: line => console.log(line), key: process.env.FRED_API_KEY});
+  const {generatedAt, ...content} = doc, {generatedAt: earlier, ...published} = existing;
+  if (JSON.stringify(content) === JSON.stringify(published)) { console.log('calendar unchanged since ' + earlier); return; }
   if (args.has('--write')) {
     writeFileSync(new URL('docs/data/calendar.json', ROOT), JSON.stringify(doc, null, 2) + '\n');
-    console.log('docs/data/calendar.json written: ' + doc.events.length + ' events');
+    console.log('docs/data/calendar.json written: ' + doc.events.length + ' events, ' + generatedAt);
   } else console.log('dry run: ' + doc.events.length + ' events would be written (pass --write)');
 }
 
@@ -266,7 +381,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   try {
     await main();
   } catch (error) {
-    console.error(safeMessage(error));
+    console.error(plain(error?.message || error));
     process.exitCode = 1;
   }
 }

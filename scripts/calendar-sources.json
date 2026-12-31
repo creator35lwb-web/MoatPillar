@@ -1,47 +1,85 @@
 {
-  "note": "Inputs for scripts/build-calendar.mjs (W31 step 6). The FOMC dates and the NBS calendar address are copied by hand from the publishers once a year; FRED's release dates are fetched on every run, one request per release id (fred.stlouisfed.org/release?rid=<id>).",
+  "note": "Inputs for scripts/build-calendar.mjs (W31 step 6, W81). Every date comes from the office that publishes the figure. The Federal Reserve's meetings, BEA's GDP dates and the calendars of China's statistics bureau are read on every run. The BLS dates and the GDP titles are copied by hand once a year, because bls.gov turns automated readers away. FRED is only asked to confirm the BLS dates, and nothing it answers is kept.",
   "horizonDays": 150,
-  "fred": {
+  "bls": {
     "source": {
-      "id": "fred-releases",
-      "name": "FRED release calendar (St. Louis Fed), from the BLS and BEA schedules",
-      "url": "https://fred.stlouisfed.org/releases/calendar"
+      "id": "bls-schedule",
+      "label": "The US Bureau of Labor Statistics",
+      "name": "US Bureau of Labor Statistics, release schedule",
+      "url": "https://www.bls.gov/schedule/2027/home.htm",
+      "retrievedAt": "2026-12-30"
     },
     "time": "08:30",
     "zone": "America/New_York",
     "releases": {
-      "Consumer Price Index": { "id": 10, "kind": "monthly", "name": "Consumer Price Index", "slug": "cpi" },
-      "Producer Price Index": { "id": 46, "kind": "monthly", "name": "Producer Price Index", "slug": "ppi" },
-      "Employment Situation": { "id": 50, "kind": "monthly", "name": "Employment Situation", "slug": "empsit" },
-      "Gross Domestic Product": { "id": 53, "kind": "gdp", "name": "GDP", "slug": "gdp" }
+      "cpi": {
+        "name": "Consumer Price Index",
+        "fredId": 10,
+        "dates": {
+          "2026-12": "2027-01-13", "2027-01": "2027-02-11", "2027-02": "2027-03-10", "2027-03": "2027-04-13",
+          "2027-04": "2027-05-12", "2027-05": "2027-06-10", "2027-06": "2027-07-14", "2027-07": "2027-08-11",
+          "2027-08": "2027-09-14", "2027-09": "2027-10-14", "2027-10": "2027-11-10", "2027-11": "2027-12-10"
+        }
+      },
+      "ppi": {
+        "name": "Producer Price Index",
+        "fredId": 46,
+        "dates": {
+          "2026-12": "2027-01-14", "2027-01": "2027-02-12", "2027-02": "2027-03-12", "2027-03": "2027-04-14",
+          "2027-04": "2027-05-13", "2027-05": "2027-06-11", "2027-06": "2027-07-15", "2027-07": "2027-08-10",
+          "2027-08": "2027-09-10", "2027-09": "2027-10-15", "2027-10": "2027-11-12", "2027-11": "2027-12-15"
+        }
+      },
+      "empsit": {
+        "name": "Employment Situation",
+        "fredId": 50,
+        "dates": {
+          "2026-12": "2027-01-08", "2027-01": "2027-02-05", "2027-02": "2027-03-05", "2027-03": "2027-04-02",
+          "2027-04": "2027-05-07", "2027-05": "2027-06-04", "2027-06": "2027-07-02", "2027-07": "2027-08-06",
+          "2027-08": "2027-09-03", "2027-09": "2027-10-08", "2027-10": "2027-11-05", "2027-11": "2027-12-03"
+        }
+      }
     }
   },
-  "nbs": {
-    "year": 2026,
+  "bea": {
     "source": {
-      "id": "nbs-calendar",
-      "name": "NBS China, 2026 press release calendar",
-      "url": "https://www.stats.gov.cn/english/PressRelease/ReleaseCalendar/202512/t20251226_1962154.html"
+      "id": "bea-schedule",
+      "label": "The US Bureau of Economic Analysis",
+      "name": "US Bureau of Economic Analysis, release schedule",
+      "url": "https://www.bea.gov/news/schedule"
+    },
+    "data": "https://apps.bea.gov/API/signup/release_dates.json",
+    "release": "Gross Domestic Product",
+    "zone": "America/New_York",
+    "names": {
+      "2027-01-28": "GDP, fourth quarter, advance estimate",
+      "2027-02-25": "GDP, fourth quarter, second estimate",
+      "2027-03-31": "GDP, fourth quarter, third estimate",
+      "2027-04-29": "GDP, first quarter, advance estimate",
+      "2027-05-27": "GDP, first quarter, second estimate",
+      "2027-06-25": "GDP, first quarter, third estimate",
+      "2027-07-29": "GDP, second quarter, advance estimate",
+      "2027-08-25": "GDP, second quarter, second estimate",
+      "2027-09-30": "GDP, second quarter, third estimate",
+      "2027-10-28": "GDP, third quarter, advance estimate",
+      "2027-11-24": "GDP, third quarter, second estimate",
+      "2027-12-22": "GDP, third quarter, third estimate"
     }
   },
   "fomc": {
     "source": {
       "id": "fed-fomc",
+      "label": "The Federal Reserve",
       "name": "Federal Reserve, FOMC meeting calendar",
-      "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
-      "retrievedAt": "2026-10-14"
-    },
-    "meetings": [
-      { "date": "2026-10-27", "endDate": "2026-10-28" },
-      { "date": "2026-12-08", "endDate": "2026-12-09", "projections": true },
-      { "date": "2027-01-26", "endDate": "2027-01-27" },
-      { "date": "2027-03-16", "endDate": "2027-03-17", "projections": true },
-      { "date": "2027-04-27", "endDate": "2027-04-28" },
-      { "date": "2027-06-08", "endDate": "2027-06-09", "projections": true },
-      { "date": "2027-07-27", "endDate": "2027-07-28" },
-      { "date": "2027-09-14", "endDate": "2027-09-15", "projections": true },
-      { "date": "2027-10-26", "endDate": "2027-10-27" },
-      { "date": "2027-12-07", "endDate": "2027-12-08", "projections": true }
-    ]
+      "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+    }
+  },
+  "nbs": {
+    "source": {
+      "id": "nbs-calendar",
+      "label": "China’s statistics bureau",
+      "name": "National Bureau of Statistics of China, press release calendar",
+      "url": "https://www.stats.gov.cn/english/PressRelease/ReleaseCalendar/"
+    }
   }
 }

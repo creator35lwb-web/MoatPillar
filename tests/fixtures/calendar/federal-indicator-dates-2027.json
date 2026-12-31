@@ -1,0 +1,10 @@
+{
+  "note": "Principal Federal Economic Indicators for 2027, the White House budget office's list: the day of each month's release. A second reading of the BLS dates copied into scripts/calendar-sources.json; copy both once a year.",
+  "source": "https://www.whitehouse.gov/wp-content/uploads/2026/10/FY2027-PFEI.pdf",
+  "year": 2027,
+  "days": {
+    "Consumer Price Index": [13, 11, 10, 13, 12, 10, 14, 11, 14, 14, 10, 10],
+    "Producer Price Index": [14, 12, 12, 14, 13, 11, 15, 10, 10, 15, 12, 15],
+    "Employment Situation": [8, 5, 5, 2, 7, 4, 2, 6, 3, 8, 5, 3]
+  }
+}

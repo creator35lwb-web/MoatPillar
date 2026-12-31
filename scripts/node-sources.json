@@ -1,12 +1,11 @@
 {
   "Fetch All Market Data": {
     "file": "fetch-all-market-data.js",
-    "includes": ["fetch-http.js", "fetch-market-helpers.js", "market-sessions.js", "official-releases.js"],
+    "includes": ["fetch-http.js", "fetch-market-helpers.js", "fetch-us-helpers.js", "official-releases.js"],
     "policy": false
   },
   "Fetch Stock Prices": {
     "file": "fetch-stock-prices.js",
-    "includes": ["fetch-http.js", "fetch-stock-helpers.js"],
     "policy": false
   },
   "Combine All Data": {
@@ -16,8 +15,8 @@
   },
   "Compose Telegram Message": {
     "file": "compose-telegram-message.js",
-    "includes": ["long-term-reading.js", "public-links.js", "record-phase.js", "source-credits.js", "compose-telegram-runtime.js"],
-    "policy": true
+    "includes": ["public-links.js", "record-phase.js", "brief-sections.js", "source-credits.js", "compose-telegram-runtime.js"],
+    "policy": false
   },
   "Sanitize Error": {
     "file": "sanitize-error.js",
@@ -34,12 +33,11 @@
   },
   "Fetch All China Market Data": {
     "file": "fetch-all-china-market-data.js",
-    "includes": ["fetch-http.js", "fetch-market-helpers.js", "fetch-china-helpers.js", "market-sessions.js", "official-releases.js"],
+    "includes": ["fetch-http.js", "fetch-market-helpers.js", "fetch-china-helpers.js", "official-releases.js"],
     "policy": false
   },
   "Fetch CN Stock Prices": {
     "file": "fetch-cn-stock-prices.js",
-    "includes": ["fetch-http.js", "fetch-stock-helpers.js"],
     "policy": false
   },
   "Combine All Data1": {
@@ -49,8 +47,8 @@
   },
   "Compose Telegram Message1": {
     "file": "compose-telegram-message1.js",
-    "includes": ["long-term-reading.js", "public-links.js", "record-phase.js", "source-credits.js", "compose-telegram-runtime.js"],
-    "policy": true
+    "includes": ["public-links.js", "record-phase.js", "brief-sections.js", "source-credits.js", "compose-telegram-runtime.js"],
+    "policy": false
   },
   "Verify AI Analysis": {
     "file": "verify-ai-analysis.js",
@@ -64,17 +62,17 @@
   },
   "Prepare Dashboard Data": {
     "file": "prepare-dashboard-data.js",
-    "includes": ["long-term-reading.js", "record-phase.js", "source-credits.js", "prepare-dashboard-runtime.js"],
-    "policy": true
+    "includes": ["record-phase.js", "brief-sections.js", "source-credits.js", "prepare-dashboard-runtime.js"],
+    "policy": false
   },
   "Prepare Dashboard Data1": {
     "file": "prepare-dashboard-data1.js",
-    "includes": ["long-term-reading.js", "record-phase.js", "source-credits.js", "prepare-dashboard-runtime.js"],
-    "policy": true
+    "includes": ["record-phase.js", "brief-sections.js", "source-credits.js", "prepare-dashboard-runtime.js"],
+    "policy": false
   },
   "Compose Weekly Report": {
     "file": "compose-weekly-report.js",
-    "includes": ["long-term-reading.js", "public-links.js", "record-phase.js", "record-corrections.js"],
+    "includes": ["fetch-http.js", "fetch-market-helpers.js", "public-links.js", "record-phase.js", "brief-sections.js"],
     "policy": false
   }
 }

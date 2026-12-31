@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import MP_LINKS from '../src/n8n/public-links.js';
-import {runNode, validAnalysis, pipeline, suffixFor} from './helpers/n8n.mjs';
+import {runCodeStep} from './helpers/fetch-node.mjs';
+import {writeBrief} from './helpers/n8n.mjs';
+import {publishers} from './helpers/publishers.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const escapeRegex = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -42,10 +44,12 @@ test('button URLs: the edition opens on the dashboard, share opens Telegram, and
   assert.equal(linksWithForm(form, '').forPost('CN', '2026-10-07').feedback, form);
 });
 
+// The post of a run that read one figure, credited to its publisher.
+const post = edition => writeBrief(edition, {figures: {gold: {at: '2026-08', value: 3500}}, _health: {status: 'OK', missing: []}});
+
 test('every daily post carries the three button URLs, and the footer uses the same links', () => {
   for (const edition of ['US', 'CN']) {
-    const {verified} = pipeline(edition, validAnalysis(edition));
-    const out = runNode('compose-telegram-message' + suffixFor(edition), verified)[0].json;
+    const out = post(edition);
     assert.deepEqual(Object.keys(out.links), ['dashboard', 'feedback', 'share']);
     for (const url of Object.values(out.links)) assert.match(url, /^https:\/\/\S+$/);
     // The fixture clock is 2026-09-10 12:00 UTC: 20:00 in Malaysia, the same date.
@@ -56,8 +60,7 @@ test('every daily post carries the three button URLs, and the footer uses the sa
 
 test('the daily post closes with a titled section, not a drawn rule', () => {
   for (const edition of ['US', 'CN']) {
-    const {verified} = pipeline(edition, validAnalysis(edition));
-    const out = runNode('compose-telegram-message' + suffixFor(edition), verified)[0].json;
+    const out = post(edition);
     assert.doesNotMatch(out.message, /[━─═]{4,}/, edition + ': no line of box-drawing characters');
     assert.match(out.message, /\n\nℹ️ <b>ABOUT THIS BRIEF<\/b>\n/, edition + ': the closing section header');
     const about = out.message.slice(out.message.indexOf('ℹ️ <b>ABOUT THIS BRIEF</b>'));
@@ -67,11 +70,11 @@ test('the daily post closes with a titled section, not a drawn rule', () => {
   }
 });
 
-test('the weekly report links to the real dashboard and carries the same buttons', () => {
-  const out = runNode('compose-weekly-report', [], {state: {}})[0].json;
-  assert.doesNotMatch(out.message, /YOUR_GITHUB_USERNAME/);
-  assert.ok(out.message.endsWith('\n' + MP_LINKS.DASHBOARD), 'ends with the dashboard address');
-  assert.deepEqual(Object.keys(out.links), ['dashboard', 'feedback', 'share']);
+test('the weekly report links to the real dashboard and carries the same buttons', async () => {
+  const now = Date.parse('2026-09-13T00:00:00Z'), {items: [{json: out}]} = await runCodeStep('Compose Weekly Report', {respond: publishers('weekly', now), now});
+  assert.ok(out.message.endsWith('<a href="' + MP_LINKS.DASHBOARD + '">Dashboard</a>\n<i>Information only, not financial advice.</i>'));
+  // The date of its links is the last day of the week it is about.
+  assert.deepEqual(out.links, {...MP_LINKS.forPost('weekly', '2026-09-12')});
   assert.equal(out.links.dashboard, MP_LINKS.DASHBOARD);
 });
 

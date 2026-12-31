@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {calendarPresentation, localToUtc, zoneOffsetMinutes} from '../docs/dashboard-state.mjs';
 
 const calendar = JSON.parse(readFileSync('docs/data/calendar.json', 'utf8'));
-// The presentation test pins its expectations to the hand-sourced calendar of PR #129, not to the live file,
+// The presentation tests pin their expectations to the hand-sourced calendar of PR #129, not to the live file,
 // which the weekly refresh rewrites.
 const handSourced = JSON.parse(readFileSync('tests/fixtures/calendar/calendar-hand-sourced.json', 'utf8'));
 const ZONES = ['America/New_York', 'Asia/Shanghai'];
@@ -28,9 +28,11 @@ test('the published calendar is well-formed, sourced and internally consistent',
     assert.match(id, /^[a-z0-9-]+$/);
     assert.ok(source.name.trim(), id);
     assert.match(source.url, /^https:\/\//, id);
-    assert.match(source.retrievedAt, /^\d{4}-\d{2}-\d{2}$/, id);
+    if (source.retrievedAt !== undefined) assert.match(source.retrievedAt, /^\d{4}-\d{2}-\d{2}$/, id);
   }
-  assert.ok(calendar.events.length >= 10);
+  // No number of entries is demanded (W81): the card says what is missing, so a short calendar is still published.
+  assert.ok(calendar.notices.every(notice => typeof notice === 'string' && notice.trim()));
+  assert.ok(calendar.events.length || calendar.notices.length, 'an empty calendar says why');
   const ids = new Set();
   let previous = -Infinity;
   for (const event of calendar.events) {
@@ -89,7 +91,19 @@ test('the dashboard lists the next items in Malaysia time and marks what was rel
   assert.equal(during.items[0].today, true);
   assert.deepEqual(calendarPresentation(null, brief).items, []);
   assert.deepEqual(calendarPresentation({events: [{name: 'x', date: 'bad', zone: 'Mars/Olympus'}]}, brief).items, []);
-  assert.deepEqual(calendarPresentation({events: 'nope', sources: 3}, brief), {items: [], sourceNames: []});
+  assert.deepEqual(calendarPresentation({events: 'nope', sources: 3}, brief), {items: [], sourceNames: [], notices: []});
+});
+
+test('the card passes on what the calendar says is missing', () => {
+  const notices = ['The Federal Reserve could not be read on 4 Jan. Its dates are from 28 Dec.', 'China’s statistics bureau had listed no 2027 dates by 4 Jan.'];
+  const at = new Date('2026-10-14T13:30:00Z');
+  assert.deepEqual(calendarPresentation({...handSourced, notices}, null, at).notices, notices);
+  assert.deepEqual(calendarPresentation({events: [], notices}, null, at), {items: [], sourceNames: [], notices});
+  assert.deepEqual(calendarPresentation({...handSourced, notices: [' ', 7, null]}, null, at).notices, []);
+  assert.deepEqual(calendarPresentation({...handSourced, notices: 'none'}, null, at).notices, []);
+  const app = readFileSync('docs/app.js', 'utf8');
+  assert.match(app, /section\.hidden = !shown\.items\.length && !shown\.notices\.length;/);
+  assert.match(app, /shown\.notices\.forEach\(function \(notice\) \{ sources\.before\(el\('p', 'calendar-notice', notice\)\); \}\);/);
 });
 
 test('the page carries the card', () => {

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "prices": {
+    "gold": {
+      "at": "2026-11",
+      "value": 3821,
+      "beforeAt": "2026-10",
+      "before": 4105,
+      "unit": "US dollars a troy ounce"
+    },
+    "oil": {
+      "at": "2026-11",
+      "value": 86.9,
+      "beforeAt": "2026-10",
+      "before": 97.7,
+      "unit": "US dollars a barrel"
+    }
+  },
+  "source": "World Bank, Commodity Price Data (The Pink Sheet), monthly averages",
+  "licence": "CC BY 4.0",
+  "sourceUrl": "https://www.worldbank.org/en/research/commodity-markets",
+  "fileUrl": "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+}

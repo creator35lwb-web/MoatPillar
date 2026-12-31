@@ -1,136 +1,92 @@
-// ===== WEEKLY DEEP MVP (2026-07-22) =====
-// Deterministic weekly wrap synthesized ONLY from the verdict ledger in staticData.
-// No LLM call, no market fetch: every line below restates an already-verified,
-// dated record. Fires Sunday 08:00 MYT: both markets have been closed since
-// Saturday morning MYT, so the trading week is complete. Window = the 7 days
-// ending Saturday, partitioning the calendar into clean Sun-Sat weeks.
-const sd = $getWorkflowStaticData('global');
-const ledger = sd.mpLedger || {};
-const track = sd.mpTrackRecord || {};
+// The Weekly (W80), on Sunday at 08:00 in Malaysia: the official releases that our briefs of the last seven days listed
+// for the first time, what those briefs could not check, what comes next, and the AI's daily calls as long as a week
+// still has any. It reads our own published files and the stored record, and asks no other site. It shows no market data.
+const { published } = marketFetch(options => this.helpers.httpRequest(options));
+const now = new Date(), inMalaysia = time => (Number.isFinite(time) ? new Date(time + 8 * 3600000).toISOString().slice(0, 10) : ''), malaysianDay = time => inMalaysia(Date.parse(time));
+const week = [7, 6, 5, 4, 3, 2, 1].map(ago => inMalaysia(now.getTime() - ago * DAY_MS)), start = week[0], end = week[6];
+const today = inMalaysia(now.getTime()), ahead = inMalaysia(now.getTime() + 6 * DAY_MS);
+// How long ago one of our files was made. One from after this moment is no evidence for this week (W90).
+const ageOf = file => now.getTime() - Date.parse(file?.generatedAt);
+// The sentences whose condition holds, as notes.
+const notesOf = (...pairs) => pairs.filter(([applies]) => applies).map(([, words]) => '<i>' + esc(words) + '</i>');
+const esc = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const weekdayOf = at => new Date(at).getUTCDay();
+const weekday = at => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][weekdayOf(at)] + ' ' + MP_BRIEF.spoken(at, now);
+const thisWeek = at => at >= start && at <= end;
+// "Dec 28, Dec 29 and Dec 30"
+const namesOf = days => days.map(day => MP_BRIEF.spoken(day, now)).join(', ').replace(/, ([^,]*)$/, ' and $1');
 
-// MYT is fixed UTC+8 (no DST) - shift the clock, then read the ISO date.
-const MS_DAY = 24 * 3600 * 1000;
-const mytNow = new Date(Date.now() + 8 * 3600 * 1000);
-const iso = function (dt) { return dt.toISOString().slice(0, 10); };
-// Window: the 7 days ENDING YESTERDAY (the completed week, Mon..Sun when fired Monday).
-const endISO = iso(new Date(mytNow.getTime() - 1 * MS_DAY));
-const startISO = iso(new Date(mytNow.getTime() - 7 * MS_DAY));
-
-const esc = function (s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-};
-const sentIcon = function (s) {
-  const t = String(s || '').toLowerCase();
-  if (t.indexOf('bull') !== -1) return '🟢';
-  if (t.indexOf('bear') !== -1) return '🔴';
-  return '⚪';
-};
-const dayName = function (isoDate) {
-  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(isoDate + 'T00:00:00Z').getUTCDay()];
-};
-const fmtRange = function (a, b) {
-  const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const da = new Date(a + 'T00:00:00Z'), db = new Date(b + 'T00:00:00Z');
-  const left = M[da.getUTCMonth()] + ' ' + da.getUTCDate();
-  const right = (da.getUTCMonth() === db.getUTCMonth() ? '' : M[db.getUTCMonth()] + ' ') + db.getUTCDate() + ', ' + db.getUTCFullYear();
-  return left + '–' + right;
-};
-
-const inWindow = function (d) { return d && d >= startISO && d <= endISO; };
-const shortDate = function (isoDate) { return MP_PHASE.dateLabel(isoDate).replace(/, \d{4}$/, ''); };
-// A figure corrected after publication (W39) is shown with its correction and the original, dated.
-// The stored figure and grade stay as published; the correction is restated, never written back.
-const movedText = function (edition, t) {
-  const fix = MP_CORRECTIONS.forGrade(edition, t);
-  if (!fix) return esc(t.actualChange);
-  return esc(fix.corrected) + ' <i>(corrected ' + shortDate(fix.correctedOn) + ': first published as ' + esc(fix.published) +
-    ', measured from the ' + shortDate(fix.baseUsed) + ' close instead of the ' + shortDate(fix.baseCorrect) + ' close; ' +
-    (fix.gradeChanged ? 'the published grade stays on the record, and the corrected figure would grade it differently' : 'the grade is unchanged') + ')</i>';
-};
-const changeOf = function (edition, t) {
-  const fix = MP_CORRECTIONS.forGrade(edition, t);
-  return Number.parseFloat(fix ? fix.corrected : t.actualChange);
-};
-
-const sections = [];
-const editions = [
-  { key: 'US', flag: '🇺🇸', index: 'S&amp;P 500' },
-  { key: 'CN', flag: '🇨🇳', index: 'CSI 300' },
-];
-for (const ed of editions) {
-  // The beta record only (W25). The window holds the last 30 grades, so the running total is
-  // labelled with the call date it starts from, not "all-time".
-  const calls = (ledger[ed.key] || []).filter(function (e) { return MP_PHASE.current(e) && inWindow(e.date); });
-  const scored = (track[ed.key] || []).filter(function (t) { return MP_PHASE.current(t) && inWindow(t.scoredDate); });
-  const record = (track[ed.key] || []).filter(MP_PHASE.current);
-  const since = record.length ? MP_PHASE.dateLabel(record[0].priorDate) : '';
-  // Flats are excluded from both numerator and denominator - a day the market did not
-  // move is not a missed call. Counting them as misses would understate the record as
-  // badly as counting them as hits would flatter it.
-  const recordDecided = record.filter(function (t) { return t.result === 'hit' || t.result === 'miss'; });
-  const recordHits = recordDecided.filter(function (t) { return t.result === 'hit'; }).length;
-  const weekDecided = scored.filter(function (t) { return t.result === 'hit' || t.result === 'miss'; });
-  const weekHits = weekDecided.filter(function (t) { return t.result === 'hit'; }).length;
-
-  const lines = [];
-  lines.push(ed.flag + ' <b>' + ed.key + ' edition</b>');
-  if (calls.length === 0 && scored.length === 0) {
-    lines.push('No calls on the ' + MP_PHASE.LABEL.toLowerCase() + ' record this week.');
-    sections.push(lines.join('\n'));
-    continue;
-  }
-  if (calls.length > 0) {
-    lines.push('<u>Calls made (' + calls.length + '):</u>');
-    for (const c of calls) {
-      const sTxt = c.sentiment ? esc(c.sentiment) : '<i>no verdict recorded</i>';
-      lines.push(sentIcon(c.sentiment) + ' ' + dayName(c.date) + ' ' + c.date.slice(5) + ' — ' + sTxt + (c.model ? ' <i>(' + esc(c.model) + ')</i>' : ''));
-    }
-  }
-  if (scored.length > 0) {
-    lines.push('<u>Calls scored against ' + ed.index + ':</u>');
-    for (const t of scored) {
-      const mark = t.result === 'hit' ? '✅ hit' : t.result === 'flat' ? '⚪ too flat to judge' : '❌ miss';
-      const gap = t.gapDays && t.gapDays > 1 ? ' (' + t.gapDays + '-day gap)' : '';
-      lines.push(mark + ' — ' + dayName(t.priorDate) + ' ' + t.priorDate.slice(5) + ' called ' + esc(t.priorSentiment) + ', market moved ' + movedText(ed.key, t) + gap);
-    }
-    // Denominators are the DECIDED counts, matching the numerators above. Using the raw
-  // totals here would silently count every flat day as a miss.
-  var flatWeek = scored.length - weekDecided.length;
-  lines.push('Week: <b>' + weekHits + '/' + weekDecided.length + '</b> · Since ' + since + ': <b>' + recordHits + '/' + recordDecided.length + '</b>'
-    + (flatWeek ? ' · <i>' + flatWeek + ' day' + (flatWeek === 1 ? '' : 's') + ' too flat to judge</i>' : ''));
-  // W4: the base rate on the same judged days, so a call that rarely changes is not flattered.
-  const fellOn = function (list) { return list.filter(function (t) { return changeOf(ed.key, t) < 0; }).length; };
-  if (recordDecided.length) {
-    const recordFell = fellOn(recordDecided) + ' of ' + recordDecided.length;
-    lines.push('<i>For comparison, the market fell on ' + (weekDecided.length
-      ? fellOn(weekDecided) + ' of ' + weekDecided.length + ' judged days this week and ' + recordFell + ' since ' + since + '.'
-      : recordFell + ' judged days since ' + since + '.') + '</i>');
-  }
-  } else {
-    lines.push('No calls came due for scoring this week.');
-  }
-  sections.push(lines.join('\n'));
+// The record that each published brief keeps of the releases it listed: "GDP|3rd Quarter 2026, third estimate" and the
+// time of that brief. A Federal Reserve event has the name of its page in place of a period. That time is the brief's:
+// a release of an earlier week can be first listed in this one, so nothing here says when it came out (W89). Where the
+// record has lost the time, it says "before" and the time of a later brief. That is no listing of this week (W90).
+const BEFORE = 'before ';
+function namesListed(shown, inWeek) {
+  const entries = Object.entries(shown).filter(([, time]) => typeof time === 'string' && inWeek(time)).sort(([, a], [, b]) => a.localeCompare(b));
+  return entries.map(([key]) => key.split('|')).map(([name, period]) => name + (/ \d{4}/.test(period) ? ' (' + period + ')' : '')).join(' · ');
+}
+function firstListed(shown) {
+  const names = namesListed(shown, time => !time.startsWith(BEFORE) && thisWeek(malaysianDay(time)));
+  return names ? 'First listed in our briefs this week: ' + esc(names) : 'No items recorded in the briefs we could check.';
+}
+const timeLost = shown => namesListed(shown, time => time.startsWith(BEFORE) && thisWeek(malaysianDay(time.slice(BEFORE.length))));
+// The days of this week's briefs, each with what its last brief left open. A file without this record knows only its own.
+function briefDays({ generatedAt, officialReleases: { status, gaps, memory } }) {
+  const own = gaps ?? (['partial', 'failed'].includes(status) ? ['one or more publishers'] : []);
+  const entries = Object.entries(memory.days ?? { [generatedAt]: own }).sort(([a], [b]) => a.localeCompare(b));
+  return new Map(entries.map(([time, open]) => [malaysianDay(time), Array.isArray(open) ? open : []]).filter(([day]) => thisWeek(day)));
+}
+function gapsIn(days) {
+  const all = [...days.values()].flat(), openOn = gap => [...days.keys()].filter(day => days.get(day).includes(gap));
+  const named = [...new Set(all)].map(gap => [gap, openOn(gap)]).map(([gap, on]) => gap + (on.length > 1 && on.length === days.size ? ' in every brief' : ' on ' + namesOf(on)));
+  return named.length ? 'Gaps in our checks: ' + named.join('; ') + '. A release may be missing here or listed late.' : '';
+}
+// The US has a brief every day, and China on weekdays. The list begins with the brief after `since`. A file that keeps no
+// days proves only that no brief came after its own.
+const HAS_BRIEF = { US: () => true, CN: day => ![0, 6].includes(weekdayOf(day)) };
+function releases(edition, brief) {
+  const { memory } = brief?.officialReleases ?? {}, recent = ageOf(brief) >= 0 && ageOf(brief) < 7 * DAY_MS;
+  if (!memory?.shown || !recent) return ['<i>The list of this week\'s releases could not be read.</i>'];
+  const since = malaysianDay(memory.since), known = memory.days ? since : malaysianDay(brief.generatedAt), days = briefDays(brief), gaps = gapsIn(days);
+  const without = week.filter(day => HAS_BRIEF[edition](day) && day > known && !days.has(day)), lost = timeLost(memory.shown);
+  return [firstListed(memory.shown), ...notesOf([thisWeek(since), 'The list begins after our brief of ' + MP_BRIEF.spoken(since, now) + '.'],
+    [lost, 'Our record has lost when these were first listed: ' + lost + '.'], [gaps, gaps],
+    [without.length, 'No brief on record for ' + namesOf(without) + '.'])];
 }
 
-// Long-term reading (rules ltr.v1): restate the confirmed level and whether it changed this week.
-let longTerm = '';
-try {
-  const lt = sd.mpLongTerm && sd.mpLongTerm.US;
-  if (lt && lt.confirmed) {
-    const label = MP_LTR.rangeLabel(lt.confirmed.lo, lt.confirmed.hi);
-    const moves = (Array.isArray(lt.history) ? lt.history : []).filter(function (h) { return inWindow(h.date); });
-    longTerm = '🧭 <b>Long-term reading (US):</b> ' + esc(label) + ' · margin of safety ' + esc(MP_LTR.marginFor(lt.confirmed.hi).toLowerCase()) +
-      (moves.length ? ' · <i>changed this week</i>' : ' · <i>unchanged this week (since ' + esc(lt.confirmed.since) + ')</i>');
-  }
-} catch (_) { longTerm = ''; }
+// The calls of the week, what became of those that were due, and the score up to its last day: what was judged after it
+// belongs to the next one (W90). The market's own change is not shown. A week without a call says nothing of calls: the
+// page keeps the record.
+const MARK = { hit: '✅', miss: '❌', flat: '⚪ too flat to judge' };
+function called({ calls, grades: all }) {
+  const grades = all.filter(({ scoredDate }) => (scoredDate ?? '') <= end), resultOf = new Map(grades.map(({ priorDate, result }) => [priorDate, result]));
+  const lines = calls.filter(({ date }) => thisWeek(date)).map(({ date, sentiment }) => weekday(date) + ' ' + esc(sentiment || 'no verdict') + ' ' + (MARK[resultOf.get(date)] ?? '(not judged)'));
+  const score = grades.length ? ['🎯 ' + esc(MP_BRIEF.record({ calls: MP_BRIEF.summary(grades), now }).text)] : [];
+  return lines.length ? ['The AI\'s calls: ' + lines.join(' · '), ...score] : [];
+}
+
+const editions = [['US', '🇺🇸 <b>US</b>', 'latest-us.json'], ['CN', '🇨🇳 <b>China</b>', 'latest-cn.json']], parts = [];
+for (const [edition, title, file] of editions) {
+  const kept = MP_BRIEF.stored(edition, $getWorkflowStaticData);
+  parts.push([title, ...releases(edition, await published(file, 'Last published brief')), ...called(kept)].join('\n'));
+}
+
+// The next seven days on our calendar of official dates. An event without an hour, such as a meeting, has its own day.
+// A weekly job of ours brings the file up to date: one of more than ten days has missed its turn.
+const file = await published('calendar.json', 'Release calendar'), calendar = ageOf(file) >= 0 ? file : null, events = Array.isArray(calendar?.events) ? calendar.events : [];
+const coming = events.map(event => ({ ...event, day: event.utc ? inMalaysia(Date.parse(event.utc)) : event.date }))
+  .filter(({ day }) => day >= today && day <= ahead).sort((a, b) => a.day.localeCompare(b.day))
+  .map(({ day, name, region }) => weekday(day) + ': ' + esc(name) + (region === 'CN' ? ' (China)' : ' (US)'));
+if (events.length && !coming.length) coming.push('Our calendar lists none of the releases we follow.');
+const notes = notesOf(...(calendar?.notices ?? []).map(note => [true, note]), [!events.length, 'Our calendar could not be read.'],
+  [ageOf(calendar) > 10 * DAY_MS, 'Our calendar is of ' + MP_BRIEF.spoken(malaysianDay(calendar?.generatedAt), now) + ': a date may be missing or have moved.']);
 
 const message = [
-  '📅 <b>MoatPillar Weekly — ' + fmtRange(startISO, endISO) + '</b> · <i>' + MP_PHASE.LABEL + '</i>',
-  '<i>Every line restates a dated, verified record from the public ledger — including the misses. Nothing is recalled from memory.</i>',
-  ...(longTerm ? [longTerm] : []),
-  sections.join('\n\n'),
-  '📖 Daily digests, sources and the full track record:\n' + MP_LINKS.DASHBOARD,
+  '📅 <b>MoatPillar Weekly</b> · ' + MP_BRIEF.spoken(start, now) + ' to ' + MP_BRIEF.spoken(end, now) + ' · <i>' + MP_PHASE.LABEL + '</i>',
+  ...parts,
+  ['🗓️ <b>Coming up</b> · <i>scheduled, by the day in Malaysia</i>', ...coming, ...notes].join('\n'),
+  '📖 The latest daily briefs, with their sources: <a href="' + MP_LINKS.DASHBOARD + '">Dashboard</a>\n<i>Information only, not financial advice.</i>',
 ].join('\n\n');
 
-// URLs for the Dashboard, Feedback and Share buttons under the post.
-return [{ json: { message: message, links: MP_LINKS.forPost('weekly', endISO) } }];
+// Addresses for the Dashboard, Feedback and Share buttons under the post.
+return [{ json: { message, links: MP_LINKS.forPost('weekly', end) } }];

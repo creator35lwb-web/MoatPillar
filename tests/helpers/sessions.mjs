@@ -1,11 +1,8 @@
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 
-// The session rules of the fetch nodes (src/n8n/market-sessions.js, W38), loaded from the source file,
-// and builders for the dated answers the fetch nodes read: Yahoo daily charts and China Securities
-// Index's daily rows.
+// The rules for dated closes (src/n8n/market-sessions.js, W38), loaded from the source file. Since W80 no step uses them.
 export const MP_SESSIONS = vm.runInNewContext(readFileSync(new URL('../../src/n8n/market-sessions.js', import.meta.url), 'utf8') + '\nMP_SESSIONS', {Intl, Date});
-export const EXCHANGE_OF = {'^GSPC': 'US', '^DJI': 'US', '000300.SS': 'CN', '000001.SS': 'CN', '399001.SZ': 'CN', '^HSI': 'HK'};
 
 const pad = n => String(n).padStart(2, '0');
 function wallClock(epochMs, zone) {
@@ -22,7 +19,6 @@ export function epochAt(exchange, isoDay, hhmm) {
   for (let i = 0; i < 2; i++) guess += target - wallClock(guess, zone);
   return guess / 1000;
 }
-const localDay = (exchange, epochMs) => new Date(wallClock(epochMs, MP_SESSIONS.EXCHANGES[exchange].zone)).toISOString().slice(0, 10);
 const closeHHMM = (exchange, isoDay) => {
   const spec = MP_SESSIONS.EXCHANGES[exchange];
   const early = ((MP_SESSIONS.EARLY[exchange] || {})[isoDay.slice(0, 4)] || []).includes(isoDay.slice(5));
@@ -31,18 +27,6 @@ const closeHHMM = (exchange, isoDay) => {
 };
 // The time a session's closing quote carries: its scheduled close, early on a shortened day.
 export const closeTime = (exchange, isoDay) => epochAt(exchange, isoDay, closeHHMM(exchange, isoDay));
-// The last session whose close had settled (15 minutes) at `nowMs`: the session a scheduled run reports.
-export function lastClosedSession(exchange, nowMs) {
-  const day = localDay(exchange, nowMs);
-  const settled = MP_SESSIONS.isSession(exchange, day) && nowMs >= (closeTime(exchange, day) + 15 * 60) * 1000;
-  return settled ? day : MP_SESSIONS.previousSession(exchange, day);
-}
-// `count` consecutive sessions of an exchange ending with `last`, oldest first.
-export function sessionsTo(exchange, last, count) {
-  const days = [last];
-  while (days.length < count) days.unshift(MP_SESSIONS.previousSession(exchange, days[0]));
-  return days;
-}
 // A Yahoo daily chart as Yahoo serves one: bars stamped at the session's opening (09:30 local), a close
 // per bar (null while Yahoo has not filled it), and the quote with its own price and time.
 export function yahooChart({exchange, bars, price, marketTime, meta = {}}) {
@@ -52,15 +36,3 @@ export function yahooChart({exchange, bars, price, marketTime, meta = {}}) {
     indicators: {quote: [{close: bars.map(([, close]) => close)}]},
   }]}};
 }
-// The European Central Bank's file of daily reference rates for [day, dollars, yuan] per euro, oldest first: the file
-// lists the newest day first, with other currencies around the two.
-export function ecbRates(days) {
-  const day = ([date, usd, cny]) => `<Cube time="${date}"><Cube currency="USD" rate="${usd}"/><Cube currency="JPY" rate="173.57"/>` +
-    `<Cube currency="CNY" rate="${cny}"/><Cube currency="HKD" rate="8.3012"/></Cube>`;
-  return '<?xml version="1.0" encoding="UTF-8"?><gesmes:Envelope><gesmes:subject>Reference rates</gesmes:subject><Cube>' +
-    days.map(day).reverse().join('') + '</Cube></gesmes:Envelope>';
-}
-// China Securities Index's index-perf answer for [day, close] pairs, oldest first.
-export const csiPerf = rows => ({code: '200', data: rows.map(([day, close]) => ({
-  tradeDate: day.replaceAll('-', ''), close, peg: 13, tradingVol: 1e9, tradingValue: 4.2e11,
-}))});

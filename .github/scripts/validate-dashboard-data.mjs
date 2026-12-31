@@ -1,23 +1,20 @@
 #!/usr/bin/env node
-/** Schema v2 gates every new publication. The optional frozen legacy allowlist
- * preserves reviewed archived data without asserting that its analysis is approved.
+/** Every publication passes a gate: schema 3 since W80 (validate-brief.mjs), schema 2, below, before it. The
+ * optional frozen legacy allowlist preserves reviewed archived data without asserting that its analysis is approved.
  * This verifies shape/attribution, not upstream source truth or semantic entailment. */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import policy from '../../src/n8n/analysis-policy.js';
+import { checksInto, heading, httpUrl, isoDate, nonempty, officialReleases, record } from './dashboard-checks.mjs';
+import { validateBrief } from './validate-brief.mjs';
 
 const FILES = ['docs/data/latest-us.json', 'docs/data/latest-cn.json'];
 const KEY = /^[A-Za-z][A-Za-z0-9_]{0,99}$/;
 const HEADLINE = /^headline_([1-9]\d*)$/;
 const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype']);
-const record = value => value !== null && typeof value === 'object' && !Array.isArray(value)
-  && [Object.prototype, null].includes(Object.getPrototypeOf(value));
-const nonempty = (value, max = 2000) => typeof value === 'string' && !!value.trim() && value.length <= max;
 const validKey = value => typeof value === 'string' && KEY.test(value) && !FORBIDDEN.has(value);
-const isoDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + 'T00:00:00Z'));
-const isoTime = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) && !Number.isNaN(Date.parse(value));
 
 // Raw-byte hashes at b2997c45c123a09920b406b81e2ce4bfea9e9827, explicitly listing
 // Git's LF bytes and Windows autocrlf checkouts. No other content/whitespace is exempt.
@@ -26,82 +23,12 @@ export const HISTORICAL_SNAPSHOTS = Object.freeze({
   'latest-cn.json': Object.freeze({ edition: 'CN', sha256: Object.freeze(['68fd1e7a11b16047c9ef6429ea037d067d992ac37ba28427435234f1493f1566', '4e8221e52a91b3e24bbc71f3e7672fd3b27ba3200ad558637bccb2020d070943']) }),
 });
 
-function httpUrl(value) {
-  if (!nonempty(value, 4096) || /[\s<>"']/.test(value)) return false;
-  try {
-    const url = new URL(value);
-    return ['http:', 'https:'].includes(url.protocol) && !!url.hostname && !url.username && !url.password;
-  } catch { return false; }
-}
-
-// Selected official releases (W77): the outcome, who was read and settled, who was not, the lines under the list, the
-// releases, and the record of what earlier briefs listed, which the next brief reads.
-function releaseItem(item, path, { fail, keys, object, text }) {
-  if (!object(item, path)) return;
-  keys(item, ['name', 'period', 'publisher', 'from', 'published', 'text', 'url'], path);
-  for (const [name, max] of [['name', 100], ['publisher', 100], ['from', 200], ['text', 2000]]) text(item[name], `${path}.${name}`, max);
-  if (item.period !== null) text(item.period, `${path}.period`, 100);
-  if (!isoDate(item.published) && !isoTime(item.published)) fail(`${path}.published`, 'must be a day or a time');
-  if (item.url !== null && !httpUrl(item.url)) fail(`${path}.url`, 'must be null or an HTTP(S) URL without credentials');
-}
-function releaseMemory(memory, { fail, keys, object }) {
-  const path = 'officialReleases.memory';
-  if (!object(memory, path)) return;
-  keys(memory, ['since', 'shown', 'months'], path);
-  if (!isoTime(memory.since)) fail(`${path}.since`, 'must be a time');
-  // A release that came out before the list began was never listed: null.
-  for (const [name, max, valid] of [['shown', 200, time => time === null || isoTime(time)], ['months', 10, month => nonempty(month, 20) && /^[A-Z][a-z]{2} \d{4}$/.test(month)]]) {
-    if (!object(memory[name], `${path}.${name}`)) continue;
-    const entries = Object.entries(memory[name]);
-    if (entries.length > max) fail(`${path}.${name}`, `at most ${max} entries are supported`);
-    if (!entries.every(([key, value]) => nonempty(key, 300) && valid(value))) fail(`${path}.${name}`, 'holds an invalid entry');
-  }
-}
-function officialReleases(releases, checks) {
-  const { fail, keys, strings, object } = checks;
-  if (!object(releases, 'officialReleases')) return;
-  keys(releases, ['status', 'checked', 'gaps', 'notes', 'items', 'memory'], 'officialReleases');
-  const lists = [strings(releases.checked, 'officialReleases.checked', 0, 10), strings(releases.gaps, 'officialReleases.gaps', 0, 10), strings(releases.notes, 'officialReleases.notes', 0, 10)];
-  if (!lists.every(Boolean)) return;
-  if (!Array.isArray(releases.items) || releases.items.length > 50) { fail('officialReleases.items', 'must be an array of at most 50 releases'); return; }
-  releases.items.forEach((item, i) => releaseItem(item, `officialReleases.items[${i}]`, checks));
-  // The outcome follows from the list, from who was read, and from whether anything is left open. A gap is no quiet day,
-  // and a line under the list names it. When nobody could be read, one line says it of all (W89).
-  const { status, items, notes, checked, gaps } = releases, any = items.length > 0, lines = notes.length, read = checked.length > 0;
-  const possible = { delivered: any && (read || gaps.length > 0), quiet: !any && read && !gaps.length && lines === 1, partial: !any && lines > 1 && (read || gaps.length > 0), failed: !any && !read && lines > 0 };
-  if (possible[status] !== true) fail('officialReleases.status', 'must agree with the releases, the notes and who was read');
-  if (checked.some(name => gaps.includes(name))) fail('officialReleases.gaps', 'names a publisher that was settled');
-  if (status !== 'failed' && !gaps.every(name => notes.some(note => note.includes(name)))) fail('officialReleases.gaps', 'must be named under the list');
-  if (releases.memory !== null) releaseMemory(releases.memory, checks);
-  else if (status !== 'failed') fail('officialReleases.memory', 'is needed by the next brief');
-}
-
 export function validateDashboardData(data, { edition, now = Date.now() } = {}) {
-  const errors = [], warnings = [];
-  const fail = (path, message) => errors.push(`${path}: ${message}`);
-  const object = (value, path) => record(value) || (fail(path, 'must be an object'), false);
-  const text = (value, path, max) => nonempty(value, max) || (fail(path, 'must be a nonempty bounded string'), false);
-  const keys = (value, allowed, path) => {
-    for (const key of allowed) if (!Object.hasOwn(value, key)) fail(`${path}.${key}`, 'required');
-    for (const key of Object.keys(value)) if (!allowed.includes(key)) fail(`${path}.${key}`, 'unexpected field');
-  };
-  const strings = (value, path, min = 0, max = 100) => {
-    if (!Array.isArray(value)) { fail(path, 'must be an array'); return false; }
-    if (value.length < min || value.length > max) fail(path, `must have ${min}..${max} entries`);
-    value.forEach((entry, i) => text(entry, `${path}[${i}]`, 500));
-    if (new Set(value).size !== value.length) fail(path, 'duplicates are not allowed');
-    return true;
-  };
+  const errors = [], warnings = [], checks = checksInto(errors), { fail, object, text, keys, strings } = checks;
   const finish = () => ({ ok: errors.length === 0, errors, warnings, mode: 'schema-v2' });
   if (!object(data, 'payload')) return finish();
   if (data.schemaVersion !== 2) fail('schemaVersion', 'must be 2 for a new publication');
-  if (!['US', 'CN'].includes(data.edition)) fail('edition', 'must be US or CN');
-  if (edition !== undefined && data.edition !== edition) fail('edition', 'does not match the expected filename edition');
-  const timestamp = typeof data.generatedAt === 'string' ? Date.parse(data.generatedAt) : NaN;
-  if (!Number.isFinite(timestamp) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(data.generatedAt)
-      || new Date(timestamp).toISOString().slice(0, 19) !== data.generatedAt.slice(0, 19)) fail('generatedAt', 'must be a real ISO UTC timestamp');
-  else if (timestamp < Date.UTC(2020, 0, 1) || timestamp > Number(now) + 300_000) fail('generatedAt', 'outside supported range or more than five minutes in the future');
-  text(data.dateLabel, 'dateLabel', 200);
+  heading(data, { edition, now }, checks);
 
   if (object(data.health, 'health')) {
     if (!['OK', 'DEGRADED', 'OUTAGE'].includes(data.health.status)) fail('health.status', 'must be OK, DEGRADED or OUTAGE');
@@ -200,7 +127,7 @@ export function validateDashboardData(data, { edition, now = Date.now() } = {}) 
     if (delivered !== (Array.isArray(data.sources) && data.sources.includes(source))) fail('sources', 'must credit the news source exactly when it delivered headlines');
   }
   // Since W77 a brief lists selected official releases instead of headlines.
-  if (data.officialReleases !== undefined) officialReleases(data.officialReleases, { fail, keys, strings, object, text });
+  if (data.officialReleases !== undefined) officialReleases(data.officialReleases, checks);
 
   const hasVerification = object(data.verification, 'verification');
   if (hasVerification) {
@@ -339,7 +266,8 @@ export function validateDashboardFile(raw, filename, { allowHistorical = false, 
       && expected.sha256.includes(createHash('sha256').update(raw).digest('hex'))) {
     return { ok: true, errors: [], warnings: ['Exact reviewed historical snapshot: archived/unverified; no schema-v2 approval is claimed.'], mode: 'historical' };
   }
-  return validateDashboardData(data, { edition: expected.edition, now });
+  const validate = record(data) && data.schemaVersion === 3 ? validateBrief : validateDashboardData;
+  return validate(data, { edition: expected.edition, now });
 }
 
 function main() {
@@ -355,7 +283,7 @@ function main() {
     for (const warning of result.warnings) console.warn(`${file}: ${warning}`);
     for (const error of result.errors) console.error(`${file}: ${error}`);
     if (!result.ok) failures++;
-    else if (result.mode === 'schema-v2') console.log(`${file}: schema-v2 publication contract accepted.`);
+    else if (result.mode !== 'historical') console.log(`${file}: ${result.mode} publication contract accepted.`);
   }
   return failures ? 1 : 0;
 }
