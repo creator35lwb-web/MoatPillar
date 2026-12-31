@@ -95,7 +95,7 @@ export function officialReleases(releases, checks, { ofFigures = false } = {}) {
   const { status, items, notes, checked, gaps } = releases, any = items.length > 0, lines = notes.length, read = checked.length > 0;
   const possible = { delivered: any && (read || gaps.length > 0), quiet: !any && read && !gaps.length && lines === 1, partial: !any && lines > 1 && (read || gaps.length > 0), failed: !any && !read && lines > 0 };
   const line = (publisher, part) => notes.some(note => String(note).includes(publisher) && String(note).includes(part));
-  const named = gap => { const [publisher, parts = ''] = String(gap).split(/ \(|\)$/); return parts.split(', ').every(part => line(publisher, part)); };
+  const named = gap => { const [publisher, parts = ''] = String(gap).replace(/\)$/, '').split(' ('); return parts.split(', ').every(part => line(publisher, part)); };
   if (possible[status] !== true) fail('officialReleases.status', 'must agree with the releases, the notes and who was read');
   if (checked.some(name => gaps.includes(name))) fail('officialReleases.gaps', 'names a publisher that was settled');
   if (status !== 'failed' && !gaps.every(named)) fail('officialReleases.gaps', 'must be named under the list');

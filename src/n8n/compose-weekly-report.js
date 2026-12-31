@@ -59,7 +59,7 @@ function releases(edition, brief) {
 // page keeps the record.
 const MARK = { hit: '✅', miss: '❌', flat: '⚪ too flat to judge' };
 function called({ calls, grades: all }) {
-  const grades = all.filter(({ scoredDate }) => !(scoredDate > end)), resultOf = new Map(grades.map(({ priorDate, result }) => [priorDate, result]));
+  const grades = all.filter(({ scoredDate }) => (scoredDate ?? '') <= end), resultOf = new Map(grades.map(({ priorDate, result }) => [priorDate, result]));
   const lines = calls.filter(({ date }) => thisWeek(date)).map(({ date, sentiment }) => weekday(date) + ' ' + esc(sentiment || 'no verdict') + ' ' + (MARK[resultOf.get(date)] ?? '(not judged)'));
   const score = grades.length ? ['🎯 ' + esc(MP_BRIEF.record({ calls: MP_BRIEF.summary(grades), now }).text)] : [];
   return lines.length ? ['The AI\'s calls: ' + lines.join(' · '), ...score] : [];

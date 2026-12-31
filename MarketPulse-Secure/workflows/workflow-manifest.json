@@ -3,7 +3,7 @@
   "contractVersion": 2,
   "exportDate": "2026-09-10",
   "nodeCount": 46,
-  "workflowSha256": "461b65315b41449c55402be0a241e01649b7a8e392b6812602becc7058b449ef",
+  "workflowSha256": "b2a2d0754cd6f838f89afaa0848f67b4eb3755e741f13c6e615dae634c1af386",
   "sources": {
     "scripts/analysis-contract.txt": "e33ff2b7d09ac10dee12de79c3431daa6b9ae56c6c628748faa1bcfe9fc044ef",
     "scripts/analysis-contract-backup.txt": "cbd9ce3919c5cd72ffa355a4138005ca559bdde804486e25a5a7691ad0b8465d",
@@ -38,6 +38,6 @@
     "prepare-dashboard-runtime.js": "3ad9e35a71f1b4da926f7d98dc040993a8f0dac9bfa8a3f35ea0e0db48ed2f0c",
     "prepare-dashboard-data.js": "1092398e0509ca452b9565c03f3ce48af25af689309c719fff01bc1a4456a4ee",
     "prepare-dashboard-data1.js": "3b4c068ea96184bf32932154828243a2dd6d7c42e1c6a951c596fe47fcf45c9f",
-    "compose-weekly-report.js": "3acab36befbdff6d97d5c0bb6eafb0e0d7a562db8239dc321df7d5c2c18f407a"
+    "compose-weekly-report.js": "8f2516738ef18ee1b4ee2a88d86ade95904c752278fc98af03b764bebe265efa"
   }
 }
