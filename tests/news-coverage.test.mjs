@@ -249,6 +249,11 @@ test('the data contract refuses a list that contradicts itself, in a brief of ei
       assert.match(errorsAfter(releases => { releases.gaps = [releases.checked[0]]; releases.notes.push('Not read: ' + releases.checked[0] + '.'); }, base), /officialReleases\.gaps: names a publisher that was settled/);
       assert.match(errorsAfter(releases => { releases.checked = []; releases.gaps = []; }, base), /officialReleases\.status/, 'nobody read, and nobody missing');
     }
+    // The parts of a gap can stand on several lines, and none of them may be missing (W90).
+    const inParts = lines => errorsAfter(releases => { Object.assign(releases, {gaps: ['Census Bureau (homes, trade)'], notes: [releases.notes[0], ...lines]}); }, 'partial');
+    const [homes, trade] = ['Due on Dec 8: Census Bureau (homes).', 'Due on Dec 9: Census Bureau (trade).'];
+    for (const lines of [[homes, trade], ['Not read: Census Bureau (homes, trade).']]) assert.equal(inParts(lines), '', lines.join(' '));
+    for (const lines of [[homes], [trade], [homes, 'Due on Dec 9: another publisher (trade).'], ['Not read: Census Bureau.']]) assert.match(inParts(lines), /officialReleases\.gaps: must be named/, lines.join(' '));
     // Nobody settled, and one release found all the same: its publisher's other statistic is the gap.
     assert.equal(errorsAfter(releases => { releases.checked = []; releases.gaps = ['BEA']; releases.notes = ['Not read: BEA.']; }, 'delivered'), '');
     assert.match(errorsAfter(releases => { releases.code = '429'; }, 'partial'), /officialReleases\.code/);

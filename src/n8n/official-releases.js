@@ -18,8 +18,7 @@ const MP_RELEASES = (function () {
   const BUREAU = 'National Bureau of Statistics';
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const MONTH = /^[A-Z][a-z]{2} \d{4}$/;   // a month on record, "Nov 2026"
-  const spelledOut = at => MONTHS[Number(at.slice(5)) - 1] + ' ' + at.slice(0, 4);   // "November 2026" from "2026-11"
-  const monthOf = at => spelledOut(at).replace(/(?<=^...)\w+/, '');
+  const monthOf = at => MONTHS[Number(at.slice(5)) - 1].slice(0, 3) + ' ' + at.slice(0, 4);   // from "2026-11"
   const twoFigures = number => String(number).padStart(2, '0');
   const known = value => value !== undefined && value !== null && value !== '' && value !== 'N/A';
   const iso = time => new Date(time).toISOString();
@@ -451,10 +450,12 @@ const MP_RELEASES = (function () {
     }
     return datable(events);
   }
-  // The months of one of the brief's figures that the bureau has planned and that neither its list nor the record has.
+  // The months of one of the brief's figures that the bureau has planned and that are not out: neither its list nor the
+  // record has them, or a later one.
   function ahead(series, events, run) {
     const {record: {shown}, now} = run, found = events.filter(event => event.series === series && event.from <= now);
-    const isOut = ({at, day}) => found.some(event => (event.period ? event.ended >= endOf(at) : event.day >= day)) || shown[series.name + '|' + spelledOut(at)] !== undefined;
+    const had = Object.keys(shown).map(key => key.split('|')).filter(([name]) => name === series.name).map(([, period = '']) => monthEnd(period));
+    const isOut = ({at, day}) => had.some(ended => ended >= endOf(at)) || found.some(event => (event.period ? event.ended >= endOf(at) : event.day >= day));
     return plansFor(series, run).filter(plan => !isOut(plan));
   }
   // The China fetch has read the bureau's list already. One that is older than what an earlier brief had proves no quiet

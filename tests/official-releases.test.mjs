@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {runFetch} from './helpers/fetch-node.mjs';
 import {lastBrief, publishers} from './helpers/publishers.mjs';
 import {beaOwnPage, briefOf, china, feed, follow, item, laborSeries, listing, planned, refused, releasePage, us} from './helpers/releases.mjs';
+import {validateBrief} from '../.github/scripts/validate-brief.mjs';
 
 // W77. Official releases since the last brief, from the publishers to the field that the post, the page and the next
 // brief read. Every run below is the real fetch code; a brief after another reads what that one published.
@@ -927,6 +928,8 @@ test('China: a release that was due and is not in the bureau\'s list is named, a
   const all = await chinaList(prices, {previous});
   assert.deepEqual([news(all).gaps, news(all).notes.slice(1)], [[BUREAU + ' (consumer prices, producer prices, manufacturing PMI)'],
     ['Due on Nov 30, but not found at the publisher yet: ' + BUREAU + ' (manufacturing PMI).', PRICES_DUE]]);
+  // One gap, and a line for each of its two days: the page's file passes the gate.
+  assert.deepEqual(validateBrief(briefOf('CN', all, {now: PRICES_DAY}).payload, {edition: 'CN', now: Date.parse(PRICES_DAY)}).errors, []);
 });
 
 test('China: what counts as due, and what does not', async () => {
@@ -944,6 +947,10 @@ test('China: what counts as due, and what does not', async () => {
   // An earlier brief has listed it, so it is out, whatever the list shows. So is one whose title gives no month, and one before a newer month.
   const shown = {'Consumer prices (CPI)|November 2026': DAY_BEFORE, 'Factory-gate prices (PPI)|November 2026': null};
   assert.deepEqual(await open(OCTOBER_LIST, {previous: recordOf({shown})}), []);
+  // So it is when one has listed a later month. An entry without a month, or of another figure, says nothing of it.
+  assert.deepEqual(await open(OCTOBER_LIST, {previous: recordOf({shown: {'Consumer prices (CPI)|December 2026': DAY_BEFORE, 'Factory-gate prices (PPI)|January 2027': null}})}), []);
+  const nothing = {'Consumer prices (CPI)|https://www.stats.gov.cn/sj/zxfb/202612/t20261208_7.html': DAY_BEFORE, 'Factory-gate prices (PPI)': DAY_BEFORE, 'Manufacturing PMI|December 2026': DAY_BEFORE};
+  assert.deepEqual(await open(OCTOBER_LIST, {previous: recordOf({shown: nothing})}), [PRICES_GAP]);
   const nameless = await chinaList([['2026-12-09', '居民消费价格同比上涨0.6%', 't20261209_7'], NOVEMBER_LIST[1], ...OCTOBER_LIST]);
   assert.deepEqual([news(nameless).gaps, sentences(nameless)[0]], [[], 'Consumer prices (CPI): released; see the publisher\'s page for the figures.']);
   assert.deepEqual(await open([NOVEMBER_LIST[1], ['2026-12-08', '居民消费价格同比上涨0.6%', 't20261208_7'], ...OCTOBER_LIST]), [BUREAU + ' (consumer prices)'], 'one from before that day');

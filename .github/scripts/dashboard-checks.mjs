@@ -90,12 +90,15 @@ export function officialReleases(releases, checks, { ofFigures = false } = {}) {
   if (!Array.isArray(releases.items) || releases.items.length > 50) { fail('officialReleases.items', 'must be an array of at most 50 releases'); return; }
   releases.items.forEach((item, i) => releaseItem(item, `officialReleases.items[${i}]`, checks, ofFigures));
   // The outcome follows from the list, from who was read, and from whether anything is left open. A gap is no quiet day,
-  // and a line under the list names it. When nobody could be read, one line says it of all (W89).
+  // and a line under the list names it: its parts can stand on several, one for each day on which they were due (W90).
+  // When nobody could be read, one line says it of all (W89).
   const { status, items, notes, checked, gaps } = releases, any = items.length > 0, lines = notes.length, read = checked.length > 0;
   const possible = { delivered: any && (read || gaps.length > 0), quiet: !any && read && !gaps.length && lines === 1, partial: !any && lines > 1 && (read || gaps.length > 0), failed: !any && !read && lines > 0 };
+  const line = (publisher, part) => notes.some(note => String(note).includes(publisher) && String(note).includes(part));
+  const named = gap => { const [publisher, parts = ''] = String(gap).split(/ \(|\)$/); return parts.split(', ').every(part => line(publisher, part)); };
   if (possible[status] !== true) fail('officialReleases.status', 'must agree with the releases, the notes and who was read');
   if (checked.some(name => gaps.includes(name))) fail('officialReleases.gaps', 'names a publisher that was settled');
-  if (status !== 'failed' && !gaps.every(name => notes.some(note => String(note).includes(name)))) fail('officialReleases.gaps', 'must be named under the list');
+  if (status !== 'failed' && !gaps.every(named)) fail('officialReleases.gaps', 'must be named under the list');
   if (releases.memory !== null) releaseMemory(releases.memory, checks, ofFigures);
   else if (status !== 'failed') fail('officialReleases.memory', 'is needed by the next brief');
 }
