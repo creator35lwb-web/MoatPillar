@@ -215,11 +215,12 @@ test('US: a release of the BEA counts once its hour has passed for certain, and 
   assert.deepEqual([sources(next), news(next).gaps], [['BEA, Dec 23', 'BEA, Dec 23'], []]);
   assert.equal(news(await us({...given, previous: follow(next, DEC24), now: DEC25})).status, 'quiet');
   // At 9:02 the hour has passed: by the release's own page, or by our calendar when that page cannot be read. With
-  // neither the brief waits until the day is over in New York.
+  // neither the brief waits until the day is over in New York. Only the publisher's page gives an hour to state (W90).
   const at9 = '2026-12-23T14:02:00Z', unread = {[own]: refused, ['https://www.bea.gov' + INCOME.path]: refused};
-  assert.deepEqual(sources(await us({...given, previous, now: at9})), ['BEA, Dec 23', 'BEA, Dec 23']);
+  const stated = await us({...given, previous, now: at9});
+  assert.deepEqual([sources(stated), news(stated).items.map(({published}) => published)], [['BEA, Dec 23', 'BEA, Dec 23'], ['2026-12-23T13:30:00.000Z', '2026-12-23T13:30:00.000Z']]);
   const planned = await us({...given, pages: unread, calendar: plan('2026-12-23T13:30:00Z'), previous, now: at9});
-  assert.deepEqual([news(planned).items.map(({name, published}) => [name, published]), news(planned).notes], [[['GDP', '2026-12-23T13:30:00.000Z']], [HELD + 'BEA (personal income).']]);
+  assert.deepEqual([news(planned).items.map(({name, published}) => [name, published]), news(planned).notes], [[['GDP', '2026-12-23']], [HELD + 'BEA (personal income).']]);
   assert.deepEqual(news(await us({...given, pages: unread, previous, now: at9})).notes.slice(1), [HELD + 'BEA.']);
   // Only the plan for that day counts, not one for another.
   const another = {events: [{id: 'us-gdp-2026-11-25', utc: '2026-11-25T13:30:00Z'}, {id: 'us-gdp-2026-12-23', utc: '2026-12-23T15:00:00Z'}]};
