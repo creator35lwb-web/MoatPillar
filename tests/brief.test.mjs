@@ -146,7 +146,9 @@ test('the page\'s file says the same as the post: every figure, change, day, sen
     assert.deepEqual(asked, edition === 'US' ? [['stress', false], ['look', true]] : [['look', true]]);
     assert.deepEqual([payload.schemaVersion, payload.edition, payload.generatedAt, payload.dateLabel, payload.health, payload.figures], [3, edition, NOW[edition], 'Wednesday, December 30, 2026', HEALTHY, FIGURES[edition]]);
     assert.equal(written.commitMessage, 'Publish ' + edition + ' dashboard data - Wednesday, December 30, 2026');
-    assert.deepEqual(payload.officialReleases, LIST[edition]);
+    // The next brief may not go back behind a figure of this one, so the record keeps the period of each.
+    const newest = Object.fromEntries(Object.entries(FIGURES[edition]).map(([key, {at}]) => [key, at]));
+    assert.deepEqual(payload.officialReleases, {...LIST[edition], memory: {...MEMORY, plans: {}, newest}});
     // The calls behind the record, with their results. What the market did on those days is an index's figure.
     assert.deepEqual(payload.history.map(({date, sentiment, result}) => [date, sentiment, result]), CALLS.map(({date, sentiment, result}) => [date, sentiment, result ?? null]));
     assert.deepEqual([payload.phase, payload.trackRecord], ['beta', {status: 'paused', since: '2026-12-21', upTo: '2026-12-28', hits: 2, misses: 1, flat: 1}]);
@@ -383,7 +385,7 @@ test('a US figure waits for its release: while that is open, neither the post no
     }
   }
   // Without a list, or with one that cannot be used, nothing says whether they are the newest: all three wait.
-  for (const officialReleases of [undefined, null, 'none', [], {}, {items: 'none', notes: []}, {items: [], notes: null}]) {
+  for (const officialReleases of [undefined, null, 'none', [], {}, {items: 'none', notes: []}, {items: [], notes: null}, {items: [], notes: [], gaps: 'BEA'}, {items: [], notes: [], pending: 'gdp'}, {items: [], notes: [], pending: ['gdp']}]) {
     const {message, payload} = brief('US', {officialReleases});
     assert.deepEqual([payload.health.missing, sectionOf({payload}, 'economy'), contractErrors('US', payload)], [['GDP', 'consumer prices', 'unemployment'], undefined, []], JSON.stringify(officialReleases));
     assert.ok(message.includes(PARTIAL('GDP', 'consumer prices', 'unemployment') + '⚠️ <b>RELEASES UNAVAILABLE</b>') && !message.includes('ECONOMY'));
@@ -391,6 +393,37 @@ test('a US figure waits for its release: while that is open, neither the post no
   // China's monthly figures and its list are read from the same page, and its yearly figures wait for nothing.
   const {payload} = brief('CN', {officialReleases: undefined});
   assert.deepEqual(payload.health, HEALTHY);
+});
+
+// L's W90: a list that failed, but did not say which figures wait, let all three through.
+test('a US figure waits when the list failed or names its publisher as a gap, whatever else the list says', () => {
+  const ALL3 = ['GDP', 'consumer prices', 'unemployment'], failed = {status: 'failed', checked: [], notes: ['None listed: no publisher could be read.'], items: []};
+  const partial = (...gaps) => ({...LIST.US, checked: ['another publisher'], gaps, notes: ['Not read: ' + gaps.join(', ') + '.']});
+  for (const [list, missing] of [[{...failed, gaps: ['Federal Reserve', 'BEA', 'Census Bureau', 'BLS']}, ALL3], [{...failed, gaps: []}, ALL3], [failed, ALL3], [{...failed, gaps: ['BEA'], pending: {gdp: 'unread'}}, ALL3],
+    [partial('BLS'), ALL3.slice(1)], [partial('BEA'), ['GDP']], [partial('BEA', 'BLS'), ALL3], [partial('BLS (unemployment)'), ['unemployment']], [partial('BLS (consumer prices, unemployment)'), ALL3.slice(1)], [partial('BEA (GDP)'), ['GDP']],
+    [partial('BEA (GDP, personal income)'), ['GDP']], [partial('BEA (personal income)'), []], [partial('Federal Reserve', 'Census Bureau'), []]]) {
+    for (const pending of [{}, undefined]) {
+      const {message, payload} = brief('US', {officialReleases: {pending, ...list, memory: MEMORY}});
+      assert.deepEqual([payload.health.missing, contractErrors('US', payload)], [missing, []], JSON.stringify(list));
+      assert.ok(!missing.length || message.includes(PARTIAL(...missing)));
+    }
+  }
+  // The gate goes by the same rule, so such a figure cannot be put back into the file.
+  const {payload} = brief('US', {officialReleases: {...failed, gaps: ['BLS'], memory: MEMORY}});
+  payload.figures.cpi = FIGURES.US.cpi;
+  assert.ok(contractErrors('US', payload).includes('figures.cpi: does not belong here'));
+  // What is no name of a gap holds nothing back, and stops nothing.
+  for (const list of [{gaps: null}, {pending: null}, {gaps: [7, null]}]) assert.deepEqual(Object.keys(brief('US', {officialReleases: {...LIST.US, ...list}}).payload.figures), Object.keys(FIGURES.US), JSON.stringify(list));
+  // In China's brief nothing waits for a list, unless the list itself says so.
+  assert.deepEqual(brief('CN', {officialReleases: {...failed, gaps: ['National Bureau of Statistics'], memory: MEMORY}}).payload.health, HEALTHY);
+});
+
+test('an answer that is older than what an earlier brief had is not shown, whichever figure it is, and the record keeps the newer one', () => {
+  for (const edition of ['US', 'CN']) for (const key of Object.keys(FIGURES[edition])) {
+    const memory = {...MEMORY, newest: {[key]: 'newer', stranger: '2026-11'}}, {message, payload} = brief(edition, {officialReleases: {...QUIET[edition], pending: {[key]: 'older'}, memory}});
+    assert.deepEqual([Object.hasOwn(payload.figures, key), payload.health.missing, payload.officialReleases.memory.newest[key], payload.officialReleases.memory.newest.stranger], [false, [nameOf(edition, key)], 'newer', '2026-11'], edition + ' ' + key);
+    assert.ok(message.includes(PARTIAL(nameOf(edition, key))));
+  }
 });
 
 test('an outage is told in the post and never published, also when a few figures were read', () => {

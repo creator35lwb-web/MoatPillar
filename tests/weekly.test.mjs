@@ -104,11 +104,23 @@ test('what the list of releases cannot know is said below it', async () => {
   for (const status of ['partial', 'failed']) assert.deepEqual(await alone(US_BRIEF, {status, gaps: undefined}), [NONE, '<i>Gaps in our checks: one or more publishers on Jan 2' + TAIL]);
   assert.deepEqual(await alone('2026-12-31T13:01:00.000Z'), [NONE, '<i>No brief on record for Jan 1 and Jan 2.</i>']);
   // Without a list of this week nothing is claimed: no file, one of last week, one from before the list, a damaged one.
-  const damaged = [refused, '', 'not JSON', 'null', [], {}, {generatedAt: US_BRIEF}, {generatedAt: US_BRIEF, officialReleases: {status: 'quiet', memory: null}}, file('2026-12-26T13:01:00.000Z', US_WEEK), file(null, US_WEEK), file('yesterday', US_WEEK)];
+  // Nor is one from after this Weekly any evidence for it (W90).
+  const damaged = [refused, '', 'not JSON', 'null', [], {}, {generatedAt: US_BRIEF}, {generatedAt: US_BRIEF, officialReleases: {status: 'quiet', memory: null}}, file('2026-12-26T13:01:00.000Z', US_WEEK), file(null, US_WEEK), file('yesterday', US_WEEK),
+    file('2027-01-03T00:01:00.000Z', US_WEEK)];
   for (const lost of damaged) assert.deepEqual(part((await weekly({us: lost})).text, 'US'), ['<i>The list of this week\'s releases could not be read.</i>'], JSON.stringify(lost));
   // A name or a time that makes no sense is left out, and the rest of the list stands.
   assert.deepEqual(await us(US_BRIEF, {'Retail sales|November 2026': '2026-12-30T13:01:00.000Z', 'GDP|x': 'soon', 'PPI|November 2026': 7}), ['First listed in our briefs this week: Retail sales (November 2026)']);
   assert.deepEqual(await us(US_BRIEF, {}, {days: {...Object.fromEntries(US_DAYS.map(day => [day + 'T13:01:00.000Z', []])), soon: ['BLS'], '2026-12-30T13:02:00.000Z': 'BLS'}}), [NONE]);
+});
+
+// L's W90: a damaged time of a listing had become a made-up one, and with it an old release had been called this week's.
+test('a listing whose time was lost is no listing of this week, and is named as one we cannot place', async () => {
+  const us = async shown => part((await weekly({us: file(US_BRIEF, shown)})).text, 'US'), lost = names => '<i>Our record has lost when these were first listed: ' + names + '.</i>';
+  assert.deepEqual(await us({'Retail sales|November 2026': 'before 2026-12-31T13:01:00.000Z'}), [NONE, lost('Retail sales (November 2026)')]);
+  assert.deepEqual(await us({'Retail sales|November 2026': 'before 2026-12-31T13:01:00.000Z', 'Fed meeting minutes|monetary20261230a': 'before 2026-12-30T13:01:00.000Z', 'GDP|3rd Quarter 2026': '2026-12-30T13:01:00.000Z'}),
+    ['First listed in our briefs this week: GDP (3rd Quarter 2026)', lost('Fed meeting minutes · Retail sales (November 2026)')]);
+  // Lost before this week began: then it was not listed in this one, and the Weekly need not speak of it.
+  assert.deepEqual(await us({'Retail sales|November 2026': 'before 2026-12-26T13:01:00.000Z'}), [NONE]);
 });
 
 test('the calls of the week stand with what became of them, and a week without one says nothing of calls', async () => {
@@ -141,6 +153,8 @@ test('the calendar: an empty week, an old file and an unread one are told apart,
   assert.deepEqual(await coming({...CALENDAR, notices: [], events: [first]}), [NONE]);
   assert.deepEqual(await coming({generatedAt: '2026-12-15T01:29:44Z', events: [first]}), [NONE, '<i>Our calendar is of Dec 15: a date may be missing or have moved.</i>']);
   for (const calendar of [refused, '', 'null', {}, {events: 'none'}, {...CALENDAR, notices: [], events: []}]) assert.deepEqual(await coming(calendar), ['<i>Our calendar could not be read.</i>'], JSON.stringify(calendar));
+  // One that is made later, or that does not say when, is no calendar of this Sunday: neither its days nor its notices count (W90).
+  for (const generatedAt of ['2027-01-03T00:01:00Z', undefined, 'someday']) assert.deepEqual(await coming({...CALENDAR, generatedAt}), ['<i>Our calendar could not be read.</i>'], generatedAt);
   // One damaged entry costs only itself.
   assert.deepEqual(await coming({...CALENDAR, notices: [], events: [event('Broken', 'soon', 'later'), event('Empty', null), CALENDAR.events[2]]}), ['Wed Jan 6: FOMC minutes (US)']);
 });

@@ -75,7 +75,8 @@ for (const edition of ['US', 'CN']) {
       const {data} = await CASES[edition][status](), {message, payload} = written(edition, data);
       for (const kind of STATUSES) assert.equal(message.includes(post(edition, kind)), kind === status, kind + ' in the post');
       assert.equal(message.includes('OFFICIAL RELEASES'), status !== 'failed');
-      assert.deepEqual([payload.officialReleases, payload.officialReleases.status], [data.officialReleases, status]);
+      const newest = Object.fromEntries(Object.entries(payload.figures).map(([key, {at}]) => [key, at]));
+      assert.deepEqual([payload.officialReleases, payload.officialReleases.status], [{...data.officialReleases, memory: {...data.officialReleases.memory, newest}}, status]);
       assert.deepEqual(contractErrors(edition, payload), []);
       const delivered = status === 'delivered', sources = message.slice(message.indexOf('📎'));
       assert.deepEqual([payload.credits.some(({name}) => name === CREDIT[edition]), sources.includes(CREDIT[edition])], [delivered, delivered]);
@@ -199,7 +200,7 @@ test('US: a new month of the labour department\'s figures is a release, and its 
   const {memory} = LAST.officialReleases, previous = {...LAST, officialReleases: {memory: {...memory, months: {...memory.months, 'Consumer prices (CPI)': 'Jul 2026'}}}};
   const run = await fetchUs({previous, now: '2026-09-10T13:00:00Z', calendar: planned('2026-08', '2026-09-10T12:30:00Z')});
   const {message, payload} = written('US', run.data, {now: '2026-09-10T13:00:00Z'});
-  assert.ok(message.includes('• Consumer prices (CPI): the Aug 2026 figure is out, shown under Economy. <a href="https://www.bls.gov/news.release/cpi.nr0.htm">BLS, Sep 10</a>\n<i>BLS links open the newest release.</i>' + AFTER));
+  assert.ok(message.includes('• Consumer prices (CPI): the Aug 2026 figure is out, shown under Economy. <a href="https://www.bls.gov/news.release/cpi.nr0.htm">BLS, scheduled for Sep 10</a>\n<i>BLS links open the newest release.</i>' + AFTER));
   assert.ok(message.includes('Consumer prices, 12-month change <code>+10.0%</code> <i>(Aug 2026)</i>\nUnemployment rate <code>4.0%</code> <i>(Aug 2026)</i>'));
   // The credit of the department stands with the sentence that it asks for.
   const {statement} = payload.credits.find(({name}) => name === 'US Bureau of Labor Statistics');
@@ -224,8 +225,9 @@ test('the data contract refuses a list that contradicts itself, in a brief of ei
   const lists = Object.fromEntries(await Promise.all(STATUSES.map(async status => [status, written('US', (await CASES.US[status]()).data).payload])));
   const {officialReleases: listed, ...withAi} = {...approvedPayload('US'), officialReleases: null};
   assert.equal(listed, null);
-  // The briefs with an AI commentary have no figures of their own that wait, and their Weekly reads no list of gaps.
-  const earlier = ({officialReleases: {pending, memory: {days, ...memory} = {}, ...list}}) => ({...withAi, officialReleases: {...list, memory}});
+  // The briefs with an AI commentary have no figures of their own that wait or that could go back, and their Weekly reads
+  // no list of gaps.
+  const earlier = ({officialReleases: {pending, memory: {days, plans, newest, ...memory} = {}, ...list}}) => ({...withAi, officialReleases: {...list, memory}});
   const FORMATS = [[brief => brief, contractErrors], [earlier, (edition, payload) => validateDashboardData(payload, {edition, now: NOW}).errors]];
   for (const [format, check] of FORMATS) {
     const errorsAfter = (change, status) => {
@@ -269,9 +271,16 @@ test('the data contract refuses a list that contradicts itself, in a brief of ei
     change(copy.officialReleases);
     return contractErrors('US', copy).join(' ');
   };
+  assert.equal(alone(releases => { releases.pending = {gdp: 'older'}; }), '');
   for (const pending of [undefined, null, [], {gdp: 'late'}, {gdp: ''}]) assert.match(alone(releases => { releases.pending = pending; }), /officialReleases\.pending/, JSON.stringify(pending));
   for (const days of [undefined, null, {soon: []}, {[RUN]: 'BEA'}, {[RUN]: ['']}, {[RUN]: Array(21).fill('BEA')}]) assert.match(alone(releases => { releases.memory.days = days; }), /officialReleases\.memory\.days/, JSON.stringify(days));
-  assert.match(FORMATS[1][1]('US', {...withAi, officialReleases: lists.quiet.officialReleases}).join(' '), /officialReleases\.pending: unexpected field.*officialReleases\.memory\.days: unexpected field/);
+  assert.match(FORMATS[1][1]('US', {...withAi, officialReleases: lists.quiet.officialReleases}).join(' '), /officialReleases\.pending: unexpected field.*memory\.days: unexpected field.*memory\.plans: unexpected field.*memory\.newest: unexpected field/);
+  // A lost time is written as one only since then.
+  const lost = releases => { releases.memory.shown = {'GDP|x': 'before ' + RUN}; };
+  assert.equal(alone(lost), '');
+  const old = earlier(lists.quiet);
+  lost(old.officialReleases);
+  assert.match(FORMATS[1][1]('US', old).join(' '), /officialReleases\.memory\.shown: holds an invalid entry/);
   // A brief of official figures always has the list. Those published before W77 name their news feed, and those before
   // W76 name nothing: both stay valid.
   assert.match(contractErrors('US', {...lists.quiet, officialReleases: undefined}).join(' '), /officialReleases/);

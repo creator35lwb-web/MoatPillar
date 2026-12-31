@@ -34,14 +34,28 @@ function history(calls, { fail, object, text, keys }) {
     if (!['hit', 'miss', 'flat', null].includes(call.result)) fail(`${path}.result`, 'must be hit, miss, flat or null');
   });
 }
+// "Census Bureau, Dec 23": who released it, and the day on which it came out there. "BLS, scheduled for Jan 8": the day
+// for which it was planned, where nobody says when it came out. A remark can follow in brackets.
+const ZONES = { US: 'America/New_York', CN: 'Asia/Shanghai' };
+function hasByline({ from, publisher, published }, edition) {
+  const [byline] = String(from).split(' ('), timeZone = isoDate(published) ? 'UTC' : ZONES[edition];
+  if (published === null) return byline === publisher + ', scheduled for ' + /[A-Z][a-z]{2} \d{1,2}$/.exec(byline)?.[0];
+  return byline === publisher + ', ' + new Date(published).toLocaleDateString('en-US', { timeZone, month: 'short', day: 'numeric' });
+}
 // Each release is one of a publisher that this edition may list, and was out when the brief was written.
 function releases(list, { edition, generatedAt }, checks) {
   officialReleases(list, checks, { ofFigures: true });
-  const publishers = Object.hasOwn({ US: 0, CN: 0 }, edition) ? MP_SOURCES.releasedBy(edition) : [];
+  const publishers = Object.hasOwn(ZONES, edition) ? MP_SOURCES.releasedBy(edition) : [];
   for (const [i, item] of (Array.isArray(list?.items) ? list.items : []).entries()) {
     if (!publishers.includes(item?.publisher)) checks.fail(`officialReleases.items[${i}].publisher`, 'is none whose releases this brief may list');
+    else if (!hasByline(item, edition)) checks.fail(`officialReleases.items[${i}].from`, 'must name its publisher and its day');
     if (Date.parse(item?.published) > Date.parse(generatedAt)) checks.fail(`officialReleases.items[${i}].published`, 'must not be later than the brief');
   }
+}
+// The next brief may not go back behind a figure of this one, so its period is on record (W90).
+function newest(figures, memory, { fail }) {
+  if (!record(figures) || !record(memory?.newest)) return;
+  for (const [key, figure] of Object.entries(figures)) if (memory.newest[key] !== figure?.at) fail(`officialReleases.memory.newest.${key}`, 'must be the period of the figure');
 }
 
 // What the brief's own code writes from the numbers, the releases and the record of a file.
@@ -90,6 +104,7 @@ export function validateBrief(data, { edition, now = Date.now(), writers = WRITE
       const answers = writers.map(writer => differences(data, writer));
       if (answers.every(found => found.length)) errors.push(...answers[0]);
     }
+    newest(data.figures, data.officialReleases?.memory, checks);
   }
   return { ok: errors.length === 0, errors, warnings: [], mode: 'schema-v3' };
 }

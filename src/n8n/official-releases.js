@@ -5,6 +5,8 @@
 // A release is listed once, in the first brief that finds it. Each published brief carries the record of what earlier
 // ones listed, so a release that came late, or whose publisher could not be read that day, still follows under its own
 // date. A remark about its time is made only when it is proven, and what could not be read or dated is named.
+// It also says which of the brief's own figures have to wait: until their release is settled, or because the answer is
+// older than what an earlier brief had.
 const MP_RELEASES = (function () {
   const HOUR = 3600000, DAY = 24 * HOUR;
   // How long a listed release stays on record, and the oldest period that can still be news. Among 156 releases read on
@@ -21,6 +23,13 @@ const MP_RELEASES = (function () {
   const known = value => value !== undefined && value !== null && value !== '' && value !== 'N/A';
   const iso = time => new Date(time).toISOString();
   const lastDay = (year, month) => Date.UTC(year, month, 0);   // of a month counted from 1
+  // The last day of a period of the brief's figures: 2026-12-29, 2026-11, 2026-Q3 or 2025. NaN: it is none.
+  function endOf(at) {
+    const [, year, quarter, month = 12, day] = /^(\d{4})(?:-Q([1-4])|-(0[1-9]|1[0-2])(?:-(\d\d))?)?$/.exec(at) ?? [];
+    return day ? Date.parse(at) : lastDay(Number(year), quarter ? quarter * 3 : Number(month));
+  }
+  // No figure goes back (W90). An answer that is older than what an earlier brief had is an old page, and no news.
+  const wentBack = (key, figures, {newest}) => figures[key]?.at < newest[key];
 
   // Tags are removed in one scan, so a hostile page cannot slow the run.
   function plain(html) {
@@ -242,7 +251,7 @@ const MP_RELEASES = (function () {
       const out = await outSince(event, card, plans, run);
       if (out === null || out > now) return held;
     }
-    return {events: [event], issue: behind(card, plans, now)};
+    return {events: [event], issue: wentBack(series.figure, run.figures, record) ? {kind: 'older'} : behind(card, plans, now)};
   }
 
   // Each feed reaches back for weeks: an answer that names none of the releases, or dates none of them, is no list that
@@ -254,34 +263,44 @@ const MP_RELEASES = (function () {
 
   // ---- The Bureau of Labor Statistics ----
   // The labour department's website refuses automated readers. Its data service gives the brief its two main figures, so
-  // a later month than the last one settled is a new release. The service names no day: that is in the department's own
-  // schedule, which our calendar file keeps. The line repeats no figure: it stands under Economy.
+  // a later month than the last one settled is a new release. The service does not say when a figure came out, and the
+  // department's schedule, which our calendar keeps, says only when it was due. So the list names the planned day as one,
+  // and claims no other (W90). The line repeats no figure: it stands under Economy.
   const monthEnd = month => lastDay(Number(month.slice(-4)), MONTHS.findIndex(name => name.startsWith(month.slice(0, 3))) + 1);
-  // The last brief had read this figure: it settled it, or it found the next month overdue.
-  const wasRead = ({publisher, part, figure}, {checked, pending}) => pending[figure] === 'due'
-    || checked.some(name => name === publisher || (name.startsWith(publisher + ' (') && name.includes(part)));
-  // A planned day was not kept if the last brief read the service more than a day after it and did not find this month
-  // there. After a government shutdown the schedule can be weeks behind the facts.
-  const keptDay = (plan, series, record) => (plan && !(wasRead(series, record) && plan.time < record.last - DAY) ? timed(plan.time, NEW_YORK) : UNDATED);
-  // A month is settled once our calendar was read: the release is then listed with its day, or named once as one without.
-  // One that the service shows before its planned hour is held, and one that it does not show after it is named.
+  // What the department has planned for one of its figures, from the last month settled on: by our calendar, and by the
+  // record where the calendar cannot tell. It can be out of reach, and it drops a plan a week after its day. A plan that
+  // it should still have, and has not, was taken back.
+  function plansFor(series, {calendar, record, now}) {
+    const listed = plansOf(series, calendar), silent = !Array.isArray(calendar?.events) || !calendar.events.length, settled = record.months[series.name];
+    const kept = plansOf({plan: series.name + '|'}, {events: Object.entries(record.plans).map(([id, utc]) => ({id, utc}))})
+      .filter(({at, time}) => (silent || now - time > 7 * DAY) && !listed.some(plan => plan.at === at));
+    return [...listed, ...kept].filter(({at}) => !settled || endOf(at) >= monthEnd(settled));
+  }
+  // The release of a month, out by now. Until its plan is known each brief names it as one without a day, and tries
+  // again: it is settled once it is listed (W90). Where no month is on record, a new release cannot be told from an old
+  // one: then it is named once, or goes by its plan. where: whether the brief shows its figure.
+  function laborEvent(series, {at, plan, where, settled, now}) {
+    const month = monthOf(at), until = plan && !settled ? plan.time : now, when = plan ? {day: plan.day, from: plan.time, until, planned: true} : {...UNDATED, until};
+    return release(series, {period: month, ended: endOf(at)}, when, {settles: plan || !settled ? month : null, url: series.url, text: series.name + ': the ' + month + ' figure is out' + where + '.'});
+  }
+  // A month that the service shows before its planned hour is held, and one that it does not show after it is named.
   // latest: a newer month than the figure's own. It is out, but the brief's figure cannot be calculated for it.
-  async function laborRelease(series, {figures, calendar, record, fail, now}) {
-    const figure = figures[series.figure], at = figure?.latest ?? figure?.at;
+  async function laborRelease(series, run) {
+    const {figures, record, fail, now} = run, figure = figures[series.figure], at = figure?.latest ?? figure?.at;
     if (!at) throw new Error('its figure is missing');
-    const plans = plansOf(series, calendar), plan = plans.find(one => one.at === at), due = firstDay(plans.filter(one => one.at > at && one.time <= now));
+    const settled = record.months[series.name], since = settled ? endOf(at) - monthEnd(settled) : Infinity;
+    if (endOf(at) + DAY > now) throw new Error('its newest month is not over');
+    if (since < 0 || wentBack(series.figure, figures, record)) return {events: [], issue: {kind: 'older'}};
+    const plans = plansFor(series, run), plan = plans.find(one => one.at === at), due = firstDay(plans.filter(one => one.at > at && one.time <= now));
     if (plan?.time > now) return {events: [], issue: {kind: 'held'}};
-    const issue = due ? {kind: 'due', due} : null, month = monthOf(at), settled = record.months[series.name];
-    const listedJustNow = now - Date.parse(record.shown[series.name + '|' + month]) < RERUN;
-    if (settled && monthEnd(month) <= monthEnd(settled) && !listedJustNow) return {events: [], issue};
-    const when = keptDay(plan, series, record), shown = !issue && at === figure.at ? ', shown under Economy.' : '.';
-    if (when.undated) fail('BLS ' + series.name, new Error('its release cannot be dated'));
-    return {events: [release(series, {period: month, ended: monthEnd(month)}, when,
-      {settles: calendar && month, url: series.url, text: series.name + ': the ' + month + ' figure is out' + shown})], issue};
+    const issue = due ? {kind: 'due', due} : null, event = laborEvent(series, {at, plan, where: !issue && at === figure.at ? ', shown under Economy' : '', settled, now});
+    if (since === 0 && !(now - timeOf(record.shown[event.key]) < RERUN)) return {events: [], issue};
+    if (!plan) fail('BLS ' + series.name, new Error('its release cannot be dated'));
+    return {events: [event], issue};
   }
 
   // Each feed, each page of the BEA and each figure of the labour department by itself: one that is missing today hides
-  // nothing of the others. `coverage` says for each what is left open, or null.
+  // nothing of the others. `coverage` says for each what is left open, or null. `plans` go on record.
   async function readUs(run) {
     const {text, published, fail} = run, events = [], coverage = [], calendar = await published('calendar.json', 'Release calendar');
     async function collect(publisher, read, {name, part, figure} = {}) {
@@ -301,7 +320,8 @@ const MP_RELEASES = (function () {
     await each('BEA', beaRelease);
     await feed('Census Bureau');
     await each('BLS', laborRelease);
-    return {events, coverage};
+    const plans = US_SERIES.filter(({publisher}) => publisher === 'BLS').flatMap(series => plansFor(series, {...run, calendar}).map(({at, time}) => [series.name + '|' + at, iso(time)]));
+    return {events, coverage, plans: Object.fromEntries(plans)};
   }
 
   // ---- China's statistics bureau ----
@@ -422,9 +442,11 @@ const MP_RELEASES = (function () {
     }
     return datable(events);
   }
-  // The China fetch has read the bureau's list already.
-  function readChina({listing, figures, fail}) {
-    try { return {events: chinaEvents(listing, figures), coverage: [{publisher: BUREAU, issue: null}]}; } catch (e) {
+  // The China fetch has read the bureau's list already. One that is older than what an earlier brief had proves no quiet
+  // day either.
+  function readChina({listing, figures, record, fail}) {
+    const older = CN_SERIES.some(({figure}) => wentBack(figure, figures, record));
+    try { return {events: chinaEvents(listing, figures), coverage: [{publisher: BUREAU, issue: older ? {kind: 'older'} : null}]}; } catch (e) {
       fail(BUREAU, e);
       return {events: [], coverage: [{publisher: BUREAU, issue: {kind: 'unread'}}]};
     }
@@ -441,19 +463,25 @@ const MP_RELEASES = (function () {
   // since: when the list began. shown: each release, and the time of the brief that first listed it, or null for one
   // that came out before the list began: no brief has listed it, and none will. months: the last month settled for
   // each labour figure. The first list starts from the brief before it, which had none.
-  // days: what each brief of the last days could not settle or place, for the Weekly.
+  // days: what each brief of the last days could not settle or place, for the Weekly. plans: when the labour department
+  // had planned its releases. newest: the newest period that a brief has shown of each figure. The brief that is written
+  // from this run adds its own.
   // doubt: what came out before this time may have been listed without the record saying so, because a brief in between
   // left no file, or because a part of the record is damaged. Only without a doubt is a release called missed (W83).
   const WEEKLY = 10 * DAY;
   const isMap = value => typeof value === 'object' && value !== null && !Array.isArray(value);
-  // An entry whose time cannot be read still says that a brief listed the release. It stays, as listed before the last
-  // brief. Written in good form again, it troubles no later run.
-  function readEntries({shown, months}, time, now) {
+  const mapOf = (value, valid) => Object.fromEntries(Object.entries(isMap(value) ? value : {}).filter(([key, entry]) => valid(entry, key)));
+  // A time on record, or NaN. Only this form is one: Date.parse finds a year in nearly any words.
+  const timeOf = text => (typeof text === 'string' ? Date.parse(/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?Z$/.exec(text)?.[0]) : NaN);
+  // An entry whose time cannot be read, or lies after the brief that wrote it, still says that a brief listed the
+  // release. It stays as "before" that brief: no time is made up for it, and the Weekly counts it in no week (W90).
+  const BEFORE = /^before /, listedAt = entry => timeOf(entry.replace(BEFORE, ''));
+  function readEntries({shown, months}, time) {
     const entries = {shown: {}, months: {}};
     let damaged = !isMap(months);
     for (const [key, listed] of Object.entries(shown)) {
-      const readable = listed === null || Date.parse(listed) <= now;
-      entries.shown[key] = readable ? listed : iso(time - RERUN);
+      const readable = listed === null || (typeof listed === 'string' && listedAt(listed) <= time);
+      entries.shown[key] = readable ? listed : 'before ' + iso(time);
       damaged ||= !readable;
     }
     for (const [name, month] of Object.entries(isMap(months) ? months : {})) {
@@ -461,15 +489,14 @@ const MP_RELEASES = (function () {
     }
     return {...entries, damaged};
   }
-  const recentDays = (days, now) => Object.fromEntries(Object.entries(isMap(days) ? days : {})
-    .filter(([time, gaps]) => Date.parse(time) <= now && now - Date.parse(time) < WEEKLY && Array.isArray(gaps) && gaps.every(name => typeof name === 'string')));
-  // checked, pending: what the last brief had settled, and why some of its own figures waited.
+  const recentDays = (days, now) => mapOf(days, (gaps, time) => now - timeOf(time) >= 0 && now - timeOf(time) < WEEKLY && Array.isArray(gaps) && gaps.every(name => typeof name === 'string'));
   async function readRecord({file, order}, {published, now, gap}) {
-    const last = await published(file, 'Last published brief'), {checked: names, pending: waits, memory: kept} = last?.officialReleases ?? {};
-    const read = {checked: Array.isArray(names) ? names : [], pending: isMap(waits) ? waits : {}, days: recentDays(kept?.days, now)};
-    const written = Date.parse(last?.generatedAt), usable = written <= now, time = usable ? written : now - gap, since = Date.parse(kept?.since);
+    const last = await published(file, 'Last published brief'), kept = last?.officialReleases?.memory;
+    const written = Date.parse(last?.generatedAt), usable = written <= now, time = usable ? written : now - gap, since = timeOf(kept?.since);
+    // A period that was still to come when that brief was written was never shown, and would hide its figure for good.
+    const read = {days: recentDays(kept?.days, now), plans: mapOf(kept?.plans, plan => timeOf(plan) > 0), newest: mapOf(kept?.newest, at => typeof at === 'string' && endOf(at) - time <= EARLY)};
     if (usable && since <= time && isMap(kept.shown)) {
-      const entries = readEntries(kept, time, now), skipped = now - time > gap + DAY / 2;
+      const entries = readEntries(kept, time), skipped = now - time > gap + DAY / 2;
       return {...read, ...entries, last: time, since, doubt: Math.max(skipped ? now - gap : -Infinity, entries.damaged ? time : -Infinity)};
     }
     const first = usable && !last.officialReleases, rows = first && Array.isArray(last.economic) ? last.economic : [];
@@ -481,14 +508,12 @@ const MP_RELEASES = (function () {
   // A period that ended this long before its release is no news either: an old release was given a new date (W83).
   function isNew({key, from, until, ended}, {since, shown, now}) {
     if (from > now || until < Math.max(since, now - REMEMBER) || from - ended > REMEMBER) return false;
-    if (shown[key] === null) return false;
-    const listed = Date.parse(shown[key]);
-    return Number.isNaN(listed) || now - listed < RERUN;
+    return shown[key] === undefined || now - timeOf(shown[key]) < RERUN;
   }
 
   // An entry leaves the record once its release is too old to come back.
   const remembered = ({shown, since}, now) =>
-    Object.fromEntries(Object.entries(shown).filter(([, time]) => now - (time === null ? since : Date.parse(time)) < REMEMBER));
+    Object.fromEntries(Object.entries(shown).filter(([, entry]) => now - (entry === null ? since : listedAt(entry)) < REMEMBER));
   // What came out before the list began goes on record as well. It is not this list's, whatever date it is given later.
   function settleOlder(events, {since, shown, now}) {
     for (const {key, placed, until, ended} of events) {
@@ -512,11 +537,12 @@ const MP_RELEASES = (function () {
     if (!url) return named + '. It came without a link to the publisher\'s own page, so its figures are left out.';
     return text && text.length <= LONGEST ? text : named + '; see the publisher\'s page for the figures.';
   }
+  // published: the moment, or the day. Null: the publisher says neither, and only its plan is known.
   function itemOf(event, clock) {
-    const {series, period, day, from, until, url} = event, publisher = series.publisher ?? BUREAU;
+    const {series, period, day, from, until, planned, url} = event, publisher = series.publisher ?? BUREAU, moment = from === until ? iso(from) : day;
     return {name: series.name, period, publisher,
-      from: publisher + ', ' + shortDay(day) + remark(event, clock),
-      published: from === until ? iso(from) : day, text: sentence(event), url};
+      from: publisher + ', ' + (planned ? 'scheduled for ' : '') + shortDay(day) + remark(event, clock),
+      published: planned ? null : moment, text: sentence(event), url};
   }
 
   // The publishers of whom `chosen` holds, each with the statistics that are meant where it does not hold of all.
@@ -535,6 +561,7 @@ const MP_RELEASES = (function () {
     };
     const days = [...new Set(coverage.map(({issue}) => issue?.due).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     return [...line('Not read', issue => issue?.kind === 'unread'),
+      ...line('An earlier brief had a newer figure than today\'s answer', issue => issue?.kind === 'older'),
       ...line('Held until the hour of release has passed for certain', issue => issue?.kind === 'held'),
       ...days.flatMap(day => line('Due on ' + shortDay(day) + ', but not found at the publisher yet', issue => issue?.due === day)),
       ...line('A newer release may be missing, because the page does not say when it is due', issue => issue?.kind === 'open')];
@@ -548,18 +575,20 @@ const MP_RELEASES = (function () {
     return notes.length ? 'partial' : 'quiet';
   }
   // checked: who was read and settled. gaps: who was not. The two name every publisher between them. pending: which of the
-  // brief's own figures are concerned, and why. Until their release is settled they do not stand in the brief (W89).
-  const pendingOf = coverage => Object.fromEntries(coverage.filter(({figure, issue}) => figure && issue).map(({figure, issue}) => [figure, issue.kind]));
-  function outcome({items, leftOut, coverage, record}) {
-    const checked = namesOf(coverage, issue => !issue), gaps = namesOf(coverage, Boolean), names = leftOut.map(({series}) => series.name), notes = gapNotes(coverage);
+  // brief's own figures are concerned, and why. Until their release is settled they do not stand in the brief (W89), and
+  // neither does any figure that is older than in an earlier one (W90).
+  const pendingOf = (coverage, figures, record) => Object.fromEntries([...coverage.filter(({figure, issue}) => figure && issue).map(({figure, issue}) => [figure, issue.kind]),
+    ...Object.keys(figures).filter(key => wentBack(key, figures, record)).map(key => [key, 'older'])]);
+  function outcome({items, leftOut, coverage, figures, record}) {
+    const checked = namesOf(coverage, issue => !issue), gaps = namesOf(coverage, Boolean), names = leftOut.map(({series}) => series.name), notes = gapNotes(coverage), pending = pendingOf(coverage, figures, record);
     if (names.length) notes.push('Left out, without a readable date or period: ' + [...new Set(names)].join('; ') + '.');
     if (record.lost || record.damaged) notes.push((record.lost ? 'The' : 'A part of the') + ' record of earlier briefs could not be read, so a release may be missing or repeated.');
     const status = statusOf({items, coverage, notes}), who = checked.length ? '. Checked: ' + checked.join(', ') + '.' : ' in what could be read.';
-    if (status === 'failed') return {status, checked, gaps, pending: pendingOf(coverage), notes: ['None listed: no publisher could be read.'], items};
+    if (status === 'failed') return {status, checked, gaps, pending, notes: ['None listed: no publisher could be read.'], items};
     const moving = ['BLS', 'Census Bureau'].filter(name => items.some(({publisher, url}) => url && publisher === name));
     if (moving.length) notes.push(moving.join(' and ') + ' links open the newest release.');
     const opening = {quiet: 'None' + who, partial: 'None found' + who}[status];
-    return {status, checked, gaps, pending: pendingOf(coverage), notes: opening ? [opening, ...notes] : notes, items};
+    return {status, checked, gaps, pending, notes: opening ? [opening, ...notes] : notes, items};
   }
 
   // The bureau's server is slow at times and quick a moment later: of 76 pages read on 30 December 2026, nine took more
@@ -570,7 +599,7 @@ const MP_RELEASES = (function () {
       return ask();
     }
   }
-  async function assemble({events, coverage}, {order, page, record, text, fail, hasTime, now}) {
+  async function assemble({events, coverage, plans = {}}, {order, page, record, figures, text, fail, hasTime, now}) {
     const shown = remembered(record, now), clock = {...record, shown, now};
     // A publisher's list runs from the newest down, so of two entries for one release the first that is placed stands.
     const recent = events.filter(event => isNew(event, clock)).sort((a, b) => Number(b.placed) - Number(a.placed));
@@ -589,8 +618,8 @@ const MP_RELEASES = (function () {
 
     for (const {key} of listed) shown[key] ??= iso(now);
     const settled = events.filter(({settles}) => settles).map(({series, settles}) => [series.name, settles]);
-    const report = outcome({items, leftOut, coverage, record}), open = [...report.gaps, ...new Set(leftOut.map(({series}) => series.name))];
-    return {...report, memory: {since: iso(record.since), shown, months: {...record.months, ...Object.fromEntries(settled)}, days: {...record.days, [iso(now)]: open}}};
+    const report = outcome({items, leftOut, coverage, figures, record}), open = [...report.gaps, ...new Set(leftOut.map(({series}) => series.name))];
+    return {...report, memory: {since: iso(record.since), shown, months: {...record.months, ...Object.fromEntries(settled)}, days: {...record.days, [iso(now)]: open}, plans, newest: record.newest}};
   }
 
   // `text` reads an address and `published` a file of ours, `fail` records a source that could not be read, `hasTime`
@@ -600,13 +629,13 @@ const MP_RELEASES = (function () {
     const {file, order, read, page, gap: gapAt} = EDITIONS[edition], gap = gapAt(now);
     const record = await readRecord({file, order}, {published, now, gap});
     try {
-      return await assemble(await read({text, published, fail, hasTime, now, figures, listing, record}), {order, page, record, text, fail, hasTime, now});
+      return await assemble(await read({text, published, fail, hasTime, now, figures, listing, record}), {order, page, record, figures, text, fail, hasTime, now});
     } catch (e) {
       fail('Official releases', e);
       // Nothing is settled then, so every publisher is a gap, and the figures that wait for a release wait on.
       const unread = order.map(({publisher = BUREAU, figure}) => ({publisher, figure: publisher === BUREAU ? undefined : figure, issue: {kind: 'unread'}})), gaps = namesOf(unread, Boolean);
-      return {status: 'failed', checked: [], gaps, pending: pendingOf(unread), notes: ['None listed: this step did not finish.'], items: [],
-        memory: {since: iso(record.since), shown: record.shown, months: record.months, days: {...record.days, [iso(now)]: gaps}}};
+      return {status: 'failed', checked: [], gaps, pending: pendingOf(unread, figures, record), notes: ['None listed: this step did not finish.'], items: [],
+        memory: {since: iso(record.since), shown: record.shown, months: record.months, days: {...record.days, [iso(now)]: gaps}, plans: record.plans, newest: record.newest}};
     }
   }
 

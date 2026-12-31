@@ -45,13 +45,17 @@ export function heading(data, { edition, now }, { fail, text }) {
 
 // Selected official releases (W77): the outcome, who was read and settled, who was not, the lines under the list, the
 // releases, and the record of what earlier briefs listed, which the next brief reads. In a brief of official figures (W80)
-// also why some of its own figures wait for their release, and what the briefs of the last days left open.
-function releaseItem(item, path, { fail, keys, object, text }) {
+// also why some of its own figures wait for their release, what the briefs of the last days left open, what the labour
+// department had planned, and the newest period of each figure so far.
+function releaseItem(item, path, { fail, keys, object, text }, ofFigures) {
   if (!object(item, path)) return;
   keys(item, ['name', 'period', 'publisher', 'from', 'published', 'text', 'url'], path);
   for (const [name, max] of [['name', 100], ['publisher', 100], ['from', 200], ['text', 2000]]) text(item[name], `${path}.${name}`, max);
   if (item.period !== null) text(item.period, `${path}.period`, 100);
-  if (!isoDate(item.published) && !isoTime(item.published)) fail(`${path}.published`, 'must be a day or a time');
+  // The labour department's data service does not say when a figure came out, and a planned day is not that (W90).
+  if (ofFigures && item.publisher === 'BLS') {
+    if (item.published !== null) fail(`${path}.published`, 'must be null, because the publisher does not say it');
+  } else if (!isoDate(item.published) && !isoTime(item.published)) fail(`${path}.published`, 'must be a day or a time');
   if (item.url !== null && !httpUrl(item.url)) fail(`${path}.url`, 'must be null or an HTTP(S) URL without credentials');
 }
 // A map from names to values of one kind.
@@ -64,22 +68,27 @@ function entriesOf(map, path, max, valid, { fail, object }) {
 function releaseMemory(memory, checks, ofFigures) {
   const path = 'officialReleases.memory', { fail, keys, object } = checks;
   if (!object(memory, path)) return;
-  keys(memory, ['since', 'shown', 'months', ...(ofFigures ? ['days'] : [])], path);
+  keys(memory, ['since', 'shown', 'months', ...(ofFigures ? ['days', 'plans', 'newest'] : [])], path);
   if (!isoTime(memory.since)) fail(`${path}.since`, 'must be a time');
-  // A release that came out before the list began was never listed: null.
-  entriesOf(memory.shown, `${path}.shown`, 200, time => time === null || isoTime(time), checks);
+  // A release that came out before the list began was never listed: null. Where the time of its brief was lost, it is
+  // "before" the time of a later one.
+  const listed = time => time === null || isoTime(ofFigures && typeof time === 'string' ? time.replace(/^before /, '') : time);
+  entriesOf(memory.shown, `${path}.shown`, 200, listed, checks);
   entriesOf(memory.months, `${path}.months`, 10, month => nonempty(month, 20) && /^[A-Z][a-z]{2} \d{4}$/.test(month), checks);
-  if (ofFigures) entriesOf(memory.days, `${path}.days`, 40, (open, time) => isoTime(time) && Array.isArray(open) && open.length <= 20 && open.every(name => nonempty(name, 100)), checks);
+  if (!ofFigures) return;
+  entriesOf(memory.days, `${path}.days`, 40, (open, time) => isoTime(time) && Array.isArray(open) && open.length <= 20 && open.every(name => nonempty(name, 100)), checks);
+  entriesOf(memory.plans, `${path}.plans`, 40, (time, release) => /\|\d{4}-\d{2}$/.test(release) && isoTime(time), checks);
+  entriesOf(memory.newest, `${path}.newest`, 20, period => nonempty(period, 10) && /^\d{4}(?:-Q[1-4]|-\d{2}(?:-\d{2})?)?$/.test(period), checks);
 }
 export function officialReleases(releases, checks, { ofFigures = false } = {}) {
   const { fail, keys, strings, object } = checks;
   if (!object(releases, 'officialReleases')) return;
   keys(releases, ['status', 'checked', 'gaps', ...(ofFigures ? ['pending'] : []), 'notes', 'items', 'memory'], 'officialReleases');
   const lists = [strings(releases.checked, 'officialReleases.checked', 0, 10), strings(releases.gaps, 'officialReleases.gaps', 0, 10), strings(releases.notes, 'officialReleases.notes', 0, 10)];
-  if (ofFigures) entriesOf(releases.pending, 'officialReleases.pending', 10, reason => ['unread', 'held', 'due', 'open'].includes(reason), checks);
+  if (ofFigures) entriesOf(releases.pending, 'officialReleases.pending', 10, reason => ['unread', 'held', 'due', 'open', 'older'].includes(reason), checks);
   if (!lists.every(Boolean)) return;
   if (!Array.isArray(releases.items) || releases.items.length > 50) { fail('officialReleases.items', 'must be an array of at most 50 releases'); return; }
-  releases.items.forEach((item, i) => releaseItem(item, `officialReleases.items[${i}]`, checks));
+  releases.items.forEach((item, i) => releaseItem(item, `officialReleases.items[${i}]`, checks, ofFigures));
   // The outcome follows from the list, from who was read, and from whether anything is left open. A gap is no quiet day,
   // and a line under the list names it. When nobody could be read, one line says it of all (W89).
   const { status, items, notes, checked, gaps } = releases, any = items.length > 0, lines = notes.length, read = checked.length > 0;

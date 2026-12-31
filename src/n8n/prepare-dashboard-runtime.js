@@ -1,8 +1,9 @@
-// The list of releases as the file holds it: known fields only. A list without its newest ones has nothing in them.
-function listedReleases(list) {
+// The list of releases as the file holds it: known fields only. A list without its newest ones has nothing in them. The
+// record of it gets the period of each figure that this brief shows, so that no later one goes back behind it (W90).
+function listedReleases(list, figures) {
   if (!list) return {status: 'failed', checked: [], gaps: [], pending: {}, notes: ['None listed: this brief kept no record of the step.'], items: [], memory: null};
-  const {status, checked, gaps = [], pending = {}, notes, items, memory} = list;
-  return {status, checked, gaps, pending, notes, memory: memory && {days: {}, ...memory}, items: items.map(({name, period, publisher, from, published, text, url}) =>
+  const {status, checked, gaps = [], pending = {}, notes, items, memory} = list, shown = Object.fromEntries(Object.entries(figures).map(([key, {at}]) => [key, at]));
+  return {status, checked, gaps, pending, notes, memory: memory && {days: {}, plans: {}, ...memory, newest: {...memory.newest, ...shown}}, items: items.map(({name, period, publisher, from, published, text, url}) =>
     ({name, period, publisher, from, published, text, url: MP_BRIEF.httpUrl(url)}))};
 }
 
@@ -27,7 +28,7 @@ function MP_PREPARE(EDITION, {$input, $getWorkflowStaticData, Date: RuntimeDate,
     health,
     figures,
     sections: MP_BRIEF.sections(EDITION, {figures, calls: trackRecord, now}),
-    officialReleases: listedReleases(releases),
+    officialReleases: listedReleases(releases, figures),
     trackRecord,
     history: calls.map(({date, sentiment}) => ({date, sentiment: sentiment || 'n/a', result: resultOf.get(date) ?? null})),
     credits: MP_SOURCES.credited(EDITION, {figures, releases, now}),

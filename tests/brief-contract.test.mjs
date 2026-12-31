@@ -66,12 +66,12 @@ test('a brief that lists a release of every publisher is accepted, and credits t
 
 test('a list of releases from before gaps, open figures and days were kept has a file without any, and it is accepted', async () => {
   for (const edition of ['US', 'CN']) {
-    const {data} = await runFetch(edition, publishers(edition, RUN[edition]), RUN[edition]), {gaps, pending, memory: {days, ...memory}, ...list} = data.officialReleases;
+    const {data} = await runFetch(edition, publishers(edition, RUN[edition]), RUN[edition]), {gaps, pending, memory: {days, plans, newest, ...memory}, ...list} = data.officialReleases;
     const {payload} = writeBrief(edition, {...data, officialReleases: {...list, memory}}, {now: new Date(RUN[edition]).toISOString()});
-    assert.deepEqual([payload.officialReleases.gaps, payload.officialReleases.pending, payload.officialReleases.memory.days], [[], {}, {}]);
+    assert.deepEqual([payload.officialReleases.gaps, payload.officialReleases.pending, payload.officialReleases.memory.days, payload.officialReleases.memory.plans], [[], {}, {}, {}]);
     accepted(payload);
-    // The fetch itself writes all three, so there was something to leave out.
-    assert.deepEqual([gaps, pending, typeof days], [[], {}, 'object']);
+    // The fetch itself writes all of them, so there was something to leave out.
+    assert.deepEqual([gaps, pending, typeof days, plans, newest], [[], {}, 'object', {}, {}]);
   }
 });
 
@@ -168,11 +168,47 @@ test('whoever supplied a figure or a release is credited as they ask, and nobody
   rejected('US', data => { data.credits[bank].supplied[0].name = 'Silver'; }, `credits[${bank}].supplied[0].name: must be "Gold (Pink Sheet, Nov 2026)"`);
   // A release brings its publisher's credit, also where that publisher supplies no figure.
   const [release] = BRIEFS.US.officialReleases.items;
-  rejected('US', data => data.officialReleases.items.push({...release, publisher: 'Census Bureau'}), 'credits: must have 7 entries');
+  rejected('US', data => data.officialReleases.items.push({...release, publisher: 'Census Bureau', from: 'Census Bureau, Dec 23'}), 'credits: must have 7 entries');
   for (const publisher of ['A news agency', 'National Bureau of Statistics', 'constructor', '']) rejected('US', data => { data.officialReleases.items[0].publisher = publisher; }, 'officialReleases.items[0].publisher');
   // No release is listed before it is out, and a figure that waits for its release is not shown (W89).
   rejected('US', data => { data.officialReleases.items[0].published = '2026-12-24T13:00:31.000Z'; }, 'officialReleases.items[0].published: must not be later than the brief');
   for (const key of ['gdp', 'cpi', 'unemployment']) rejected('US', data => { Object.assign(data.officialReleases, {gaps: ['a publisher'], notes: ['Not read: a publisher.'], pending: {[key]: 'unread'}}); }, `figures.${key}: does not belong here`);
+});
+
+test('a release names its publisher and the day it came out there, and the labour department\'s only the planned one', async () => {
+  const at = 'Wed, 23 Dec 2026 23:30:00 EST', october = {'Consumer prices (CPI)': 'Oct 2026', Unemployment: 'Oct 2026'};
+  const data = await written('US', {lastUs: lastBrief(RUN.US, {months: october}), calendar: {events: [{id: 'us-cpi-2026-11', utc: '2026-12-23T13:30:00Z'}, {id: 'us-empsit-2026-11', utc: '2026-12-23T13:30:00Z'}]},
+    fed: feed(item({title: 'Federal Reserve issues FOMC statement', at, link: 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20261223a.htm'}))}), {items} = data.officialReleases;
+  accepted(data);
+  assert.deepEqual(items.map(({from, published}) => [from, published]), [['Federal Reserve, Dec 23', '2026-12-24T04:30:00.000Z'], ['BLS, scheduled for Dec 23', null], ['BLS, scheduled for Dec 23', null], ['BEA, Dec 23', '2026-12-23T13:30:00.000Z'], ['BEA, Dec 23', '2026-12-23T13:30:00.000Z']]);
+  const with1 = (i, change) => check({...data, officialReleases: {...data.officialReleases, items: items.map((one, k) => (k === i ? {...one, ...change} : one))}}, 'US').errors;
+  assert.deepEqual([with1(0, {from: 'Federal Reserve, Dec 23 (may repeat an earlier post)'}), with1(1, {from: 'BLS, scheduled for Dec 23 (may repeat an earlier post)'})], [[], []], 'with a remark');
+  for (const [i, change, field] of [[0, {from: 'Federal Reserve, Dec 24'}, 'from'], [0, {from: 'Federal Reserve'}, 'from'], [0, {from: 'BEA, Dec 23'}, 'from'], [0, {from: 'Federal Reserve, Dec 23 at last'}, 'from'], [0, {published: '2026-12-22'}, 'from'],
+    [0, {published: '2026-12-02'}, 'from'], [0, {published: null}, 'published'], [1, {from: 'BLS, scheduled for soon'}, 'from'], [1, {from: 'BLS, scheduled for'}, 'from'],
+    // What nobody says is not made up: neither a moment nor a day (W90).
+    [1, {from: 'BLS, Dec 23'}, 'from'], [1, {published: '2026-12-23'}, 'published'], [1, {published: '2026-12-23T13:30:00.000Z'}, 'published'], [1, {from: 'BLS, Dec 23', published: '2026-12-23T13:30:00.000Z'}, 'published'], [1, {published: undefined}, 'published']]) {
+    assert.ok(with1(i, change).some(error => error.startsWith(`officialReleases.items[${i}].${field}: must`)), JSON.stringify([change, with1(i, change)]));
+  }
+});
+
+// The record that the next brief reads (W90): what the labour department had planned, and the newest period of each figure.
+test('the period of each figure is on record, so that no later brief goes back behind it', () => {
+  for (const [edition, data] of Object.entries(BRIEFS)) {
+    assert.deepEqual(data.officialReleases.memory.newest, Object.fromEntries(Object.entries(data.figures).map(([key, {at}]) => [key, at])));
+    for (const key of Object.keys(data.figures)) {
+      rejected(edition, one => { delete one.officialReleases.memory.newest[key]; }, `officialReleases.memory.newest.${key}: must be the period of the figure`);
+      rejected(edition, one => { one.officialReleases.memory.newest[key] = '2026-01'; }, `officialReleases.memory.newest.${key}: must be the period of the figure`);
+    }
+    for (const newest of [undefined, null, [], {extra: 'soon'}, {extra: '2026-1'}, {extra: 7}, {extra: null}]) rejected(edition, one => { one.officialReleases.memory.newest = newest; }, 'officialReleases.memory.newest');
+    // That of a figure which this brief does not show is carried on.
+    accepted({...data, officialReleases: {...data.officialReleases, memory: {...data.officialReleases.memory, newest: {...data.officialReleases.memory.newest, extra: '2026-Q3'}}}});
+  }
+  for (const plans of [undefined, null, [], {Unemployment: '2027-01-08T13:30:00.000Z'}, {'Unemployment|Dec 2026': '2027-01-08T13:30:00.000Z'}, {'Unemployment|2026-12': '2027-01-08'}, {'Unemployment|2026-12': null}]) rejected('US', one => { one.officialReleases.memory.plans = plans; }, 'officialReleases.memory.plans');
+  // A listing whose time was lost says so, and nothing else stands in the place of a time.
+  for (const time of ['before', 'before yesterday', 'before 2026-12-23', 'after 2026-12-23T13:00:30.000Z', ['2026-12-23T13:00:30.000Z'], 7]) rejected('US', one => { one.officialReleases.memory.shown['GDP|x'] = time; }, 'officialReleases.memory.shown: holds an invalid entry');
+  const kept = structuredClone(BRIEFS.US);
+  Object.assign(kept.officialReleases.memory, {plans: {'Unemployment|2026-12': '2027-01-08T13:30:00.000Z'}, shown: {'GDP|x': 'before 2026-12-23T13:00:30.000Z'}});
+  accepted(kept);
 });
 
 test('a brief links only to its own free pages, and asks its own questions', () => {

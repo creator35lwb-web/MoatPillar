@@ -76,8 +76,8 @@ const MP_BRIEF = (function () {
   // ---- What a brief may show ----
   // One definition for each figure (W89): its name when it is missing, the kind of period it is about, for how many days
   // after that period it may still be shown, its numbers with the lowest and the highest that each can be, and its rows.
-  // pair: it may come with the level before it. words: what else it may carry, and in which form. released: it waits for
-  // its release, so that Economy and the list of releases never tell two stories.
+  // pair: it may come with the level before it. words: what else it may carry, and in which form. released: whose release
+  // it waits for, so that Economy and the list of releases never tell two stories.
   // early: how many days before its month is over it can come out. The PMI does on the last day, or before a holiday.
   // page: the address of its own release, for the credits.
   const RATE = [0, 25], BUREAU_PAGE = {page: /^https:\/\/www\.stats\.gov\.cn\/sj\/zxfb\/\d{6}\/t\d{8}_\d+\.html$/};
@@ -90,11 +90,11 @@ const MP_BRIEF = (function () {
     dollar: {name: 'dollar index', period: 'day', days: 16, numbers: {value: [20, 500]}, pair: true, rows: dollarRows},
     gold: GOLD,
     oil: {...GOLD, name: 'oil', rows: average('Oil WTI', 'barrel', 2)},
-    gdp: {name: 'GDP', period: 'quarter', days: 250, numbers: {value: [-50, 50]}, released: true,
+    gdp: {name: 'GDP', period: 'quarter', days: 250, numbers: {value: [-50, 50]}, released: 'BEA',
       words: {estimate: /^(?:advance|initial|updated|second|third)$/, page: /^https:\/\/www\.bea\.gov\/news\/\d{4}\/[\w-]+$/},
       rows: ({at, value, estimate}) => [{label: 'Real GDP, annualized rate', value: signed(value, 1) + '%', note: betweenQuarters(at) + (estimate ? ', ' + estimate + ' estimate' : '')}]},
-    cpi: {name: 'consumer prices', period: 'month', days: 200, numbers: {value: [-20, 50]}, released: true, rows: yearlyChange('Consumer prices')},
-    unemployment: {name: 'unemployment', period: 'month', days: 200, numbers: {value: [0.1, 60]}, released: true,
+    cpi: {name: 'consumer prices', period: 'month', days: 200, numbers: {value: [-20, 50]}, released: 'BLS', rows: yearlyChange('Consumer prices')},
+    unemployment: {name: 'unemployment', period: 'month', days: 200, numbers: {value: [0.1, 60]}, released: 'BLS',
       rows: ({at, value}, now) => [{label: 'Unemployment rate', value: value.toFixed(1) + '%', note: spoken(at, now)}]},
   };
   const CHINA = {
@@ -186,13 +186,20 @@ const MP_BRIEF = (function () {
   }
 
   // ---- What a run hands over ----
+  // Why a figure does not stand in this brief, whatever its number: the list of releases names it, as one whose release is
+  // open or as an old answer. GDP, consumer prices and unemployment of the US wait as well without a list, with one that
+  // failed, and with one that names their publisher or themselves among its gaps (W90).
+  function waits(key, {name, released}, releases) {
+    const open = gap => gap === released || (`${gap}`.startsWith(released + ' (') && gap.includes(name));
+    if (Object.hasOwn(releases?.pending ?? {}, key)) return true;
+    return !!released && (!releases || releases.status === 'failed' || (releases.gaps ?? []).some(open));
+  }
   // The figures of a brief, checked before the post is sent and before the file is written (W89): those that fit their
-  // definition and whose release is settled. The others are named as missing. What GDP, consumer prices and unemployment
-  // wait for is told by the list of releases: without it they are not shown.
+  // definition and need not wait. The others are named as missing.
   function settled(edition, {figures: given, releases, status}, now) {
-    const {rules} = EDITIONS[edition], waiting = Object.keys(releases?.pending ?? {}), figures = {}, missing = [];
+    const {rules} = EDITIONS[edition], figures = {}, missing = [];
     for (const [key, rule] of Object.entries(rules)) {
-      const held = rule.released && (!releases || waiting.includes(key)), figure = held ? null : fitted(rule, given?.[key], now);
+      const figure = waits(key, rule, releases) ? null : fitted(rule, given?.[key], now);
       if (figure) figures[key] = figure; else missing.push(rule.name);
     }
     const said = missing.length ? 'DEGRADED' : 'OK', read = Object.keys(figures).length > 0 && ['OK', 'DEGRADED'].includes(status);
@@ -202,7 +209,7 @@ const MP_BRIEF = (function () {
   // hand, has it neither printed nor published. Without any figure it is an outage, whatever the run says of itself.
   function readRun(edition, items, now) {
     const last = key => items.map(item => item.json?.[key]).findLast(isRecord), list = last('officialReleases');
-    const releases = Array.isArray(list?.items) && Array.isArray(list.notes) ? list : null;
+    const releases = [list?.items, list?.notes, list?.gaps ?? []].every(Array.isArray) && isRecord(list.pending ?? {}) ? list : null;
     return {releases, ...settled(edition, {figures: last('figures'), releases, status: last('_health')?.status}, now)};
   }
   // The current phase's grades and calls, read and never changed.
