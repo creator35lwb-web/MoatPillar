@@ -30,8 +30,8 @@ import {renderCredits, renderSections} from './brief.mjs';
     channel: 'https://t.me/MoatPillar',
     feedbackForm: 'https://docs.google.com/forms/d/e/1FAIpQLSfxD7YzmLxOOCP580jiIK81aNF_Ky1S4QNpr6JdO0c9JT5cJQ/viewform',
     feedbackDetailsField: 'entry.857131096',
-    pitch: 'MoatPillar: a free daily US and China brief for value investors. ' +
-      'Official figures, each with its day and its source, and a question to think about.'
+    pitch: 'MoatPillar: a free US and China brief for value investors. ' +
+      'Explore dated public data and one question to investigate.'
   };
   // The record published before the beta (W25), archived unchanged by scripts/archive-pre-beta.mjs.
   var ARCHIVE_URL = 'archive/pre-beta.html';

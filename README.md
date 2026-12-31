@@ -2,7 +2,7 @@
 
 **The facts, dated and sourced. The judgment is yours.**
 
-MoatPillar is an open-source daily brief for value investors, covering the US and China, built with n8n. Each brief holds official figures that their publishers let everyone reuse, each with its day or period and its source, and selected official releases found since the brief before. Where a publisher doesn't allow its figures to be shown, the brief links to a free page instead. It ends with questions to think about, never with a verdict. The briefs go to a Telegram channel and a static dashboard, free of charge.
+MoatPillar is an open-source daily brief for value investors, covering the US and China, built with n8n. Each brief holds figures from official publishers that let everyone reuse them, each with its day or period and its source, and selected official releases found since the brief before. A few figures are our own calculation from theirs, such as the yuan per dollar: [CREDITS.md](CREDITS.md) names them. Where a publisher doesn't allow its figures to be shown, the brief links to a free page instead. It ends with questions to think about, never with a verdict. The briefs go to a Telegram channel and a static dashboard, free of charge.
 
 The AI's daily call is paused, and nothing is graded: it was judged by index prices that we may not show. Its record so far stays on the dashboard. The long-term reading on fixed rules is paused too, because the valuation figures it needs may not be shown.
 
@@ -18,7 +18,7 @@ The original dashboard snapshots dated August 9, 2026 (US) and August 10, 2026 (
 
 ## What the checks establish
 
-Every figure is read from its publisher, with the day, month, quarter or year it is about. The end of a brief says which publisher supplied it, with a link to the page of its release or month where the brief knows it, and otherwise to the publisher's page on that figure. A figure that is missing, old or out of range is named at the top of the brief and never replaced by another one. When most figures are missing, the post says so and the dashboard keeps the last brief.
+Every figure is read from its publisher, or calculated from the publisher's figures, with the day, month, quarter or year it is about. The end of a brief says which publisher supplied it, with a link to the page of its release or month where the brief knows it, and otherwise to the publisher's page on that figure. A figure that is missing, old or out of range is named at the top of the brief and never replaced by another one. When most figures are missing, the post says so and the dashboard keeps the last brief.
 
 Every figure has one definition: its name, its unit, the kind of period it is about, how old it may be, and which numbers it can have. It is applied before the post is sent. Before a brief's file can reach the dashboard, a gate in this repository writes the words again from the numbers in the file, and refuses the file if a label, a unit, a period, a credit or a link is another one. The tests run both briefs and the Weekly from start to finish on made-up answers.
 
