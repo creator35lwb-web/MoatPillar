@@ -106,7 +106,7 @@ Each new edition file uses `schemaVersion: 3` and is stored at `docs/data/latest
 | `sections` | The same figures in words, in fixed order: rates, stress (US only), markets, economy, annual background (China only), pages to look things up, the record. Each row has its label, its value with the unit, and its day or period. The gate writes them again from `figures` |
 | `officialReleases` | The outcome (`delivered`, `quiet`, `partial`, `failed`), who was read and settled (`checked`) and who was not (`gaps`), which of the brief's figures wait for their release (`pending`), the lines under the list, each release with its period, publisher, day, text and link, and the record the next brief reads |
 | `trackRecord`, `history` | The record of the AI's daily calls as it stood when they were paused, in counts, with each call and its result, and without any market change |
-| `credits` | Every publisher that supplied something, with its site, and its licence, day of access or sentence where it asks for one |
+| `credits` | Every publisher that supplied something: the names of its shown figures, each with the publisher's page for it, then its site, and its licence, day of access or sentence where it asks for one. The page is that of the figure's own release or month where the brief knows it (`page` in `figures`). A name says so where the page shows whichever release is the newest, or only leads to the file with the month's figure |
 
 No other field is accepted, at any depth.
 

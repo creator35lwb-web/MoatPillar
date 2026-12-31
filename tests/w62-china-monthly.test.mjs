@@ -21,7 +21,9 @@ async function chinaWith(pages, {releases = {}, day = '2026-12-29'} = {}) {
   return {data, now, listed: asked.filter(url => url === LISTING || url.startsWith(LISTING + 'index_'))};
 }
 const monthly = ({figures: {cpi, ppi, pmi}}) => ({cpi, ppi, pmi});
-const NOVEMBER = {cpi: {at: '2026-11', value: 0.6}, ppi: {at: '2026-11', value: 5.3}, pmi: {at: '2026-11', value: 49.4, nonMfg: 49.7}};
+// Each comes with the address of its own release.
+const own = id => ({page: LISTING + id.slice(1, 7) + '/' + id + '.html'});
+const NOVEMBER = {cpi: {at: '2026-11', value: 0.6, ...own(CPI[2])}, ppi: {at: '2026-11', value: 5.3, ...own(PPI[2])}, pmi: {at: '2026-11', value: 49.4, nonMfg: 49.7, ...own(PMI[2])}};
 const health = ({_health}) => [_health.status, _health.missing];
 const refused = new Error('HTTP 503');
 
@@ -55,7 +57,7 @@ test('no older page is asked for once all three are found', async () => {
 test('the newer page stands: last month\'s release further down never replaces this month\'s', async () => {
   const october = [['2026-11-09', '2026年10月份居民消费价格同比上涨0.7%'], ['2026-11-09', '2026年10月份工业生产者出厂价格同比上涨5.7%', 't20261109_2'], ['2026-10-31', '2026年10月中国采购经理指数运行情况']];
   const {data} = await chinaWith([[CPI], [PMI, ...october], [PPI]]);
-  assert.deepEqual(monthly(data), {...NOVEMBER, ppi: {at: '2026-10', value: 5.7}}, 'the newest one listed on the pages read');
+  assert.deepEqual(monthly(data), {...NOVEMBER, ppi: {at: '2026-10', value: 5.7, ...own('t20261109_2')}}, 'the newest one listed on the pages read');
 });
 
 // What a reader sees of them: the economy's rows, and the notice.
@@ -68,13 +70,13 @@ function shown({data, now}) {
 test('31 December: December\'s PMI stands beside November\'s CPI and PPI, each with its own month', async () => {
   const december = ['2026-12-31', '2026年12月中国采购经理指数运行情况', 't20261231_3'], releases = {t20261231_3: survey(12, 50.2, 50.4)};
   const both = await chinaWith([[december, other(1)], [CPI, PPI, PMI]], {releases, day: '2026-12-31'});
-  assert.deepEqual([monthly(both.data), health(both.data)], [{...NOVEMBER, pmi: {at: '2026-12', value: 50.2, nonMfg: 50.4}}, ['OK', []]]);
+  assert.deepEqual([monthly(both.data), health(both.data)], [{...NOVEMBER, pmi: {at: '2026-12', value: 50.2, nonMfg: 50.4, ...own('t20261231_3')}}, ['OK', []]]);
   const {message, rows} = shown(both);
   assert.ok(message.includes('\nConsumer prices, 12-month change <code>+0.6%</code> <i>(Nov 2026)</i>\nProducer prices, 12-month change <code>+5.3%</code> <i>(Nov 2026)</i>\nManufacturing PMI <code>50.2</code> <i>(Dec 2026)</i>\n<i>The PMI was above 50, '));
   assert.deepEqual(rows, [['Consumer prices, 12-month change', '+0.6%', 'Nov 2026'], ['Producer prices, 12-month change', '+5.3%', 'Nov 2026'], ['Manufacturing PMI', '50.2', 'Dec 2026']]);
   // The page with November's prices is refused: the PMI stays, and the two others are named.
   const half = await chinaWith([[december, other(1)], refused], {releases, day: '2026-12-31'});
-  assert.deepEqual([monthly(half.data), health(half.data)], [{cpi: undefined, ppi: undefined, pmi: {at: '2026-12', value: 50.2, nonMfg: 50.4}}, ['DEGRADED', ['consumer prices', 'producer prices']]]);
+  assert.deepEqual([monthly(half.data), health(half.data)], [{cpi: undefined, ppi: undefined, pmi: {at: '2026-12', value: 50.2, nonMfg: 50.4, ...own('t20261231_3')}}, ['DEGRADED', ['consumer prices', 'producer prices']]]);
   assert.ok(half.data._health.failed.some(({source}) => source === 'Statistics bureau, list of releases'));
 });
 
@@ -90,7 +92,7 @@ test('a title that tells the change in words: the figure comes from the release\
   for (const [title, sentence, value, at] of cases) {
     // An older release with a figure in its title, on the same page and on the next, does not stand in.
     const {data, listed} = await chinaWith([[CPI, PMI, ['2026-04-10', title, 't20260410_1'], PPI], [PPI]], {releases: {t20260410_1: pageOf(title, sentence)}});
-    assert.deepEqual([data.figures.ppi, listed.length, health(data)], [{at, value}, 1, ['OK', []]], title);
+    assert.deepEqual([data.figures.ppi, listed.length, health(data)], [{at, value, ...own('t20260410_1')}, 1, ['OK', []]], title);
   }
 });
 
@@ -104,7 +106,7 @@ test('a release whose figure cannot be read is named as missing, and no older mo
     assert.deepEqual(health((await chinaWith([[CPI, PPI, PMI]], {releases: {t20261130_3: body}})).data), ['DEGRADED', ['manufacturing PMI']]);
   }
   // The second index alone may be missing: only the releases' sentence shows it.
-  assert.deepEqual((await chinaWith([[CPI, PPI, PMI]], {releases: {t20261130_3: survey(11, 49.4, 4.97)}})).data.figures.pmi, {at: '2026-11', value: 49.4});
+  assert.deepEqual((await chinaWith([[CPI, PPI, PMI]], {releases: {t20261130_3: survey(11, 49.4, 4.97)}})).data.figures.pmi, {at: '2026-11', value: 49.4, ...own(PMI[2])});
 });
 
 // The figures and the list of releases have one clock (W89): what is dated after today is out for neither.
@@ -117,7 +119,8 @@ test('a release that is dated after today gives no figure yet, and the month bef
   }
   // One that the bureau lists without a day is out: its title names the month.
   const undated = await chinaWith([[['', ...CPI.slice(1)], PPI, PMI]]);
-  assert.deepEqual([monthly(undated.data), undated.listed.length], [NOVEMBER, 1]);
+  const {cpi, ppi, pmi} = monthly(undated.data);
+  assert.deepEqual([cpi.at, cpi.value, {ppi, pmi}, undated.listed.length], ['2026-11', 0.6, {ppi: NOVEMBER.ppi, pmi: NOVEMBER.pmi}, 1]);
 });
 
 test('a release\'s page is opened on the bureau\'s own website only', async () => {
@@ -129,7 +132,7 @@ test('a release\'s page is opened on the bureau\'s own website only', async () =
 test('a title that gives the figure is read as it stands: up, down or flat', async () => {
   for (const [words, value] of [['上涨0.6%', 0.6], ['下降0.3% 环比上涨0.1%', -0.3], ['持平', 0], ['持平 环比下降0.2%', 0]]) {
     const {data} = await chinaWith([[['2026-12-09', '2026年11月份居民消费价格同比' + words, 't20261209_1'], PPI, PMI]]);
-    assert.deepEqual(data.figures.cpi, {at: '2026-11', value}, words);
+    assert.deepEqual(data.figures.cpi, {at: '2026-11', value, ...own(CPI[2])}, words);
   }
 });
 
@@ -154,6 +157,6 @@ test('when no monthly figure can be read, the brief names all three, and no year
 
 test('the bureau is credited by name and website, in the post and on the dashboard', async () => {
   const {message, payload} = shown(await chinaWith([[PMI, CPI, PPI]]));
-  assert.match(message, /📎 <i>[^<]*National Bureau of Statistics of China \(www\.stats\.gov\.cn\)/);
+  assert.match(message, /📎 <i>.*>consumer prices<.*: National Bureau of Statistics of China \(www\.stats\.gov\.cn\)/i);
   assert.ok(payload.credits.some(({name, url}) => name === 'National Bureau of Statistics of China (www.stats.gov.cn)' && url === 'https://www.stats.gov.cn/'));
 });

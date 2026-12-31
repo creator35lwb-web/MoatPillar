@@ -162,6 +162,10 @@ test('whoever supplied a figure or a release is credited as they ask, and nobody
   rejected('US', data => { data.credits[labour].statement = 'BLS vouches for this.'; }, `credits[${labour}].statement`);
   rejected('US', data => { data.credits[bank].licence.url = 'https://example.org/'; }, `credits[${bank}].licence.url`);
   rejected('US', data => { data.credits[0].url = 'javascript:alert(1)'; }, 'credits[0].url');
+  // What a publisher supplied: the names of its shown figures, each with the publisher's own page.
+  rejected('US', data => { data.credits[0].supplied[0].url = 'https://example.org/'; }, 'credits[0].supplied[0].url');
+  rejected('US', data => { data.credits[bank].supplied.pop(); }, `credits[${bank}].supplied: must have 2 entries`);
+  rejected('US', data => { data.credits[bank].supplied[0].name = 'Silver'; }, `credits[${bank}].supplied[0].name: must be "Gold (Pink Sheet, Nov 2026)"`);
   // A release brings its publisher's credit, also where that publisher supplies no figure.
   const [release] = BRIEFS.US.officialReleases.items;
   rejected('US', data => data.officialReleases.items.push({...release, publisher: 'Census Bureau'}), 'credits: must have 7 entries');

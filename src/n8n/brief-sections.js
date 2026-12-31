@@ -60,7 +60,7 @@ const MP_BRIEF = (function () {
     return [{...row, change: changeOf(figure, 2), note: spoken(figure.beforeAt, now) + ' to ' + spoken(figure.at, now)}];
   }
   // More yuan for a dollar is a weaker yuan.
-  const CROSS_RATE = 'a cross-rate, calculated from the European Central Bank\'s euro rates';
+  const CROSS_RATE = 'a cross-rate that we calculate from the European Central Bank\'s euro rates';
   function yuanRows(figure, now) {
     const row = {label: 'Yuan per US dollar', value: figure.value.toFixed(3)};
     if (!figure.before) return [{...row, note: spoken(figure.at, now) + ', ' + CROSS_RATE}];
@@ -76,10 +76,11 @@ const MP_BRIEF = (function () {
   // ---- What a brief may show ----
   // One definition for each figure (W89): its name when it is missing, the kind of period it is about, for how many days
   // after that period it may still be shown, its numbers with the lowest and the highest that each can be, and its rows.
-  // pair: it may come with the level before it. released: it waits for its release, so that Economy and the list of
-  // releases never tell two stories.
+  // pair: it may come with the level before it. words: what else it may carry, and in which form. released: it waits for
+  // its release, so that Economy and the list of releases never tell two stories.
   // early: how many days before its month is over it can come out. The PMI does on the last day, or before a holiday.
-  const RATE = [0, 25];
+  // page: the address of its own release, for the credits.
+  const RATE = [0, 25], BUREAU_PAGE = {page: /^https:\/\/www\.stats\.gov\.cn\/sj\/zxfb\/\d{6}\/t\d{8}_\d+\.html$/};
   const GOLD = {name: 'gold', period: 'month', days: 100, numbers: {value: [1, 1e6]}, pair: true, rows: average('Gold', 'troy ounce', 0)};
   const US = {
     yields: {name: 'Treasury yields', period: 'day', days: 7, numbers: {y10: RATE, y2: RATE}, rows: yieldRows},
@@ -89,7 +90,8 @@ const MP_BRIEF = (function () {
     dollar: {name: 'dollar index', period: 'day', days: 16, numbers: {value: [20, 500]}, pair: true, rows: dollarRows},
     gold: GOLD,
     oil: {...GOLD, name: 'oil', rows: average('Oil WTI', 'barrel', 2)},
-    gdp: {name: 'GDP', period: 'quarter', days: 250, numbers: {value: [-50, 50]}, words: {estimate: /^(?:advance|initial|updated|second|third)$/}, released: true,
+    gdp: {name: 'GDP', period: 'quarter', days: 250, numbers: {value: [-50, 50]}, released: true,
+      words: {estimate: /^(?:advance|initial|updated|second|third)$/, page: /^https:\/\/www\.bea\.gov\/news\/\d{4}\/[\w-]+$/},
       rows: ({at, value, estimate}) => [{label: 'Real GDP, annualized rate', value: signed(value, 1) + '%', note: betweenQuarters(at) + (estimate ? ', ' + estimate + ' estimate' : '')}]},
     cpi: {name: 'consumer prices', period: 'month', days: 200, numbers: {value: [-20, 50]}, released: true, rows: yearlyChange('Consumer prices')},
     unemployment: {name: 'unemployment', period: 'month', days: 200, numbers: {value: [0.1, 60]}, released: true,
@@ -100,9 +102,9 @@ const MP_BRIEF = (function () {
       rows: ({at, value}, now) => [{label: '10-year government bond yield', value: value.toFixed(2) + '%', note: spoken(at, now)}]},
     yuan: {name: 'yuan', period: 'day', days: 7, numbers: {value: [1, 100]}, pair: true, rows: yuanRows},
     gold: GOLD,
-    cpi: {name: 'consumer prices', period: 'month', days: 200, numbers: {value: [-15, 15]}, rows: yearlyChange('Consumer prices')},
-    ppi: {name: 'producer prices', period: 'month', days: 200, numbers: {value: [-15, 15]}, rows: yearlyChange('Producer prices')},
-    pmi: {name: 'manufacturing PMI', period: 'month', days: 200, early: 11, numbers: {value: [30, 70]},
+    cpi: {name: 'consumer prices', period: 'month', days: 200, numbers: {value: [-15, 15]}, words: BUREAU_PAGE, rows: yearlyChange('Consumer prices')},
+    ppi: {name: 'producer prices', period: 'month', days: 200, numbers: {value: [-15, 15]}, words: BUREAU_PAGE, rows: yearlyChange('Producer prices')},
+    pmi: {name: 'manufacturing PMI', period: 'month', days: 200, early: 11, numbers: {value: [30, 70]}, words: BUREAU_PAGE,
       rows: ({at, value}, now) => [{label: 'Manufacturing PMI', value: value.toFixed(1), note: spoken(at, now)}]},
     gdp: {name: 'GDP', period: 'year', days: 1000, numbers: {value: [-50, 60]},
       rows: ({at, value}) => [{label: 'Real GDP, yearly change', value: signed(value, 2) + '%', note: at + ' on ' + (Number(at) - 1)}]},

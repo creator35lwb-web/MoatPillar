@@ -73,11 +73,13 @@ export function renderSections(node, {sections}, page) {
   }
 }
 
-// Every publisher with its site, as it asks to be credited: the day we read it, its licence, its own sentence.
+// What each publisher supplied, every figure with a link to its page for it, and the publisher as it asks to be credited:
+// its site, the day we read it, its licence, its own sentence.
 export function renderCredits(node, credits, {el}) {
   const line = node.querySelector('.sources');
-  line.append('Sources: ', ...joined(credits.map(credit => {
-    const {note, licence} = credit, entry = el('span');
+  line.append('Sources · ', ...joined(credits.map(credit => {
+    const {supplied, note, licence} = credit, entry = el('span');
+    entry.append(...supplied.flatMap((item, i) => (i ? [', ', linkTo(el, item)] : [linkTo(el, item)])), ': ');
     entry.append(linkTo(el, credit), ...(note ? [', ' + note] : []), ...(licence ? [', ', linkTo(el, licence)] : []));
     return entry;
   })));

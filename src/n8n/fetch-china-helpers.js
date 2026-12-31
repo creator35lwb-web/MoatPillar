@@ -108,7 +108,7 @@ async function nbsPage(release, text) {
 async function nbsChange(kind, release, text) {
   const { at, yoy } = release ?? {};
   const stated = yoy ?? nbsYearOnYear(stripTags(await nbsPage(release, text)).replaceAll(/\s+/g, ''), '全国' + NBS_SUBJECTS[kind]);
-  return { at, value: usable(stated, -15, 15) };
+  return { at, value: usable(stated, -15, 15), page: release.url };
 }
 // The PMI release page reads "制造业采购经理指数（PMI）为 50.1%" and "非制造业商务活动指数为 50.2%".
 async function nbsSurvey(release, text) {
@@ -116,6 +116,6 @@ async function nbsSurvey(release, text) {
   const words = stripTags(await nbsPage(release, text)).replaceAll(/\s+/g, ' ');
   const [, factories] = /(?<!非)制造业采购经理指数 ?[（(] ?PMI ?[）)] ?为 ?(\d+(?:\.\d+)?) ?%/.exec(words) ?? [];
   const [, others] = /非制造业商务活动指数为 ?(\d+(?:\.\d+)?) ?%/.exec(words) ?? [];
-  const survey = { at: release.at, value: usable(factories, 30, 70) };
+  const survey = { at: release.at, value: usable(factories, 30, 70), page: release.url };
   return decimal(others) >= 30 && decimal(others) <= 70 ? { ...survey, nonMfg: Number(others) } : survey;
 }

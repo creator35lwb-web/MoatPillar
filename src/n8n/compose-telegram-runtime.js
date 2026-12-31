@@ -56,8 +56,10 @@ function MP_COMPOSE(EDITION, {$input, Date: RuntimeDate, console}) {
   const split = sections.findIndex(({id}) => id === 'look'), before = sections.slice(0, split).map(sectionText), after = sections.slice(split).map(sectionText);
   const header = '🏛️ <b>MoatPillar</b> · ' + (EDITION === 'US' ? 'US' : 'China') + ' Daily Brief · <i>' + MP_PHASE.LABEL + '</i>\n' + italic(MP_BRIEF.dateLabel(now));
   const credits = MP_SOURCES.credited(EDITION, {figures, releases, now});
+  // "Gold, oil: World Bank, CC BY 4.0", each figure with its link.
+  const creditLine = ({supplied, name, note, licence}) => supplied.map(item => linked(item.url, item.name)).join(', ') + ': ' + esc([name, note, licence?.name].filter(Boolean).join(', '));
   const footer = ['ℹ️ <b>ABOUT THIS BRIEF</b>',
-    credits.length ? '📎 ' + italic(credits.map(({name, note, licence}) => [name, note, licence?.name].filter(Boolean).join(', ')).join(' · ')) : italic('No source could be read for this brief.'),
+    credits.length ? '📎 <i>' + credits.map(creditLine).join(' · ') + '</i>' : italic('No source could be read for this brief.'),
     ...credits.filter(({statement}) => statement).map(({statement}) => italic(statement)),
     '🔗 ' + linked(MP_LINKS.DASHBOARD, 'Dashboard') + ' · ' + linked(MP_LINKS.REPOSITORY, 'Open source'),
     '<i>Information only, not financial advice.</i>'].join('\n');

@@ -175,7 +175,7 @@ for (const edition of ['US', 'CN']) {
       assert.match(logs.join(), /\[PUBLISH-GUARD\] dashboard publish SKIPPED \(figures=0, health=OUTAGE\)/);
       assert.ok(message.includes('🚨 <b>DATA OUTAGE</b> - most sources could not be read for this brief: ' + ALL[edition].join(', ') + '.\n\n'));
       assert.ok(message.includes(status === 'failed' ? UNAVAILABLE : post(edition, status).slice(2)), status);
-      assert.ok(message.includes(status === 'delivered' ? '📎 <i>' + CREDIT[edition] + '</i>\n' : '<i>No source could be read for this brief.</i>\n'), status);
+      assert.ok(message.includes(status === 'delivered' ? '📎 <i>Releases: ' + CREDIT[edition] + (edition === 'CN' ? ', releases in Chinese' : '') + '</i>\n' : '<i>No source could be read for this brief.</i>\n'), status);
     }
     // A run that hands over nothing at all.
     const nothing = written(edition, {});

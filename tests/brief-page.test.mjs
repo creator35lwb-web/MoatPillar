@@ -81,7 +81,7 @@ test('every figure stands on the page with its name, its change and its day', as
 test('links lead to the published addresses and open apart from the page; any other address is plain text', async () => {
   for (const edition of ['US', 'CN']) {
     const payload = await briefOf(edition), links = pageOf(payload).find('a');
-    const wanted = [...payload.sections.flatMap(({links: list = []}) => list).flatMap(({items}) => items), ...payload.credits.flatMap(credit => [credit, ...(credit.licence ? [credit.licence] : [])])];
+    const wanted = [...payload.sections.flatMap(({links: list = []}) => list).flatMap(({items}) => items), ...payload.credits.flatMap(credit => [...credit.supplied.filter(({url}) => url), credit, ...(credit.licence ? [credit.licence] : [])])];
     assert.deepEqual(links.map(({href, textContent}) => [href, textContent]), wanted.map(({name, url}) => [url, name]));
     for (const link of links) assert.deepEqual([link.target, link.rel], ['_blank', 'noopener noreferrer']);
     payload.credits[0].url = 'javascript:alert(1)';
@@ -90,9 +90,10 @@ test('links lead to the published addresses and open apart from the page; any ot
   }
 });
 
-test('the credits stand as each publisher asks: the day we read it, its licence, its own sentence', async () => {
+test('the credits say what each publisher supplied, and stand as it asks: the day we read it, its licence, its own sentence', async () => {
   const footer = pageOf(await briefOf('US')).querySelector('.footer');
-  assert.equal(footer.parts[0].textContent, 'Sources: Federal Reserve · US Treasury · Office of Financial Research, accessed Dec 24, 2026 · US Bureau of Economic Analysis · World Bank, CC BY 4.0 · US Bureau of Labor Statistics, accessed Dec 24, 2026');
+  assert.equal(footer.parts[0].textContent, 'Sources · Fed target range, dollar index (newest release): Federal Reserve · Treasury yields: US Treasury · Financial stress: Office of Financial Research, accessed Dec 24, 2026 · '
+    + 'GDP, releases: US Bureau of Economic Analysis · Gold (Pink Sheet, Nov 2026), oil (Pink Sheet, Nov 2026): World Bank, CC BY 4.0 · Consumer prices (newest release), unemployment (newest release): US Bureau of Labor Statistics, accessed Dec 24, 2026');
   assert.equal(footer.parts[1].textContent, 'BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.');
   assert.equal(pageOf(await briefOf('CN')).querySelector('.footer').parts.length, 1);
 });

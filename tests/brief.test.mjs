@@ -11,11 +11,12 @@ const FIGURES = {
   US: {
     yields: {at: '2026-12-29', y2: 4.54, y10: 4.94}, fedRange: {at: '2026-12-10', low: 4, high: 4.25}, stress: {at: '2026-12-25', value: -1.4},
     dollar: {at: '2026-12-25', value: 120.16, beforeAt: '2026-12-24', before: 120.4}, gold: GOLD, oil: {at: '2026-11', value: 80.5, beforeAt: '2026-10', before: 82.25},
-    gdp: {at: '2026-Q3', value: 3.1, estimate: 'third'}, cpi: {at: '2026-11', value: 3.2}, unemployment: {at: '2026-11', value: 4.4},
+    gdp: {at: '2026-Q3', value: 3.1, estimate: 'third', page: 'https://www.bea.gov/news/2026/gdp-third-estimate-3rd-quarter-2026'}, cpi: {at: '2026-11', value: 3.2}, unemployment: {at: '2026-11', value: 4.4},
   },
   CN: {
     bond: {at: '2026-12-29', value: 1.62}, yuan: {at: '2026-12-29', value: 6.822430, beforeAt: '2026-12-28', before: 6.728972}, gold: GOLD,
-    cpi: {at: '2026-11', value: 0.4}, ppi: {at: '2026-11', value: 4.1}, pmi: {at: '2026-11', value: 49.8}, gdp: {at: '2025', value: 4.9321}, unemployment: {at: '2025', value: 4.713},
+    cpi: {at: '2026-11', value: 0.4, page: 'https://www.stats.gov.cn/sj/zxfb/202612/t20261209_1.html'}, ppi: {at: '2026-11', value: 4.1, page: 'https://www.stats.gov.cn/sj/zxfb/202612/t20261209_2.html'},
+    pmi: {at: '2026-11', value: 49.8, page: 'https://www.stats.gov.cn/sj/zxfb/202611/t20261130_3.html'}, gdp: {at: '2025', value: 4.9321}, unemployment: {at: '2025', value: 4.713},
   },
 };
 // The names of the figures when they are missing, in the order of the brief.
@@ -77,7 +78,7 @@ US shares, at FRED: <a href="https://fred.stlouisfed.org/series/SP500">S&amp;P 5
 <i>If a share price moved, which filing would you check for a change in the company's earning power? What else could explain the move?</i>
 
 ℹ️ <b>ABOUT THIS BRIEF</b>
-📎 <i>Federal Reserve · US Treasury · Office of Financial Research, accessed Dec 30, 2026 · US Bureau of Economic Analysis · US Census Bureau · World Bank, CC BY 4.0 · US Bureau of Labor Statistics, accessed Dec 30, 2026</i>
+📎 <i><a href="https://www.federalreserve.gov/monetarypolicy/openmarket.htm">Fed target range</a>, <a href="https://www.federalreserve.gov/releases/h10/current/">dollar index (newest release)</a>: Federal Reserve · <a href="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve&amp;field_tdr_date_value_month=202612">Treasury yields</a>: US Treasury · <a href="https://www.financialresearch.gov/financial-stress-index/">Financial stress</a>: Office of Financial Research, accessed Dec 30, 2026 · <a href="https://www.bea.gov/news/2026/gdp-third-estimate-3rd-quarter-2026">GDP</a>: US Bureau of Economic Analysis · Releases: US Census Bureau · <a href="https://www.worldbank.org/en/research/commodity-markets">Gold (Pink Sheet, Nov 2026)</a>, <a href="https://www.worldbank.org/en/research/commodity-markets">oil (Pink Sheet, Nov 2026)</a>: World Bank, CC BY 4.0 · <a href="https://www.bls.gov/news.release/cpi.nr0.htm">Consumer prices (newest release)</a>, <a href="https://www.bls.gov/news.release/empsit.nr0.htm">unemployment (newest release)</a>: US Bureau of Labor Statistics, accessed Dec 30, 2026</i>
 <i>BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.</i>
 🔗 <a href="https://creator35lwb-web.github.io/MoatPillar/">Dashboard</a> · <a href="https://github.com/creator35lwb-web/MoatPillar">Open source</a>
 <i>Information only, not financial advice.</i>`);
@@ -92,7 +93,7 @@ test('the China post, word for word', () => {
 
 💹 <b>MARKETS</b>
 Yuan per US dollar <code>6.822</code> ▲ +1.4%
-<i>Yuan weaker against the dollar · Dec 28 to Dec 29 · a cross-rate, calculated from the European Central Bank's euro rates</i>
+<i>Yuan weaker against the dollar · Dec 28 to Dec 29 · a cross-rate that we calculate from the European Central Bank's euro rates</i>
 Gold, November average <code>$3,500 per troy ounce</code> <i>(October average $3,600)</i>
 
 🏛️ <b>ECONOMY</b>
@@ -114,7 +115,7 @@ Price against earnings of the CSI 300: China Securities Index (<a href="https://
 <i>China's 10-year government bond yield was 1.62% on Dec 29. A company's cash flows are less certain. What would you want to know about its customers, debt and equipment costs before comparing it with a bond?</i>
 
 ℹ️ <b>ABOUT THIS BRIEF</b>
-📎 <i>中华人民共和国财政部 (Ministry of Finance) · National Bureau of Statistics of China (www.stats.gov.cn) · European Central Bank · World Bank, CC BY 4.0</i>
+📎 <i><a href="https://yield.chinabond.com.cn/cbweb-czb-web/czb/moreInfo?locale=cn_ZH&amp;nameType=1">Government bond yield</a>: 中华人民共和国财政部 (Ministry of Finance) · <a href="https://www.stats.gov.cn/sj/zxfb/202612/t20261209_1.html">Consumer prices</a>, <a href="https://www.stats.gov.cn/sj/zxfb/202612/t20261209_2.html">producer prices</a>, <a href="https://www.stats.gov.cn/sj/zxfb/202611/t20261130_3.html">manufacturing PMI</a>: National Bureau of Statistics of China (www.stats.gov.cn), releases in Chinese · <a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html">Yuan (our cross-rate)</a>: European Central Bank · <a href="https://www.worldbank.org/en/research/commodity-markets">Gold (Pink Sheet, Nov 2026)</a>, <a href="https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG?locations=CN">annual real GDP growth</a>, <a href="https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS?locations=CN">annual unemployment, ILO estimate</a>: World Bank, CC BY 4.0</i>
 🔗 <a href="https://creator35lwb-web.github.io/MoatPillar/">Dashboard</a> · <a href="https://github.com/creator35lwb-web/MoatPillar">Open source</a>
 <i>Information only, not financial advice.</i>`);
 });
@@ -139,7 +140,7 @@ test('the page\'s file says the same as the post: every figure, change, day, sen
       }
       for (const {items} of links) for (const {url} of items) assert.ok(written.message.includes('href="' + url + '"'));
     }
-    for (const {name, note, licence, statement} of payload.credits) for (const words of [name, note, licence?.name, statement]) if (words) assert.ok(post.includes(words), words);
+    for (const {supplied, name, note, licence, statement} of payload.credits) for (const words of [supplied.map(item => item.name).join(', ') + ': ' + name, note, licence?.name, statement]) if (words) assert.ok(post.includes(words), words);
     // A post asks one question. The page has the one about the stress index as well.
     const asked = payload.sections.filter(({ask}) => ask).map(({id, ask}) => [id, post.includes(ask)]);
     assert.deepEqual(asked, edition === 'US' ? [['stress', false], ['look', true]] : [['look', true]]);
@@ -153,6 +154,32 @@ test('the page\'s file says the same as the post: every figure, change, day, sen
   }
 });
 
+// Each figure as the credits name it, and the publisher's own page for it, written down by hand (W90): the page of its own
+// release or month where the brief knows it, a name that says so where the page shows whichever release is the newest, and
+// the file and the month where the page only leads to them.
+const PAGES = {
+  US: {
+    yields: ['Treasury yields', 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve&field_tdr_date_value_month=202612'],
+    fedRange: ['Fed target range', 'https://www.federalreserve.gov/monetarypolicy/openmarket.htm'],
+    stress: ['Financial stress', 'https://www.financialresearch.gov/financial-stress-index/'],
+    dollar: ['Dollar index (newest release)', 'https://www.federalreserve.gov/releases/h10/current/'],
+    gold: ['Gold (Pink Sheet, Nov 2026)', 'https://www.worldbank.org/en/research/commodity-markets'],
+    oil: ['Oil (Pink Sheet, Nov 2026)', 'https://www.worldbank.org/en/research/commodity-markets'],
+    gdp: ['GDP', 'https://www.bea.gov/news/2026/gdp-third-estimate-3rd-quarter-2026'],
+    cpi: ['Consumer prices (newest release)', 'https://www.bls.gov/news.release/cpi.nr0.htm'],
+    unemployment: ['Unemployment (newest release)', 'https://www.bls.gov/news.release/empsit.nr0.htm'],
+  },
+  CN: {
+    bond: ['Government bond yield', 'https://yield.chinabond.com.cn/cbweb-czb-web/czb/moreInfo?locale=cn_ZH&nameType=1'],
+    yuan: ['Yuan (our cross-rate)', 'https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html'],
+    gold: ['Gold (Pink Sheet, Nov 2026)', 'https://www.worldbank.org/en/research/commodity-markets'],
+    cpi: ['Consumer prices', 'https://www.stats.gov.cn/sj/zxfb/202612/t20261209_1.html'],
+    ppi: ['Producer prices', 'https://www.stats.gov.cn/sj/zxfb/202612/t20261209_2.html'],
+    pmi: ['Manufacturing PMI', 'https://www.stats.gov.cn/sj/zxfb/202611/t20261130_3.html'],
+    gdp: ['Annual real GDP growth', 'https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG?locations=CN'],
+    unemployment: ['Annual unemployment, ILO estimate', 'https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS?locations=CN'],
+  },
+};
 // Every figure that a brief may show, written down once more by hand (W89): its section, its label, its value with the
 // unit, its day or period, and whom the brief credits for it. The code has one definition of each, and this is its check.
 const SHOWN = {
@@ -169,7 +196,7 @@ const SHOWN = {
   },
   CN: {
     bond: ['中华人民共和国财政部 (Ministry of Finance)', ['rates', '10-year government bond yield', '1.62%', 'Dec 29']],
-    yuan: ['European Central Bank', ['markets', 'Yuan per US dollar', '6.822', 'Yuan weaker against the dollar · Dec 28 to Dec 29 · a cross-rate, calculated from the European Central Bank\'s euro rates', '+1.4%']],
+    yuan: ['European Central Bank', ['markets', 'Yuan per US dollar', '6.822', 'Yuan weaker against the dollar · Dec 28 to Dec 29 · a cross-rate that we calculate from the European Central Bank\'s euro rates', '+1.4%']],
     gold: ['World Bank', ['markets', 'Gold, November average', '$3,500 per troy ounce', 'October average $3,600']],
     cpi: ['National Bureau of Statistics of China (www.stats.gov.cn)', ['economy', 'Consumer prices, 12-month change', '+0.4%', 'Nov 2026']],
     ppi: ['National Bureau of Statistics of China (www.stats.gov.cn)', ['economy', 'Producer prices, 12-month change', '+4.1%', 'Nov 2026']],
@@ -180,15 +207,29 @@ const SHOWN = {
 };
 const rowsOf = ({payload}) => payload.sections.flatMap(({id, title, day, value, rows = []}) => [...(value ? [[id, title, value, day]] : []),
   ...rows.map(row => [id, row.label, row.value, row.note ?? row.text, ...(row.change ? [row.change] : [])])]);
-test('each figure alone: its label, its unit, its period and its credit, and nothing of any other', () => {
+test('each figure alone: its label, its unit, its period, its credit and its page, and nothing of any other', () => {
   for (const [edition, figures] of Object.entries(SHOWN)) {
     assert.deepEqual(Object.keys(figures), Object.keys(FIGURES[edition]));
     for (const [key, [publisher, ...rows]] of Object.entries(figures)) {
       const alone = brief(edition, {figures: {[key]: FIGURES[edition][key]}, officialReleases: QUIET[edition]});
       assert.deepEqual([rowsOf(alone), alone.payload.credits.map(({name}) => name), alone.payload.health], [rows, [publisher], {status: 'DEGRADED', missing: NAMES[edition].filter(name => name !== nameOf(edition, key))}], edition + ' ' + key);
+      const [said, url] = PAGES[edition][key];
+      assert.deepEqual(alone.payload.credits[0].supplied, [{name: said, url}]);
+      assert.ok(alone.message.includes('📎 <i><a href="' + url.replaceAll('&', '&amp;') + '">' + said + '</a>: ' + publisher), edition + ' ' + key);
       assert.deepEqual(contractErrors(edition, alone.payload), []);
     }
     assert.deepEqual(rowsOf(brief(edition)), Object.values(figures).flatMap(([, ...rows]) => rows), 'and all of them together');
+  }
+});
+test('the page of a figure\'s own release counts only on its publisher\'s website: else its credit leads to all of them', () => {
+  const ALL = {US: {gdp: 'https://www.bea.gov/data/gdp/gross-domestic-product'}, CN: {cpi: 'https://www.stats.gov.cn/sj/zxfb/', ppi: 'https://www.stats.gov.cn/sj/zxfb/', pmi: 'https://www.stats.gov.cn/sj/zxfb/'}};
+  for (const [edition, pages] of Object.entries(ALL)) for (const [key, url] of Object.entries(pages)) {
+    const {page, ...figure} = FIGURES[edition][key], [name] = PAGES[edition][key];
+    for (const other of [undefined, null, 7, '', page.replace('https:', 'http:'), page.replace(/www\.[^/]+/, 'www.example.org'), page + '"onclick="x', 'x' + page, page + '?a=<b>', url]) {
+      const {payload, message} = brief(edition, {change: {[key]: {...figure, page: other}}}), found = payload.credits.flatMap(({supplied}) => supplied).find(item => item.name.toLowerCase() === name.toLowerCase());
+      assert.deepEqual([payload.figures[key], found.url, contractErrors(edition, payload)], [figure, url, []], key + ' ' + other);
+      assert.ok(message.includes('<a href="' + url + '">' + found.name + '</a>'));
+    }
   }
 });
 
@@ -223,7 +264,7 @@ test('a change up and a change down: the arrow, the sign and the word agree', ()
   for (const edition of ['US', 'CN']) assert.doesNotMatch(plain(brief(edition).message), /\b(?:flat curve|inverted|normal|strain)\b/);
   // Without the level before there is one level and no change.
   assert.ok(brief('US', {change: {dollar: {at: '2026-12-25', value: 120.16}}}).message.includes('US dollar, Fed broad index <code>120.16</code> <i>(Dec 25)</i>\n'));
-  assert.ok(brief('CN', {change: {yuan: {at: '2026-12-29', value: 6.82243}}}).message.includes('Yuan per US dollar <code>6.822</code> <i>(Dec 29, a cross-rate, calculated from the European Central Bank\'s euro rates)</i>\nGold'));
+  assert.ok(brief('CN', {change: {yuan: {at: '2026-12-29', value: 6.82243}}}).message.includes('Yuan per US dollar <code>6.822</code> <i>(Dec 29, a cross-rate that we calculate from the European Central Bank\'s euro rates)</i>\nGold'));
   assert.ok(brief('CN', {change: {gold: {at: '2026-11', value: 3500}}}).message.includes('Gold, November average <code>$3,500 per troy ounce</code>\n\n'));
 });
 

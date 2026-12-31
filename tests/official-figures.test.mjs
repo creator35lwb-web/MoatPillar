@@ -28,7 +28,7 @@ test('US: nine figures, each with its day or period, from thirteen requests with
     yields: {at: '2026-12-29', y2: 4.54, y10: 4.94}, fedRange: {at: '2026-12-10', low: 4, high: 4.25}, stress: {at: '2026-12-25', value: -1.4},
     dollar: {at: '2026-12-25', value: 120.16, beforeAt: '2026-12-24', before: 120.4},
     gold: {at: '2026-11', value: 3500, beforeAt: '2026-10', before: 3600}, oil: {at: '2026-11', value: 80.5, beforeAt: '2026-10', before: 82.25},
-    gdp: {at: '2026-Q3', value: 3.1, estimate: 'third'}, cpi: {at: '2026-11', value: 3.1}, unemployment: {at: '2026-11', value: 4.4},
+    gdp: {at: '2026-Q3', value: 3.1, estimate: 'third', page: 'https://www.bea.gov/news/2026/gdp-third-estimate'}, cpi: {at: '2026-11', value: 3.1}, unemployment: {at: '2026-11', value: 4.4},
   });
   assert.deepEqual([data._health.status, data._health.failed, data._health.missing, data.officialReleases.status], ['OK', [], [], 'quiet']);
   const {treasury, fedRange, stress, dollar, gdp, cpi, unemployment, fed, census, income} = ADDRESSES.US;
@@ -42,7 +42,8 @@ test('China: eight figures, each with its day or period', async () => {
   const {data, asked} = await read('CN');
   assert.deepEqual(data.figures, {
     bond: {at: '2026-12-29', value: 1.62}, yuan: {at: '2026-12-29', value: 6.82243, beforeAt: '2026-12-28', before: 6.728972}, gold: {at: '2026-11', value: 3500, beforeAt: '2026-10', before: 3600},
-    cpi: {at: '2026-11', value: 0.4}, ppi: {at: '2026-11', value: 4.1}, pmi: {at: '2026-11', value: 49.8, nonMfg: 50.3}, gdp: {at: '2025', value: 4.9321}, unemployment: {at: '2025', value: 4.713},
+    cpi: {at: '2026-11', value: 0.4, page: ADDRESSES.CN.bureau + '202612/t20261209_1.html'}, ppi: {at: '2026-11', value: 4.1, page: ADDRESSES.CN.bureau + '202612/t20261209_2.html'},
+    pmi: {at: '2026-11', value: 49.8, nonMfg: 50.3, page: ADDRESSES.CN.bureau + '202611/t20261130_3.html'}, gdp: {at: '2025', value: 4.9321}, unemployment: {at: '2025', value: 4.713},
   });
   assert.deepEqual([data._health.status, data._health.failed, data._health.missing, data.officialReleases.status], ['OK', [], [], 'quiet']);
   assert.equal(asked.length, 8);
@@ -103,15 +104,17 @@ test('the stress index: the newest day with a value, from the table as it was re
 
 test('GDP: the page gives it twice, and only a figure that both agree on is used', async () => {
   const card = {title: 'GDP (Third Estimate), 3rd Quarter 2026', released: 'December 23, 2026', path: '/news/2026/gdp'}, words = (verb, rate) => 'Real gross domestic product (GDP) ' + verb + ' at an annual rate of ' + rate + ' percent in the third quarter.';
-  const gdp = (tile, text, title = card.title) => ({gdp: beaCard({...card, title, tiles: [tile, ['Q2 2026', '+9.9%']], text})}), third = {at: '2026-Q3', estimate: 'third'};
+  const gdp = (tile, text, title = card.title) => ({gdp: beaCard({...card, title, tiles: [tile, ['Q2 2026', '+9.9%']], text})}), own = {page: 'https://www.bea.gov/news/2026/gdp'}, third = {at: '2026-Q3', estimate: 'third', ...own};
   assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026 (3rd)', '+3.1%'], words('increased', '3.1'))), {...third, value: 3.1});
   // A fall, with either minus sign, and a text that gives no rate.
   for (const minus of ['-', '−', '–']) assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026 (Adv.)', minus + '0.6%'], words('decreased', '0.6'))), {...third, value: -0.6});
   assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026', '0.0%'], 'Real GDP was unchanged.')), {...third, value: 0});
   // Which estimate it is stands in the title, and so does its quarter once more.
   for (const [title, estimate] of [['GDP (Advance Estimate), 3rd Quarter 2026', 'advance'], ['Gross Domestic Product, 3rd Quarter 2026 (Initial Estimate) and Corporate Profits', 'initial'], ['GDP, 3rd Quarter 2026', undefined]]) {
-    assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026', '+3.1%'], 'Real GDP increased.', title)), {at: '2026-Q3', value: 3.1, ...(estimate && {estimate})}, title);
+    assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026', '+3.1%'], 'Real GDP increased.', title)), {at: '2026-Q3', value: 3.1, ...(estimate && {estimate}), ...own}, title);
   }
+  // Without a link on the card the figure stands, and has no page of its own.
+  assert.deepEqual(await figure('US', 'gdp', {gdp: beaCard({...card, path: '', tiles: [['Q3 2026 (3rd)', '+3.1%']], text: ''})}), {at: '2026-Q3', value: 3.1, estimate: 'third'});
   for (const [changes, reason] of [[gdp(['Q3 2026 (3rd)', '+3.1%'], words('increased', '3.4')), /^its page gives two different figures$/], [gdp(['2026', '+3.1%'], words('increased', '3.1')), /^its quarter could not be read$/],
     [gdp(['Q2 2026 (3rd)', '+3.1%'], words('increased', '3.1')), /^its page is about two different quarters$/], [gdp(['Q3 2025 (3rd)', '+3.1%'], ''), /^its page is about two different quarters$/],
     [gdp(['Q3 2026 (3rd)', '+3.1%'], '', 'GDP (Third Estimate), data tables'), /^its page is about two different quarters$/],

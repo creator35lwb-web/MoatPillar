@@ -6,7 +6,7 @@ MoatPillar (called MarketPulse until October 2026) builds on the work of many ot
 
 ## Data sources
 
-MoatPillar shows a figure only where its publisher lets everyone reuse it, free of charge, and only with the publisher's name and the day or period the figure is about. We read each publisher's own notice on 29 and 30 December 2026. This list says what we understood, and the notice itself decides. Each brief credits the publishers it used.
+MoatPillar shows a figure only where its publisher lets everyone reuse it, free of charge, and only with the publisher's name and the day or period the figure is about. We read each publisher's own notice on 29 and 30 December 2026. This list says what we understood, and the notice itself decides. Each brief credits the publishers it used, and says which figures each of them supplied, with a link to where they stand. Where that page always shows the newest release, the credit says so: some weeks later it shows another one than the brief's.
 
 | Publisher | What the briefs take from it | Its terms, as we read them |
 |---|---|---|

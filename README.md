@@ -18,7 +18,7 @@ The original dashboard snapshots dated August 9, 2026 (US) and August 10, 2026 (
 
 ## What the checks establish
 
-Every figure is read from its publisher, with the day, month, quarter or year it is about. A figure that is missing, old or out of range is named at the top of the brief and never replaced by another one. When most figures are missing, the post says so and the dashboard keeps the last brief.
+Every figure is read from its publisher, with the day, month, quarter or year it is about. The end of a brief says which publisher supplied it, with a link to the page of its release or month where the publisher has one, and otherwise to the page that holds it. A figure that is missing, old or out of range is named at the top of the brief and never replaced by another one. When most figures are missing, the post says so and the dashboard keeps the last brief.
 
 Every figure has one definition: its name, its unit, the kind of period it is about, how old it may be, and which numbers it can have. It is applied before the post is sent. Before a brief's file can reach the dashboard, a gate in this repository writes the words again from the numbers in the file, and refuses the file if a label, a unit, a period, a credit or a link is another one. The tests run both briefs and the Weekly from start to finish on made-up answers.
 

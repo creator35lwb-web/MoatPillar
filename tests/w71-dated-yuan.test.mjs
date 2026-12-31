@@ -15,7 +15,7 @@ const RATES = [['2026-12-07', 1.0865, 7.2423], ['2026-12-08', 1.0846, 7.2381], [
   ['2026-12-11', 1.082, 7.2284], ['2026-12-14', 1.0754, 7.1966], ['2026-12-15', 1.0733, 7.1896], ['2026-12-16', 1.0704, 7.1843],
   ['2026-12-17', 1.0711, 7.1818], ['2026-12-18', 1.0704, 7.1757], ['2026-12-21', 1.0707, 7.1782], ['2026-12-22', 1.069, 7.1692],
   ['2026-12-23', 1.0678, 7.1575], ['2026-12-24', 1.0695, 7.1433], ['2026-12-28', 1.0677, 7.1355], ['2026-12-29', 1.0662, 7.1143]];
-const SOURCE = 'a cross-rate, calculated from the European Central Bank\'s euro rates';
+const SOURCE = 'a cross-rate that we calculate from the European Central Bank\'s euro rates';
 // What the bank's file holds in an afternoon: every working day before `day`.
 const before = day => RATES.filter(([date]) => date < day);
 
