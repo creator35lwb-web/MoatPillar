@@ -499,7 +499,9 @@ test('US: a figure of the labour department waits for the hour of its release, a
       assert.deepEqual([cards(then).at(-1), news(then).items.at(-1).published, news(then).pending], [NOVEMBER_JOBS, null, {}]);
     }
   }
-  // Nor is one where no month is on record, because no brief since the list began could read the service.
+  // The list can have begun after the planned day: what the briefs before it did not have is news all the same.
+  assert.deepEqual(cards(await us({...both, previous: before(DEC12), now: DEC13})), [NOVEMBER_CPI, NOVEMBER_JOBS]);
+  // No brief is blamed either where no month is on record, because none since the list began could read the service.
   const unread = more => us({...both, previous: withRecord(DEC11, {months: {}, ...more}), now: DEC12});
   assert.deepEqual(cards(await unread()), [NOVEMBER_CPI, NOVEMBER_JOBS]);
   assert.deepEqual(sources(await unread({shown: {'GDP|x': 'yesterday'}})), Array(2).fill(NOVEMBER_CPI[0] + ' (may repeat an earlier post)'), 'a damaged record may have had it');
