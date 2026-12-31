@@ -207,10 +207,10 @@ test('US: a new month of the labour department\'s figures is a release, and its 
 });
 
 test('a release sentence is text, never markup, and without a page of the publisher\'s neither the post nor the page has its figures', async () => {
-  const odd = HOMES.replace('Sales of new single-family houses', 'Homes &amp; sites &#8211; up "a lot"'), from = link => fetchUs({census: [odd.replace('https://www.census.gov/homes', link)]});
-  const {message, payload} = written('US', (await from('https://www.census.gov/homes')).data), sentence = ' – up "a lot" in August 2026 were at a seasonally adjusted annual rate of 600,000.';
-  assert.ok(message.includes('• Homes &amp; sites' + sentence + ' <a href="https://www.census.gov/homes">Census Bureau, Sep 9</a>\n'));
-  assert.deepEqual([payload.officialReleases.items[0].text, contractErrors('US', payload)], ['Homes & sites' + sentence, []]);
+  const odd = HOMES.replace('August 2026 were', 'August 2026 &amp; in all &#8211; "a lot" &#8211; were'), from = link => fetchUs({census: [odd.replace('https://www.census.gov/homes', link)]});
+  const {message, payload} = written('US', (await from('https://www.census.gov/homes')).data), sentence = ' in all – "a lot" – were at a seasonally adjusted annual rate of 600,000.', start = 'Sales of new single-family houses in August 2026 ';
+  assert.ok(message.includes('• ' + start + '&amp;' + sentence + ' <a href="https://www.census.gov/homes">Census Bureau, Sep 9</a>\n'));
+  assert.deepEqual([payload.officialReleases.items[0].text, contractErrors('US', payload)], [start + '&' + sentence, []]);
   const named = 'New home sales, August 2026: released. It came without a link to the publisher\'s own page, so its figures are left out.';
   for (const link of ['javascript:alert(1)', 'https://example.org/homes', '']) {
     const unproven = written('US', (await from(link)).data), [shown] = newsPresentation(unproven.payload).items;
