@@ -108,18 +108,25 @@ test('GDP: the page gives it twice, and only a figure that both agree on is used
   const gdp = (tile, text, title = card.title) => ({gdp: beaCard({...card, title, tiles: [tile, ['Q2 2026', '+9.9%']], text})}), titled = stage => 'GDP (' + stage + ' Estimate), 3rd Quarter 2026', own = {page: 'https://www.bea.gov/news/2026/gdp'}, third = {at: '2026-Q3', estimate: 'third', ...own};
   assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026 (3rd)', '+3.1%'], words('increased', '3.1'))), {...third, value: 3.1});
   // A fall, with either minus sign, and a text that gives no rate.
-  for (const minus of ['-', '−', '–']) assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026 (Adv.)', minus + '0.6%'], words('decreased', '0.6'))), {...third, value: -0.6});
-  assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026', '0.0%'], 'Real GDP was unchanged.')), {...third, value: 0});
+  for (const minus of ['-', '−', '–']) assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026 (3rd)', minus + '0.6%'], words('decreased', '0.6'))), {...third, value: -0.6});
+  assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026 (3rd)', '0.0%'], 'Real GDP was unchanged.')), {...third, value: 0});
   // Which estimate it is stands in the title, and so does its quarter once more.
   for (const [title, estimate] of [[titled('Advance'), 'advance'], ['Gross Domestic Product, 3rd Quarter 2026 (Initial Estimate) and Corporate Profits', 'initial'], ['GDP, 3rd Quarter 2026', undefined]]) {
-    assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026', '+3.1%'], 'Real GDP increased.', title)), {at: '2026-Q3', value: 3.1, ...(estimate && {estimate}), ...own}, title);
+    assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026', '+3.1%'], words('increased', '3.1'), title)), {at: '2026-Q3', value: 3.1, ...(estimate && {estimate}), ...own}, title);
   }
-  // Where the tile names its estimate, it is the title's. How it names the first one is not known, and proves nothing.
-  for (const [tile, stage] of [['2nd', 'Second'], ['3rd', 'Third'], ['Adv.', 'Advance'], ['Initial', 'Initial']]) {
-    assert.deepEqual(await figure('US', 'gdp', gdp(['Q3 2026 (' + tile + ')', '+3.1%'], 'Real GDP increased.', titled(stage))), {at: '2026-Q3', value: 3.1, estimate: stage.toLowerCase(), ...own}, tile);
+  // The tile's label has to be that of the title's estimate, whatever the words say of the rate.
+  const LABELS = [['Adv', 'Advance'], ['Adv.', 'Advance'], ['Initial', 'Initial'], ['2nd', 'Second'], ['Updated', 'Updated'], ['3rd', 'Third']];
+  for (const [label, stage] of LABELS) for (const [, title] of LABELS) for (const text of ['Real GDP increased in 2,131 counties.', words('increased', '3.1')]) {
+    const page = gdp(['Q3 2026 (' + label + ')', '+3.1%'], text, titled(title));
+    if (stage === title) assert.deepEqual(await figure('US', 'gdp', page), {at: '2026-Q3', value: 3.1, estimate: stage.toLowerCase(), ...own}, label);
+    else await missing('US', 'GDP', page, /^its page does not show the figure of this estimate$/);
   }
-  for (const [tile, title] of [['2nd', titled('Third')], ['3rd', titled('Second')], ['3rd', titled('Advance')], ['2nd', 'GDP, 3rd Quarter 2026']]) {
-    await missing('US', 'GDP', gdp(['Q3 2026 (' + tile + ')', '+3.1%'], 'Real GDP increased.', title), /^its page is about two different estimates$/);
+  await missing('US', 'GDP', gdp(['Q3 2026 (2nd)', '+3.1%'], words('increased', '3.1'), 'GDP, 3rd Quarter 2026'), /^its page does not show the figure of this estimate$/);
+  // Without a label that we know, the words prove it: by the same rate, and by the estimate that they name, if they name one.
+  const closing = (estimate, end = ' released today.') => words('increased', '3.1').slice(0, -1) + ', according to the ' + estimate + ' estimate' + end;
+  for (const tile of ['Q3 2026', 'Q3 2026 (Rev)']) {
+    for (const text of [words('increased', '3.1'), closing('third')]) assert.deepEqual(await figure('US', 'gdp', gdp([tile, '+3.1%'], text)), {...third, value: 3.1}, tile + ' ' + text);
+    for (const text of ['Real GDP increased.', '', closing('second'), closing('second', '.')]) await missing('US', 'GDP', gdp([tile, '+3.1%'], text), /^its page does not show the figure of this estimate$/);
   }
   // Without a link on the card the figure stands, and has no page of its own.
   assert.deepEqual(await figure('US', 'gdp', {gdp: beaCard({...card, path: '', tiles: [['Q3 2026 (3rd)', '+3.1%']], text: ''})}), {at: '2026-Q3', value: 3.1, estimate: 'third'});

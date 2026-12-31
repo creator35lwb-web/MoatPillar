@@ -225,14 +225,15 @@ test('each figure alone: its label, its unit, its period, its credit and its pag
     assert.deepEqual(rowsOf(brief(edition)), Object.values(figures).flatMap(([, ...rows]) => rows), 'and all of them together');
   }
 });
-test('the page of a figure\'s own release counts only on its publisher\'s website: else its credit leads to all of them', () => {
-  const ALL = {US: {gdp: 'https://www.bea.gov/data/gdp/gross-domestic-product'}, CN: {cpi: 'https://www.stats.gov.cn/sj/zxfb/', ppi: 'https://www.stats.gov.cn/sj/zxfb/', pmi: 'https://www.stats.gov.cn/sj/zxfb/'}};
-  for (const [edition, pages] of Object.entries(ALL)) for (const [key, url] of Object.entries(pages)) {
-    const {page, ...figure} = FIGURES[edition][key], [name] = PAGES[edition][key];
+test('the page of a figure\'s own release counts only on its publisher\'s website: else its credit says where it leads', () => {
+  const list = name => [name + ' (list of releases)', 'https://www.stats.gov.cn/sj/zxfb/'];
+  const INSTEAD = {US: {gdp: ['GDP (newest release)', 'https://www.bea.gov/data/gdp/gross-domestic-product']}, CN: {cpi: list('Consumer prices'), ppi: list('producer prices'), pmi: list('manufacturing PMI')}};
+  for (const [edition, pages] of Object.entries(INSTEAD)) for (const [key, [name, url]] of Object.entries(pages)) {
+    const {page, ...figure} = FIGURES[edition][key];
     for (const other of [undefined, null, 7, '', page.replace('https:', 'http:'), page.replace(/www\.[^/]+/, 'www.example.org'), page + '"onclick="x', 'x' + page, page + '?a=<b>', url]) {
-      const {payload, message} = brief(edition, {change: {[key]: {...figure, page: other}}}), found = payload.credits.flatMap(({supplied}) => supplied).find(item => item.name.toLowerCase() === name.toLowerCase());
-      assert.deepEqual([payload.figures[key], found.url, contractErrors(edition, payload)], [figure, url, []], key + ' ' + other);
-      assert.ok(message.includes('<a href="' + url + '">' + found.name + '</a>'));
+      const {payload, message} = brief(edition, {change: {[key]: {...figure, page: other}}}), found = payload.credits.flatMap(({supplied}) => supplied).find(item => item.name === name);
+      assert.deepEqual([payload.figures[key], found?.url, contractErrors(edition, payload)], [figure, url, []], key + ' ' + other);
+      assert.ok(message.includes('<a href="' + url + '">' + name + '</a>'));
     }
   }
 });

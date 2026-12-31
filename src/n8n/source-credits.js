@@ -11,7 +11,8 @@ const MP_SOURCES = (function () {
   // later it will show another one than the brief's. And it names the file and the month where the page only leads there.
   const place = (name, url) => () => [name, url];
   const newestRelease = (name, url) => place(name + ' (newest release)', url);
-  const ownRelease = (name, all) => ({page}) => [name, page ?? all];
+  // instead: the page that stands in where its own is not known, and what that one shows.
+  const ownRelease = (name, [shows, url]) => ({page}) => (page ? [name, page] : [name + ' (' + shows + ')', url]);
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const monthlyAverage = name => ({at}) => [name + ' (Pink Sheet, ' + MONTHS[Number(at.slice(5)) - 1] + ' ' + at.slice(0, 4) + ')', 'https://www.worldbank.org/en/research/commodity-markets'];
   const treasuryMonth = ({at}) => ['Treasury yields', 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve&field_tdr_date_value_month=' + at.slice(0, 7).replace('-', '')];
@@ -19,7 +20,7 @@ const MP_SOURCES = (function () {
 
   // supplies: its figures. publisher: the name its releases carry. note: what a reader should know of its pages. accessed:
   // it asks for the day we read it.
-  const BONDS = 'https://yield.chinabond.com.cn/cbweb-czb-web/czb/moreInfo?locale=cn_ZH&nameType=1', BUREAU = 'https://www.stats.gov.cn/sj/zxfb/';
+  const BONDS = 'https://yield.chinabond.com.cn/cbweb-czb-web/czb/moreInfo?locale=cn_ZH&nameType=1', BUREAU_LIST = ['list of releases', 'https://www.stats.gov.cn/sj/zxfb/'];
   const WORLD_BANK = {name: 'World Bank', url: 'https://www.worldbank.org/', licence: CC_BY};
   const SOURCES = {
     US: [
@@ -28,7 +29,8 @@ const MP_SOURCES = (function () {
       {name: 'US Treasury', url: 'https://home.treasury.gov/', supplies: {yields: treasuryMonth}},
       {name: 'Office of Financial Research', url: 'https://www.financialresearch.gov/', accessed: true, supplies: {
         stress: place('financial stress', 'https://www.financialresearch.gov/financial-stress-index/')}},
-      {name: 'US Bureau of Economic Analysis', url: 'https://www.bea.gov/', publisher: 'BEA', supplies: {gdp: ownRelease('GDP', 'https://www.bea.gov/data/gdp/gross-domestic-product')}},
+      {name: 'US Bureau of Economic Analysis', url: 'https://www.bea.gov/', publisher: 'BEA', supplies: {
+        gdp: ownRelease('GDP', ['newest release', 'https://www.bea.gov/data/gdp/gross-domestic-product'])}},
       {name: 'US Census Bureau', url: 'https://www.census.gov/economic-indicators/', publisher: 'Census Bureau'},
       {...WORLD_BANK, supplies: {gold: monthlyAverage('gold'), oil: monthlyAverage('oil')}},
       // The department asks for this sentence, word for word, wherever figures from its data service are shown.
@@ -40,7 +42,7 @@ const MP_SOURCES = (function () {
       {name: '中华人民共和国财政部 (Ministry of Finance)', url: BONDS, supplies: {bond: place('government bond yield', BONDS)}},
       // The bureau asks for a visible credit that names its website.
       {name: 'National Bureau of Statistics of China (www.stats.gov.cn)', url: 'https://www.stats.gov.cn/', publisher: 'National Bureau of Statistics', note: 'releases in Chinese', supplies: {
-        cpi: ownRelease('consumer prices', BUREAU), ppi: ownRelease('producer prices', BUREAU), pmi: ownRelease('manufacturing PMI', BUREAU)}},
+        cpi: ownRelease('consumer prices', BUREAU_LIST), ppi: ownRelease('producer prices', BUREAU_LIST), pmi: ownRelease('manufacturing PMI', BUREAU_LIST)}},
       // The bank publishes its rates against the euro: the yuan against the dollar is calculated from two of them.
       {name: 'European Central Bank', url: 'https://www.ecb.europa.eu/', supplies: {
         yuan: place('yuan (our cross-rate)', 'https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html')}},

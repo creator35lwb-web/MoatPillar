@@ -59,15 +59,19 @@ function stressIndex(csv, now) {
 
 // GDP from its page at the Bureau of Economic Analysis: the change on the quarter before, as a yearly rate. The page has
 // it twice, on a tile ("Q3 2026 (3rd)", "+4.3%") and in the release's words. If the two differ, neither is used. The
-// release's title names the quarter as well, and which estimate it is ("3rd Quarter 2026, third estimate"): a tile that
-// names another one is still the old one. `page` is the release's own address, which stays when a newer one takes its place.
+// release's title names the quarter as well, and which estimate it is ("3rd Quarter 2026, third estimate"). A tile can
+// still be the one of the estimate before (W90). So its label has to be that estimate's. Where it has none that we know,
+// the release's words have to give the same rate, and no other estimate. `page` is the release's own address, which stays
+// when a newer one takes its place.
+const GDP_LABELS = { adv: 'advance', ini: 'initial', '2nd': 'second', upd: 'updated', '3rd': 'third' };
 function growthOf({ period, tile: [name, value] = [], text, link }) {
-  const [, quarter, year, stage] = /^Q([1-4]) (\d{4})\b(?: \((2nd|3rd)\))?/.exec(name) ?? [], change = usable(String(value).replace(/[−–]/, '-').replace('%', ''), -50, 50);
+  const [, quarter, year, label] = /^Q([1-4]) (\d{4})\b(?: \((\w{3}))?/.exec(name) ?? [], change = usable(String(value).replace(/[−–]/, '-').replace('%', ''), -50, 50);
   const [, stated] = / at an annual rate of (\d+(?:\.\d+)?) percent/.exec(text) ?? [];
   const [, titled, of, estimate] = /^([1-4])\w\w Quarter(?: and Year)? (\d{4})(?:, (\w+) estimate)?$/.exec(period) ?? [];
+  const labelled = GDP_LABELS[label?.toLowerCase()], [, told = estimate] = / according to the (\w+) estimate\b/.exec(text) ?? [];
   if (!quarter) throw new Error('its quarter could not be read');
   if (titled !== quarter || of !== year) throw new Error('its page is about two different quarters');
-  if (stage && { '2nd': 'second', '3rd': 'third' }[stage] !== estimate) throw new Error('its page is about two different estimates');
+  if (labelled ? labelled !== estimate : !stated || told !== estimate) throw new Error('its page does not show the figure of this estimate');
   if (stated && Number(stated) !== Math.abs(change)) throw new Error('its page gives two different figures');
   return { at: year + '-Q' + quarter, value: change, ...(estimate ? { estimate } : {}), ...(link ? { page: link } : {}) };
 }
