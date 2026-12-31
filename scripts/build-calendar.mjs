@@ -3,8 +3,8 @@
 //   - China's statistics bureau: the list of its yearly calendars, then the table of each year in the window;
 //   - the BLS dates, copied by hand once a year into scripts/calendar-sources.json, because bls.gov turns automated
 //     readers away. FRED is asked to confirm them, and nothing it answers is kept or shown.
-// A source that cannot be read keeps its earlier entries, and the card says so. Nothing is invented. The FRED key
-// comes from the environment and is never printed.
+// A source that cannot be read keeps its earlier entries, a date that cannot be read is left out, and the card says so.
+// Nothing is invented. The FRED key comes from the environment and is never printed.
 //
 //   node scripts/build-calendar.mjs            dry run: prints what would change
 //   node scripts/build-calendar.mjs --write    writes docs/data/calendar.json
@@ -24,6 +24,8 @@ const pad = n => String(n).padStart(2, '0');
 const isoDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 const yearOf = iso => Number(iso.slice(0, 4));
 const noon = iso => Date.parse(iso + 'T12:00:00Z');
+// JavaScript reads 31 April as 1 May.
+const isDay = iso => isoDate(iso) && Number.isFinite(noon(iso)) && new Date(noon(iso)).toISOString().startsWith(iso);
 const weekdayOf = iso => WEEKDAYS[new Date(noon(iso)).getUTCDay()];
 const shiftDays = (iso, days) => new Date(noon(iso) + days * 86400000).toISOString().slice(0, 10);
 const daysBetween = (from, to) => Math.round((noon(to) - noon(from)) / 86400000);
@@ -96,52 +98,76 @@ export function eventsFromFed(html, {source}, today) {
   return {events, warnings};
 }
 
-// ---- NBS: one table a year, a row of dates per indicator ("19/Mon", "……" for none) followed by a row of times ----
+// ---- NBS: one table a year, a row of dates per release ("19/Mon", "……" for none) followed by a row of times ----
+// A row gives the figures of the month before (lag 1), only the survey of purchasing managers comes out in its own month.
 const CN_ZONE = 'Asia/Shanghai';
-const cnEvent = (id, name, date, weekday, time, source, extra = {}) =>
-  ({id, region: 'CN', kind: 'release', name, date, weekday, time, zone: CN_ZONE, utc: utcOf(date, time, CN_ZONE), source, ...extra});
 const NBS_RULES = [
-  {test: /^National Economic Performance$/, event: (y, m, date, weekday, time, source) => {
-    const ref = previousMonth(y, m);
-    const quarter = {1: 4, 4: 1, 7: 2, 10: 3}[m];
-    if (quarter) return cnEvent(`cn-gdp-${ref.year}-q${quarter}`, `Q${quarter} GDP and ${MONTHS[ref.month - 1]} activity data`, date, weekday, time, source);
-    return cnEvent(`cn-activity-${ref.year}-${pad(ref.month)}`, `${MONTHS[ref.month - 1]} activity data: output, investment, property, retail sales`, date, weekday, time, source);
-  }},
-  {test: /Consumer Price Index/, event: (y, m, date, weekday, time, source) => {
-    const ref = previousMonth(y, m);
-    return cnEvent(`cn-cpi-ppi-${ref.year}-${pad(ref.month)}`, `CPI and PPI, ${MONTHS[ref.month - 1]}`, date, weekday, time, source);
-  }},
-  {test: /Industrial Producer Price Index/, event: (y, m, date, weekday, time, source) => {
-    const ref = previousMonth(y, m);
-    return cnEvent(`cn-ppi-${ref.year}-${pad(ref.month)}`, `PPI, ${MONTHS[ref.month - 1]}`, date, weekday, time, source, {mergeInto: `cn-cpi-ppi-${ref.year}-${pad(ref.month)}`});
-  }},
-  {test: /Purchasing Managers/, event: (y, m, date, weekday, time, source) =>
-    cnEvent(`cn-pmi-${y}-${pad(m)}`, `Purchasing Managers’ Index, ${MONTHS[m - 1]}`, date, weekday, time, source)},
+  // January's activity is not released in February (a note under the table says so), and March brings both months.
+  {test: /^National Economic Performance$/, lag: 1, pause: 2, describe: (year, month) => (month % 3
+    ? {id: `cn-activity-${year}-${pad(month)}`, name: `${month === 2 ? 'January and February' : MONTHS[month - 1]} activity data: output, investment, property, retail sales`}
+    : {id: `cn-gdp-${year}-q${month / 3}`, name: `Q${month / 3} GDP and ${MONTHS[month - 1]} activity data`})},
+  {test: /Consumer Price Index/, lag: 1, describe: (year, month) => ({id: `cn-cpi-${year}-${pad(month)}`, name: `CPI, ${MONTHS[month - 1]}`})},
+  {test: /Producer Price Index/, lag: 1, describe: (year, month) => ({id: `cn-ppi-${year}-${pad(month)}`, name: `PPI, ${MONTHS[month - 1]}`})},
+  // February is too short for its survey. March's cell then holds two dates, "1/Mon Note5 31/Wed", and the note says which is
+  // February's: "The monthly report on the Purchasing Managers’ Index for February will be released on March 1."
+  {test: /Purchasing Managers/, lag: 0, describe: (year, month) => ({id: `cn-pmi-${year}-${pad(month)}`, name: `Purchasing Managers’ Index, ${MONTHS[month - 1]}`}),
+    moved: /Purchasing Managers[^.]{0,40} for ([A-Z][a-z]{2,8}) will be released on ([A-Z][a-z]{2,8}) (\d{1,2})\b/},
 ];
-export function eventsFromNbs(html, config) {
-  const rows = String(html).split('</tr>').map(row => row.split(/<\/t[dh]>/).slice(0, -1).map(stripTags));
-  const events = [], warnings = [];
-  rows.forEach((cells, i) => {
-    if (cells.length < 14) return;
-    const rule = NBS_RULES.find(r => r.test.test(cells[1]));
-    if (!rule) return;
-    const times = (rows[i + 1] || []).filter(cell => /^\d{1,2}:\d{2}$/.test(cell));
-    let t = 0;
-    cells.slice(2, 14).forEach((cell, index) => {
-      if (cell === '……' || cell === '') return;
-      const m = /^(\d{1,2})\/(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/.exec(cell);
-      const time = times[t++];
-      if (!m) { warnings.push(`${cells[1]}: unreadable cell "${cell}"`); return; }
-      const month = index + 1, date = `${config.year}-${pad(month)}-${pad(Number(m[1]))}`;
-      if (weekdayOf(date) !== m[2]) { warnings.push(`${cells[1]}: ${cell} is not a ${m[2]} in ${config.year}`); return; }
-      if (!/^\d{1,2}:\d{2}$/.test(time || '')) { warnings.push(`${cells[1]}: no time for ${cell}`); return; }
-      events.push(rule.event(config.year, month, date, m[2], time.length === 4 ? '0' + time : time, config.source.id));
-    });
+function movedReport(text, {moved}) {
+  const [, report = '', month = '', day] = moved?.exec(text) ?? [], late = {report: monthNumber(report), month: monthNumber(month), day: Number(day)};
+  return late.report && late.month === late.report + 1 ? late : {};
+}
+// One cell: its dates, each with the month it reports on. A date that cannot be read is left out. So is the whole cell when it
+// carries a remark that is not understood.
+function datesInCell(cell, {year, month, time, lag, moved}, doubt) {
+  const words = cell.split(' '), marks = words.filter(word => /^Note\d{1,2}$/.test(word));
+  if (words.some(word => !/[\d/]/.test(word)) || (marks.length && moved.month !== month)) { doubt(`"${cell}" has a remark that is not understood`); return []; }
+  if (!/^\d{1,2}:\d{2}$/.test(time)) { doubt(`"${time}" is no time for "${cell}"`); return []; }
+  const own = lag ? previousMonth(year, month) : {year, month};
+  return words.filter(word => !marks.includes(word)).flatMap(word => {
+    const [, day, weekday] = /^(\d{1,2})\/([A-Z][a-z]{2})$/.exec(word) ?? [], date = `${year}-${pad(month)}-${pad(Number(day))}`;
+    if (!isDay(date) || weekdayOf(date) !== weekday) { doubt(`unreadable date "${word}" in ${MONTHS[month - 1]}`); return []; }
+    const isLate = moved.month === month && moved.day === Number(day);
+    return [{date, weekday, time: time.padStart(5, '0'), about: isLate ? {year, month: moved.report} : own}];
   });
-  // PPI shares the CPI release on the same morning; it stands alone only when it does not.
-  const byId = new Map(events.map(e => [e.id, e]));
-  const merged = events.filter(e => !(e.mergeInto && byId.get(e.mergeInto)?.date === e.date)).map(({mergeInto, ...e}) => e);
-  return {events: merged, warnings};
+}
+// Two dates in one cell share its time, so there are as many times as cells.
+function datesInRow(cells, timeCells, {year, rule, moved}, doubt) {
+  const filled = cells.slice(2, 14).map((cell, index) => ({cell, month: index + 1})).filter(({cell}) => cell !== '……' && cell !== '');
+  const times = timeCells.filter(Boolean);
+  if (times.length !== filled.length) { doubt(`${filled.length} cells with a date, ${times.length} with a time`); return []; }
+  return filled.flatMap(({cell, month}, i) => datesInCell(cell, {year, month, time: times[i], lag: rule.lag, moved}, doubt));
+}
+// The two price indexes come out on one morning and share a line, as long as the table says so.
+function joinPrices(events) {
+  const at = new Map(events.map(e => [e.id, e.utc]));
+  return events.flatMap(e => {
+    const [, index, month] = /^cn-(cpi|ppi)-(.+)$/.exec(e.id) ?? [];
+    if (!index || at.get(`cn-${index === 'cpi' ? 'ppi' : 'cpi'}-${month}`) !== e.utc) return [e];
+    return index === 'cpi' ? [{...e, id: `cn-cpi-ppi-${month}`, name: e.name.replace('CPI', 'CPI and PPI')}] : [];
+  });
+}
+const nbsEvent = ({id, name}, {date, weekday, time}, source) =>
+  ({id, region: 'CN', kind: 'release', name, date, weekday, time, zone: CN_ZONE, utc: utcOf(date, time, CN_ZONE), source});
+// Every release owes one date a month. One without a date, or with two, is listed as unread, with the month it is due in.
+export function eventsFromNbs(html, {year, source}) {
+  const rows = String(html).split('</tr>').map(row => row.split(/<\/t[dh]>/).slice(0, -1).map(stripTags)), text = stripTags(html);
+  const events = [], unread = [], warnings = [];
+  for (const rule of NBS_RULES) {
+    const at = rows.findIndex(cells => cells.length >= 14 && rule.test.test(cells[1])), [row = [], times = []] = at < 0 ? [] : rows.slice(at, at + 2);
+    if (at < 0) warnings.push(`no row matches ${rule.test}`);
+    const dates = datesInRow(row, times, {year, rule, moved: movedReport(text, rule)}, reason => { warnings.push(`${row[1]}: ${reason}`); });
+    for (let due = 1; due <= 12; due += 1) {
+      const about = rule.lag ? previousMonth(year, due) : {year, month: due}, release = rule.describe(about.year, about.month);
+      const found = dates.filter(d => d.about.year === about.year && d.about.month === about.month);
+      if (found.length === 1) events.push(nbsEvent(release, found[0], source.id));
+      else if (found.length || due !== rule.pause) {
+        unread.push({name: release.name, due: `${year}-${pad(due)}`});
+        warnings.push(`${found.length || 'no'} dates for ${release.name}`);
+      }
+    }
+  }
+  return {events: joinPrices(events), warnings, unread};
 }
 
 // The bureau puts each year's calendar on a page of its own and lists them: {2026: "https://www.stats.gov.cn/…"}.
@@ -169,15 +195,16 @@ function groupState(group, {existing, fresh, today, config}) {
     notices: isRead ? [] : [unreadNotice({label}, since, today)],
   };
 }
-// A calendar that is still missing matters to a reader from four weeks before its year begins.
+// A calendar that is still missing matters to a reader from four weeks before its year begins. What this reading did not find
+// may still have been published, so the card speaks of the reading.
 const missingNotices = (years, {label}, today) => years.filter(year => shiftDays(today, 28) >= `${year}-01-01`)
-  .map(year => `${label} had listed no ${year} dates by ${dayMonth(today)}.`);
+  .map(year => `On ${dayMonth(today)} we found no ${year} dates from ${label}.`);
 function leftOutNotice(names, {label}) {
   if (!names.length) return [];
   if (names.length > 3) return [`${label}: ${names.length} releases are left out until their dates are checked.`];
   return [`Left out until its date is checked: ${names.join('; ')}.`];
 }
-export function assemble({existing, fresh, missingYears = [], held = [], today, config, now = new Date()}) {
+export function assemble({existing, fresh, missingYears = [], held = [], unread = existing?.unread ?? [], today, config, now = new Date()}) {
   const floor = shiftDays(today, -7), horizon = shiftDays(today, config.horizonDays);
   const sources = {}, notices = [], events = new Map(), left = [];
   for (const group of GROUPS) {
@@ -190,7 +217,9 @@ export function assemble({existing, fresh, missingYears = [], held = [], today, 
       else events.set(e.id, e);
     }
   }
-  notices.push(...missingNotices(missingYears, config.nbs.source, today), ...leftOutNotice(left, config.bls.source));
+  const undated = unread.filter(({due}) => due >= floor.slice(0, 7) && due <= horizon.slice(0, 7));
+  notices.push(...missingNotices(missingYears, config.nbs.source, today), ...leftOutNotice(left, config.bls.source),
+    ...leftOutNotice(undated.map(({name}) => 'China’s ' + name), config.nbs.source));
   return {
     schemaVersion: 1,
     generatedAt: now.toISOString().replace(/\.\d{3}Z$/, 'Z'),
@@ -199,6 +228,7 @@ export function assemble({existing, fresh, missingYears = [], held = [], today, 
     sources,
     notices,
     held: left,
+    unread: undated,
     events: [...events.values()].sort((a, b) => startOf(a).localeCompare(startOf(b))),
   };
 }
@@ -210,6 +240,7 @@ export function validateCalendar(doc) {
   check(doc?.schemaVersion === 1, 'schemaVersion must be 1');
   check(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(doc?.generatedAt || ''), 'generatedAt must be an ISO instant');
   check(Array.isArray(doc?.notices) && doc.notices.every(n => typeof n === 'string' && n.trim() && n.length <= 300), 'notices must be short texts');
+  check(Array.isArray(doc?.unread) && doc.unread.every(({name, due}) => typeof name === 'string' && name.trim() && /^\d{4}-\d{2}$/.test(due || '')), 'unread must name releases and their months');
   for (const [id, source] of Object.entries(doc?.sources || {})) {
     check(/^[a-z0-9-]+$/.test(id) && typeof source?.name === 'string' && source.name.trim() && String(source?.url || '').startsWith('https://'), `source ${id} is incomplete`);
   }
@@ -255,7 +286,8 @@ const untitled = (doc, {source}, today) => doc.events.filter(e => e.source === s
   .map(e => `${source.label} has a GDP date without a copied title, ${e.date}: see ${source.url}.`);
 export function needsAttention(doc, config, today) {
   const held = (doc.held || []).map(name => `FRED does not confirm the date of this release: ${name}.`);
-  return [...staleSources(doc, config, today), ...held, ...endingCopies(config.bls, today), ...untitled(doc, config.bea, today),
+  const unread = (doc.unread || []).map(({name}) => `The table of ${config.nbs.source.label} has no readable date for this release: ${name}.`);
+  return [...staleSources(doc, config, today), ...held, ...unread, ...endingCopies(config.bls, today), ...untitled(doc, config.bea, today),
     ...emptyChina(doc, config.nbs, today)];
 }
 
@@ -294,14 +326,14 @@ async function readSource({label}, log, work) {
 async function readNbs({source}, today, horizonDays, net) {
   const calendars = nbsCalendars(await fetchText(source.url, net), source.url);
   if (!Object.keys(calendars).length) throw new Error('its list names no calendar');
-  const events = [], warnings = [], missingYears = [];
+  const events = [], warnings = [], unread = [], missingYears = [];
   for (let year = yearOf(shiftDays(today, -7)); year <= yearOf(shiftDays(today, horizonDays)); year += 1) {
     if (!calendars[year]) { missingYears.push(year); continue; }
     const table = eventsFromNbs(await fetchText(calendars[year], net), {year, source});
     if (!table.events.length) throw new Error(`no release rows found for ${year}`);
-    events.push(...table.events); warnings.push(...table.warnings);
+    events.push(...table.events); warnings.push(...table.warnings); unread.push(...table.unread);
   }
-  return {events, warnings, missingYears};
+  return {events, warnings, unread, missingYears};
 }
 
 // ---- FRED confirms the BLS dates. What it answers is compared and forgotten ----
@@ -348,7 +380,7 @@ export async function buildCalendar({config, existing, today, log = () => {}, ke
   const china = await readSource(nbs.source, log, () => readNbs(nbs, today, horizonDays, net));
   const held = await confirmBls(bls, today, horizonDays, log, {key, ...net});
   const doc = assemble({existing, fresh: {bls: eventsFromBls(bls), bea: gdp.events, fomc: fed.events, nbs: china.events},
-    missingYears: china.missingYears, held, today, config, now});
+    missingYears: china.missingYears, held, unread: china.unread, today, config, now});
   validateCalendar(doc);
   const before = new Set((existing?.events || []).map(e => e.id)), after = new Set(doc.events.map(e => e.id));
   log(`added: ${[...after].filter(id => !before.has(id)).join(', ') || 'none'}`);

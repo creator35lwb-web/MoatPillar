@@ -35,6 +35,31 @@ const nbsList = '<li><a class="gl_hf" href="./202512/t20251226_1962154.html">1.R
   + '<li><a href="https://example.org/2027.html">Regular Press Release Calendar of NBS in 2027</a></li>';
 const NBS_2026 = 'https://www.stats.gov.cn/english/PressRelease/ReleaseCalendar/202512/t20251226_1962154.html';
 const answers = {[bea.data]: JSON.stringify(beaFile(GDP_STAMPS)), [fomc.source.url]: fedPage, [nbs.source.url]: nbsList, [NBS_2026]: nbsTable};
+// The bureau's table for 2027, dated 29 December 2026: the four rows the calendar reads and the note on February's survey, word for word.
+const NBS_2027 = 'https://www.stats.gov.cn/english/PressRelease/ReleaseCalendar/202612/t20261229_1966201.html';
+const nbsListOf2027 = '<li><a href="./202612/t20261229_1966201.html">1.Regular Press Release Calendar of NBS in 2027</a></li>\n' + nbsList;
+const [ACTIVITY, PMI, CPI, PPI] = ['National Economic Performance', 'Monthly Report on Purchasing Managers’ Index (PMI)',
+  'Monthly Report on Consumer Price Index (CPI)', 'Monthly Report on Industrial Producer Price Index (PPI)'];
+const LATE_SURVEY = 'The monthly report on the Purchasing Managers’ Index for February will be released on March 1.';
+const PRICES = '9/Sat 16/Tue 10/Wed 9/Fri 12/Wed 9/Wed 9/Fri 9/Mon 9/Thu 14/Thu 10/Wed 9/Thu'.split(' ');
+const DATES_2027 = {
+  [ACTIVITY]: '18/Mon …… 16/Tue 16/Fri 18/Tue 15/Tue 15/Thu 16/Mon 16/Thu 20/Wed 15/Mon 15/Wed'.split(' '),
+  [PMI]: ['31/Sun', '……', '<p><span>1/Mon</span><span>Note5</span><br /><span>31/Wed</span></p>',
+    ...'30/Fri 31/Mon 30/Wed 31/Sat 31/Tue 30/Thu 31/Sun 30/Tue 31/Fri'.split(' ')],
+  [CPI]: PRICES, [PPI]: PRICES,
+};
+const row = cells => '<tr>' + cells.map(cell => `<td><p>${cell}</p></td>`).join('') + '</tr>\n';
+// `changed` replaces single cells, {[PMI]: {3: '1/Mon'}} for March, `times` the hours of a row, and `note` the note.
+function table2027({changed = {}, times = {}, note = LATE_SURVEY, names = {}} = {}) {
+  const rows = Object.entries(DATES_2027).map(([name, dates], i) => {
+    const cells = dates.map((cell, index) => changed[name]?.[index + 1] ?? cell);
+    const hours = times[name] ?? cells.filter(cell => cell !== '……').map(() => (name === ACTIVITY ? '10:00' : '9:30'));
+    return row([i + 1, names[name] ?? name, ...cells, '']) + row([...hours, '']);
+  });
+  return `<table>${row(['No.', 'Content', 'Jan.', 'Feb.', 'Mar.', 'Apr.', 'May', 'Jun.', 'Jul.', 'Aug.', 'Sep.', 'Oct.', 'Nov.', 'Dec.', ''])}${rows.join('')}</table>`
+    + `<p>Notes: 1. The release dates are preliminary and subject to adjustment. 5. ${note} 6. In principle, the ten-day reports appear at 9:30.</p>`;
+}
+const read2027 = options => eventsFromNbs(table2027(options), {year: 2027, source: nbs.source});
 
 // A network that answers from the samples. `changed` replaces answers: a number is a refusal, a function is called.
 const FRED = 'https://api.stlouisfed.org/fred/release/dates?';
@@ -104,20 +129,96 @@ test('the Federal Reserve’s page becomes all-day meetings with its own dates',
 });
 
 test('the NBS calendar table becomes dated China events, with PPI folded into the CPI morning', () => {
-  const {events, warnings} = eventsFromNbs(nbsTable, {year: 2026, source: nbs.source});
-  // The February PMI moves to March 4 for the Spring Festival, so March's cell holds two dates; it is reported, never guessed.
-  assert.deepEqual(warnings, ['Monthly Report on Purchasing Managers’ Index (PMI): unreadable cell "4/Wed Note5 31/Tue"']);
+  const {events, warnings, unread} = eventsFromNbs(nbsTable, {year: 2026, source: nbs.source});
+  assert.deepEqual([events.length, warnings, unread], [35, [], []], 'eleven activity dates, twelve surveys, twelve mornings of prices');
   const found = byId(events);
   assert.deepEqual(found['cn-cpi-ppi-2026-09'], {id: 'cn-cpi-ppi-2026-09', region: 'CN', kind: 'release', name: 'CPI and PPI, September', date: '2026-10-14', weekday: 'Wed', time: '09:30', zone: 'Asia/Shanghai', utc: '2026-10-14T01:30:00Z', source: 'nbs-calendar'});
-  assert.deepEqual(['cn-gdp-2026-q3', 'cn-gdp-2025-q4', 'cn-activity-2026-10', 'cn-pmi-2026-10'].map(id => [found[id].date, found[id].time, found[id].name]), [
+  assert.deepEqual(['cn-gdp-2026-q3', 'cn-gdp-2025-q4', 'cn-activity-2026-10', 'cn-pmi-2026-10', 'cn-pmi-2026-02', 'cn-pmi-2026-03'].map(id => [found[id].date, found[id].time, found[id].name]), [
     ['2026-10-19', '10:00', 'Q3 GDP and September activity data'],
     ['2026-01-19', '10:00', 'Q4 GDP and December activity data'],
     ['2026-11-16', '10:00', 'October activity data: output, investment, property, retail sales'],
     ['2026-10-31', '09:30', 'Purchasing Managers’ Index, October'],
+    // The Spring Festival moved February's survey into March's cell: "4/Wed Note5 31/Tue".
+    ['2026-03-04', '09:30', 'Purchasing Managers’ Index, February'],
+    ['2026-03-31', '09:30', 'Purchasing Managers’ Index, March'],
   ]);
   assert.ok(!events.some(e => e.id.startsWith('cn-ppi-')), 'PPI never stands alone when CPI is released the same morning');
   assert.ok(events.every(e => e.weekday && e.utc && e.source === 'nbs-calendar'));
-  assert.deepEqual(eventsFromNbs('<html><body>nothing</body></html>', {year: 2026, source: nbs.source}), {events: [], warnings: []});
+  assert.deepEqual(eventsFromNbs('<html><body>nothing</body></html>', {year: 2026, source: nbs.source}).events, []);
+});
+
+test('China’s 2027 table is read whole, with February’s survey on 1 March and March’s on the 31st', () => {
+  const {events, warnings, unread} = read2027();
+  assert.deepEqual([warnings, unread], [[], []]);
+  assert.deepEqual(events.map(e => [e.id, e.utc]).sort(([, a], [, b]) => a.localeCompare(b)), [
+    ['cn-cpi-ppi-2026-12', '2027-01-09T01:30:00Z'], ['cn-gdp-2026-q4', '2027-01-18T02:00:00Z'], ['cn-pmi-2027-01', '2027-01-31T01:30:00Z'],
+    ['cn-cpi-ppi-2027-01', '2027-02-16T01:30:00Z'],
+    ['cn-pmi-2027-02', '2027-03-01T01:30:00Z'], ['cn-cpi-ppi-2027-02', '2027-03-10T01:30:00Z'], ['cn-activity-2027-02', '2027-03-16T02:00:00Z'], ['cn-pmi-2027-03', '2027-03-31T01:30:00Z'],
+    ['cn-cpi-ppi-2027-03', '2027-04-09T01:30:00Z'], ['cn-gdp-2027-q1', '2027-04-16T02:00:00Z'], ['cn-pmi-2027-04', '2027-04-30T01:30:00Z'],
+    ['cn-cpi-ppi-2027-04', '2027-05-12T01:30:00Z'], ['cn-activity-2027-04', '2027-05-18T02:00:00Z'], ['cn-pmi-2027-05', '2027-05-31T01:30:00Z'],
+    ['cn-cpi-ppi-2027-05', '2027-06-09T01:30:00Z'], ['cn-activity-2027-05', '2027-06-15T02:00:00Z'], ['cn-pmi-2027-06', '2027-06-30T01:30:00Z'],
+    ['cn-cpi-ppi-2027-06', '2027-07-09T01:30:00Z'], ['cn-gdp-2027-q2', '2027-07-15T02:00:00Z'], ['cn-pmi-2027-07', '2027-07-31T01:30:00Z'],
+    ['cn-cpi-ppi-2027-07', '2027-08-09T01:30:00Z'], ['cn-activity-2027-07', '2027-08-16T02:00:00Z'], ['cn-pmi-2027-08', '2027-08-31T01:30:00Z'],
+    ['cn-cpi-ppi-2027-08', '2027-09-09T01:30:00Z'], ['cn-activity-2027-08', '2027-09-16T02:00:00Z'], ['cn-pmi-2027-09', '2027-09-30T01:30:00Z'],
+    ['cn-cpi-ppi-2027-09', '2027-10-14T01:30:00Z'], ['cn-gdp-2027-q3', '2027-10-20T02:00:00Z'], ['cn-pmi-2027-10', '2027-10-31T01:30:00Z'],
+    ['cn-cpi-ppi-2027-10', '2027-11-10T01:30:00Z'], ['cn-activity-2027-10', '2027-11-15T02:00:00Z'], ['cn-pmi-2027-11', '2027-11-30T01:30:00Z'],
+    ['cn-cpi-ppi-2027-11', '2027-12-09T01:30:00Z'], ['cn-activity-2027-11', '2027-12-15T02:00:00Z'], ['cn-pmi-2027-12', '2027-12-31T01:30:00Z'],
+  ]);
+  const found = byId(events);
+  assert.deepEqual(found['cn-pmi-2027-02'], {id: 'cn-pmi-2027-02', region: 'CN', kind: 'release', name: 'Purchasing Managers’ Index, February', date: '2027-03-01',
+    weekday: 'Mon', time: '09:30', zone: 'Asia/Shanghai', utc: '2027-03-01T01:30:00Z', source: 'nbs-calendar'});
+  assert.deepEqual([found['cn-pmi-2027-03'].name, found['cn-pmi-2027-03'].date, found['cn-pmi-2027-03'].weekday], ['Purchasing Managers’ Index, March', '2027-03-31', 'Wed']);
+  assert.equal(found['cn-activity-2027-02'].name, 'January and February activity data: output, investment, property, retail sales', 'none comes out in February');
+});
+
+test('a date in the bureau’s table that cannot be read is listed, and the good ones beside it stay', () => {
+  const march = (cell, more = {}) => ({changed: {[PMI]: {3: cell}}, ...more});
+  const SURVEY = {1: 'January', 2: 'February', 3: 'March', 4: 'April'}, survey = month => ({name: `Purchasing Managers’ Index, ${SURVEY[month]}`, due: `2027-0${month}`});
+  const twelve = [...Array(12)].map((_, i) => `2027-${String(i + 1).padStart(2, '0')}`);
+  // What is changed, then the dates that February's and March's surveys keep, and what is listed as unread.
+  const cases = [
+    ['the second date', march('1/Mon Note5 3l/Wed'), '2027-03-01', undefined, [survey(3)]],
+    ['the first date', march('l/Mon Note5 31/Wed'), undefined, '2027-03-31', [survey(2)]],
+    ['the weekday of the first', march('1/Tue Note5 31/Wed'), undefined, '2027-03-31', [survey(2)]],
+    ['the first is missing', march('31/Wed'), undefined, '2027-03-31', [survey(2)]],
+    ['the second is missing', march('1/Mon Note5'), '2027-03-01', undefined, [survey(3)]],
+    ['a third date', march('1/Mon Note5 30/Tue 31/Wed'), '2027-03-01', undefined, [survey(3)]],
+    ['no note', march('1/Mon Note5 31/Wed', {note: ''}), undefined, undefined, [survey(2), survey(3)]],
+    ['no note and no mark', march('1/Mon 31/Wed', {note: ''}), undefined, undefined, [survey(2), survey(3)]],
+    ['a note about another day', march('1/Mon Note5 31/Wed', {note: LATE_SURVEY.replace('March 1.', 'March 2.')}), undefined, undefined, [survey(2), survey(3)]],
+    ['a note about another report', march('1/Mon Note5 31/Wed', {note: LATE_SURVEY.replace('the Purchasing Managers’ Index', 'energy')}), undefined, undefined, [survey(2), survey(3)]],
+    ['a note that skips a month', march('1/Mon Note5 31/Wed', {note: LATE_SURVEY.replace('February', 'January')}), undefined, undefined, [survey(2), survey(3)]],
+    ['a remark nobody knows', march('1/Mon Note5 31/Wed postponed'), undefined, undefined, [survey(2), survey(3)]],
+    ['a mark without a note, elsewhere', {changed: {[PMI]: {4: '30/Fri Note9'}}}, '2027-03-01', '2027-03-31', [survey(4)]],
+    ['a day that April does not have', {changed: {[PMI]: {4: '31/Sat'}}}, '2027-03-01', '2027-03-31', [survey(4)]],
+    ['an hour', {times: {[PMI]: ['9:30', '9.30', ...Array(9).fill('9:30')]}}, undefined, undefined, [survey(2), survey(3)]],
+    ['two dates in the month without activity data', {changed: {[ACTIVITY]: {2: '15/Mon 16/Tue'}}}, '2027-03-01', '2027-03-31',
+      [{name: 'January activity data: output, investment, property, retail sales', due: '2027-02'}]],
+    // Not a fault: the first of another month, and the words of the 2025 table.
+    ['a survey on the first of May', {changed: {[PMI]: {5: '1/Sat'}}}, '2027-03-01', '2027-03-31', []],
+    ['the note of 2025', {note: "The monthly report on Purchasing Managers' Index (PMI) for February will be released on March 1."}, '2027-03-01', '2027-03-31', []],
+    ['the names of 2025', {names: {[PMI]: "Monthly Report on Purchasing Managers' Index (PMI)", [PPI]: 'Monthly Report on Producer Price Index in the Industrial Sector'}}, '2027-03-01', '2027-03-31', []],
+  ];
+  for (const [what, options, february, own, listed] of cases) {
+    const {events, warnings, unread} = read2027(options), found = byId(events);
+    assert.deepEqual([found['cn-pmi-2027-02']?.date, found['cn-pmi-2027-03']?.date], [february, own], what);
+    assert.deepEqual(unread, listed, what);
+    assert.equal(events.length + unread.filter(u => !u.name.startsWith('January activity')).length, 35, what + ': every release is either dated or listed');
+    assert.deepEqual(unread.filter(({name}) => !warnings.some(line => line.endsWith(' dates for ' + name))), [], what + ' leaves a line in the log');
+  }
+  const hours = read2027({times: {[PMI]: Array(10).fill('9:30')}});
+  assert.deepEqual([hours.events.filter(e => e.id.startsWith('cn-pmi')), hours.unread.map(u => u.due)], [[], twelve], 'with an hour too few, nobody knows whose is missing');
+  const renamed = read2027({names: {[PMI]: 'Monthly Survey of Managers'}});
+  assert.deepEqual([renamed.unread.map(u => u.due), renamed.warnings.slice(0, 2)],
+    [twelve, ['no row matches /Purchasing Managers/', 'no dates for Purchasing Managers’ Index, January']], 'a row that is gone is not forgotten');
+});
+
+test('the two price indexes share a line only when the table gives them one morning', () => {
+  const names = options => { const {events, unread} = read2027(options); return [events.filter(e => /PI, (December|January)$/.test(e.name)).map(e => [e.name, e.date]), unread.map(u => u.name)]; };
+  assert.deepEqual(names(), [[['CPI and PPI, December', '2027-01-09'], ['CPI and PPI, January', '2027-02-16']], []]);
+  assert.deepEqual(names({changed: {[PPI]: {1: '11/Mon'}}}), [[['CPI, December', '2027-01-09'], ['CPI and PPI, January', '2027-02-16'], ['PPI, December', '2027-01-11']], []]);
+  assert.deepEqual(names({changed: {[PPI]: {1: '9/Sun'}}}), [[['CPI, December', '2027-01-09'], ['CPI and PPI, January', '2027-02-16']], ['PPI, December']]);
+  assert.deepEqual(names({changed: {[CPI]: {1: '9/Sat 11/Mon'}}}), [[['CPI and PPI, January', '2027-02-16'], ['PPI, December', '2027-01-09']], ['CPI, December']], 'two dates and no word on which is right');
 });
 
 test('the bureau’s list names each year’s newest calendar, on its own site only', () => {
@@ -131,7 +232,7 @@ test('a full run publishes every group from its own publisher and says that Chin
   assert.equal(validateCalendar(doc), true);
   assert.deepEqual(ids(doc.events).slice(0, 7), ['us-gdp-2026-12-23', 'cn-pmi-2026-12', 'us-empsit-2026-12', 'us-cpi-2026-12', 'us-ppi-2026-12', 'us-fomc-2027-01', 'us-gdp-2027-01-28']);
   assert.ok(doc.events.every(e => e.date >= '2026-12-23' && e.date <= '2027-05-29'), 'a week back and 150 days ahead');
-  assert.deepEqual(doc.notices, ['China’s statistics bureau had listed no 2027 dates by 30 Dec.']);
+  assert.deepEqual(doc.notices, ['On 30 Dec we found no 2027 dates from China’s statistics bureau.'], 'what we found, and not when the bureau published');
   assert.deepEqual(doc.held, []);
   assert.deepEqual(Object.entries(doc.sources).map(([id, source]) => [id, source.retrievedAt]),
     [['bls-schedule', bls.source.retrievedAt], ['bea-schedule', TODAY], ['fed-fomc', TODAY], ['nbs-calendar', TODAY]]);
@@ -139,7 +240,39 @@ test('a full run publishes every group from its own publisher and says that Chin
   assert.ok(log.includes('FRED: no key, so the BLS dates are not confirmed in this run'));
   assert.equal(doc.generatedAt, '2026-12-30T03:00:00Z');
   const [early, due] = [await build({}, {today: '2026-12-03'}), await build({}, {today: '2026-12-04'})];
-  assert.deepEqual([early.doc.notices, due.doc.notices], [[], ['China’s statistics bureau had listed no 2027 dates by 4 Dec.']], 'missed from four weeks before the year begins');
+  assert.deepEqual([early.doc.notices, due.doc.notices], [[], ['On 4 Dec we found no 2027 dates from China’s statistics bureau.']], 'missed from four weeks before the year begins');
+});
+
+test('with China’s 2027 table the card lists January’s dates and has nothing left to say', async () => {
+  const {doc, log} = await build({[nbs.source.url]: nbsListOf2027, [NBS_2027]: table2027()});
+  assert.equal(validateCalendar(doc), true);
+  assert.deepEqual([doc.notices, doc.unread], [[], []]);
+  assert.deepEqual(doc.events.filter(e => e.region === 'CN').map(e => [e.id, e.date, e.time]), [
+    ['cn-pmi-2026-12', '2026-12-31', '09:30'], ['cn-cpi-ppi-2026-12', '2027-01-09', '09:30'], ['cn-gdp-2026-q4', '2027-01-18', '10:00'], ['cn-pmi-2027-01', '2027-01-31', '09:30'],
+    ['cn-cpi-ppi-2027-01', '2027-02-16', '09:30'], ['cn-pmi-2027-02', '2027-03-01', '09:30'], ['cn-cpi-ppi-2027-02', '2027-03-10', '09:30'], ['cn-activity-2027-02', '2027-03-16', '10:00'],
+    ['cn-pmi-2027-03', '2027-03-31', '09:30'], ['cn-cpi-ppi-2027-03', '2027-04-09', '09:30'], ['cn-gdp-2027-q1', '2027-04-16', '10:00'], ['cn-pmi-2027-04', '2027-04-30', '09:30'],
+    ['cn-cpi-ppi-2027-04', '2027-05-12', '09:30'], ['cn-activity-2027-04', '2027-05-18', '10:00'],
+  ]);
+  assert.ok(log.includes('China’s statistics bureau: 70 dates'), log.join(' | '));
+  assert.deepEqual(needsAttention(doc, config, TODAY), []);
+});
+
+test('a date that is missing from China’s table is named on the card until it is read, and the job turns red', async () => {
+  const broken = {[nbs.source.url]: nbsListOf2027, [NBS_2027]: table2027({changed: {[PMI]: {3: '1/Mon Note5 3l/Wed'}}})};
+  const {doc, log} = await build(broken), said = 'Left out until its date is checked: China’s Purchasing Managers’ Index, March.';
+  assert.deepEqual([doc.notices, doc.unread], [[said], [{name: 'Purchasing Managers’ Index, March', due: '2027-03'}]]);
+  assert.ok(ids(doc.events).includes('cn-pmi-2027-02') && !ids(doc.events).includes('cn-pmi-2027-03'));
+  assert.ok(log.some(line => line.includes('unreadable date "3l/Wed" in March')), log.join(' | '));
+  assert.deepEqual(needsAttention(doc, config, TODAY), ['The table of China’s statistics bureau has no readable date for this release: Purchasing Managers’ Index, March.']);
+  const later = {existing: doc, today: '2027-01-04'};
+  assert.deepEqual((await build({...broken, [nbs.source.url]: 503}, later)).doc.notices, ['China’s statistics bureau could not be read on 4 Jan. Its dates are from 30 Dec.', said], 'a later failure does not hide it');
+  assert.deepEqual((await build({...broken, [NBS_2027]: table2027()}, later)).doc.notices, []);
+  const far = await build({...broken, [NBS_2027]: table2027({changed: {[PMI]: {12: '3l/Fri'}}})});
+  assert.deepEqual([far.doc.notices, far.doc.unread, needsAttention(far.doc, config, TODAY)], [[], [], []], 'December 2027 is not on the card yet');
+  const past = await build({...broken, [NBS_2027]: table2027({changed: {[PMI]: {1: '3l/Sun'}}})}, {today: '2027-02-08', existing: doc});
+  assert.deepEqual(past.doc.unread, [], 'and January is over');
+  const renamed = await build({...broken, [NBS_2027]: table2027({names: {[PMI]: 'Monthly Survey of Managers'}})});
+  assert.deepEqual(renamed.doc.notices, ['China’s statistics bureau: 5 releases are left out until their dates are checked.']);
 });
 
 test('a source that cannot be read keeps its own entries, and the card says so', async () => {
@@ -285,5 +418,7 @@ test('a malformed document is refused', async () => {
   assert.throws(broken(d => { d.events[0].source = 'fred-releases'; }), /date, zone or source/);
   assert.throws(broken(d => { d.notices = [' ']; }), /notices/);
   assert.throws(broken(d => { delete d.notices; }), /notices/);
+  assert.throws(broken(d => { d.unread = [{name: 'Purchasing Managers’ Index, March'}]; }), /unread/);
+  assert.throws(broken(d => { delete d.unread; }), /unread/);
   assert.throws(broken(d => { d.sources['fed-fomc'].url = 'http://example.org'; }), /source fed-fomc is incomplete/);
 });
