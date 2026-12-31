@@ -1,15 +1,17 @@
-// Who this brief may credit, and whether its headlines arrived (W76). On 2026-12-28 Google News refused the
-// China edition's request: the brief had no headlines, did not say so, and still listed Google News as a source.
-// A source is credited only when something in the brief came from it.
+// Who this brief may credit (W76). On 2026-12-28 Google News refused the China edition's request: the brief had no
+// headlines, did not say so, and still listed Google News as a source. A source is credited only when something in
+// the brief came from it.
 // It also decides which readings a brief may print at all (W80, W83).
 const MP_SOURCES = (function () {
-  const NEWS = {US: 'MarketWatch', CN: 'Google News'};
-  // name: on the dashboard. short: in the post, where it differs. readings: the values it supplies.
+  // name: on the dashboard. short: in the post, where it differs. readings: the values it supplies. publisher: the
+  // name its official releases carry (W77).
   const ROWS = {
     US: data => [
       {name: 'CNN Fear & Greed', readings: ['fearGreedValue']},
       {name: 'FRED', readings: ['gdpValue', 'cpiValue', 'unemploymentValue', 'fedRateValue', 'treasury10Y', 'treasury2Y', 'buffettIndicator']},
-      {name: NEWS.US, news: true},
+      {name: 'U.S. Bureau of Economic Analysis', short: 'BEA', publisher: 'BEA'},
+      {name: 'U.S. Census Bureau', short: 'Census Bureau', publisher: 'Census Bureau'},
+      {name: 'Federal Reserve', publisher: 'Federal Reserve'},
       {name: 'Yahoo Finance', readings: ['sp500', 'dowJones', 'vix', 'gold', 'oil', 'dxy', 'btc', 'buffettIndicator'], watchlist: true},
       // The CAPE source is the one this run used: multpl.com, or Shiller's own E10 as the backup (W34).
       {name: data.shillerSource || 'multpl.com', readings: ['shillerPE']},
@@ -25,9 +27,8 @@ const MP_SOURCES = (function () {
         {name: 'ChinaBond', readings: ['cgb10Y']},
         // The bureau welcomes free reuse and asks for a visible credit that names its website (read 2026-12-29).
         {name: 'National Bureau of Statistics of China (www.stats.gov.cn)', short: 'NBS (www.stats.gov.cn)',
-          readings: ['ppiValue', 'pmiValue', ...(monthlyCpi ? ['cpiValue'] : [])]},
+          publisher: 'National Bureau of Statistics', readings: ['ppiValue', 'pmiValue', ...(monthlyCpi ? ['cpiValue'] : [])]},
         {name: 'World Bank', readings: ['gdpValue', 'unemploymentValue', ...(monthlyCpi ? [] : ['cpiValue'])]},
-        {name: NEWS.CN, news: true},
       ];
     },
   };
@@ -55,24 +56,12 @@ const MP_SOURCES = (function () {
     });
   }
 
-  const hasHeadlines = data => Array.isArray(data.headlinesList) && data.headlinesList.some(MP_POLICY.isUsableHeadline);
   const hasWatchlist = data => Array.isArray(data.stockDetails) && data.stockDetails.some(stock => MP_POLICY.isUsableFact(stock?.change));
-  const supplied = (row, data) => {
-    if (row.news) return hasHeadlines(data);
-    return row.readings.some(key => MP_POLICY.isUsableFact(data[key], key)) || (!!row.watchlist && hasWatchlist(data));
-  };
+  const released = (publisher, data) => (data.officialReleases?.items ?? []).some(item => item.publisher === publisher);
+  const supplied = (row, data) => (row.readings ?? []).some(key => MP_POLICY.isUsableFact(data[key], key))
+    || (!!row.watchlist && hasWatchlist(data)) || (!!row.publisher && released(row.publisher, data));
   const credited = (data, edition) => ROWS[edition](data).filter(row => supplied(row, data))
     .map(row => ({name: row.name, short: row.short || row.name}));
 
-  // delivered: headlines arrived. empty: the feed answered and listed nothing. filtered: it listed entries, none
-  // usable. failed: refused, timed out, or the answer was not a feed. unknown: the run kept no record of it.
-  function newsCoverage(data, edition) {
-    const outcome = status => ({source: NEWS[edition], status});
-    if (hasHeadlines(data)) return outcome('delivered');
-    const failures = Array.isArray(data._health?.failed) ? data._health.failed : [];
-    if (failures.some(failure => failure?.source === 'RSS')) return outcome('failed');
-    return outcome(['empty', 'filtered'].includes(data.newsFeedStatus) ? data.newsFeedStatus : 'unknown');
-  }
-
-  return {credited, newsCoverage, printable};
+  return {credited, printable};
 })();

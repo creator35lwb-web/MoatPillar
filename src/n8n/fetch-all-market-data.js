@@ -51,10 +51,9 @@ const results = {
   cpiValue: 'N/A', cpiYear: 'N/A',
   unemploymentValue: 'N/A', unemploymentYear: 'N/A',
   fedRateValue: 'N/A', treasury10Y: 'N/A', treasury2Y: 'N/A',
-  headlines: 'No headlines available',
-  sp500MarketTime: null,
-  headlinesList: [],
-  headlinesCount: 0
+  // The brief has no news feed since W77. The prompts still have a place for headlines, so it reads the same every day.
+  headlines: 'None. There is no headline key to cite.', headlinesList: [], headlinesCount: 0,
+  sp500MarketTime: null
 };
 
 function formatDate(dateStr) {
@@ -208,8 +207,10 @@ try {
   if (unempData && unempData.observations && unempData.observations[0]) { results.unemploymentValue = unempData.observations[0].value + '%'; results.unemploymentYear = formatDate(unempData.observations[0].date); }
 } catch (e) { fail('FRED Unemployment', e); }
 
+// The index before seasonal adjustment: the labour department's own 12-month figure comes from it. The adjusted one,
+// used until W77, gave 3.30% for July 2026, when the department published 3.4%.
 try {
-  const cpiData = await safeFetch({ method: 'GET', url: 'https://api.stlouisfed.org/fred/series/observations?series_id=CPIAUCSL&api_key=' + FRED_API_KEY + '&file_type=json&limit=25&sort_order=desc', timeout: 30000 });
+  const cpiData = await safeFetch({ method: 'GET', url: 'https://api.stlouisfed.org/fred/series/observations?series_id=CPIAUCNS&api_key=' + FRED_API_KEY + '&file_type=json&limit=25&sort_order=desc', timeout: 30000 });
   const cpiYoY = fredYearOverYear(cpiData && cpiData.observations);
   if (cpiYoY) { results.cpiValue = cpiYoY.value; results.cpiYear = formatDate(cpiYoY.date); }
 } catch (e) { fail('FRED CPI', e); }
@@ -266,11 +267,12 @@ try {
   }
 } catch (e) { fail('Buffett Indicator', e); }
 
-// ---- 13. MARKETWATCH RSS HEADLINES ----
+// ---- 13. OFFICIAL RELEASES SINCE THE LAST BRIEF, FOR READERS ONLY (W77) ----
+const fredUpdated = async series => (await safeFetch({ method: 'GET', url: 'https://api.stlouisfed.org/fred/series?series_id=' + series + '&api_key=' + FRED_API_KEY + '&file_type=json', timeout: 15000 })).seriess[0].last_updated;
 try {
-  const rssResponse = await safeFetch({ method: 'GET', url: 'https://www.marketwatch.com/rss/topstories', timeout: 30000, json: false });
-  populateMarketHeadlines(results, rssResponse);
-} catch (e) { fail('RSS', e); }
+  results.officialReleases = await MP_RELEASES.gather('US', { request: safeFetch, updated: fredUpdated, fail, hasTime: () => msLeft() > RETRY_RESERVE_MS,
+    now: Date.now(), close: MP_SESSIONS.scheduledClose('US', results.sp500MarketTime), brief: results });
+} catch (e) { fail('Official releases', e); }
 
 // ===== HEALTH AUDIT: flag any critical field still N/A =====
 const CRITICAL = {

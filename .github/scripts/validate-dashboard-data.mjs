@@ -17,6 +17,7 @@ const record = value => value !== null && typeof value === 'object' && !Array.is
 const nonempty = (value, max = 2000) => typeof value === 'string' && !!value.trim() && value.length <= max;
 const validKey = value => typeof value === 'string' && KEY.test(value) && !FORBIDDEN.has(value);
 const isoDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + 'T00:00:00Z'));
+const isoTime = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) && !Number.isNaN(Date.parse(value));
 
 // Raw-byte hashes at b2997c45c123a09920b406b81e2ce4bfea9e9827, explicitly listing
 // Git's LF bytes and Windows autocrlf checkouts. No other content/whitespace is exempt.
@@ -31,6 +32,48 @@ function httpUrl(value) {
     const url = new URL(value);
     return ['http:', 'https:'].includes(url.protocol) && !!url.hostname && !url.username && !url.password;
   } catch { return false; }
+}
+
+// Selected official releases (W77): the outcome, who was read and settled, who was not, the lines under the list, the
+// releases, and the record of what earlier briefs listed, which the next brief reads.
+function releaseItem(item, path, { fail, keys, object, text }) {
+  if (!object(item, path)) return;
+  keys(item, ['name', 'period', 'publisher', 'from', 'published', 'text', 'url'], path);
+  for (const [name, max] of [['name', 100], ['publisher', 100], ['from', 200], ['text', 2000]]) text(item[name], `${path}.${name}`, max);
+  if (item.period !== null) text(item.period, `${path}.period`, 100);
+  if (!isoDate(item.published) && !isoTime(item.published)) fail(`${path}.published`, 'must be a day or a time');
+  if (item.url !== null && !httpUrl(item.url)) fail(`${path}.url`, 'must be null or an HTTP(S) URL without credentials');
+}
+function releaseMemory(memory, { fail, keys, object }) {
+  const path = 'officialReleases.memory';
+  if (!object(memory, path)) return;
+  keys(memory, ['since', 'shown', 'months'], path);
+  if (!isoTime(memory.since)) fail(`${path}.since`, 'must be a time');
+  // A release that came out before the list began was never listed: null.
+  for (const [name, max, valid] of [['shown', 200, time => time === null || isoTime(time)], ['months', 10, month => nonempty(month, 20) && /^[A-Z][a-z]{2} \d{4}$/.test(month)]]) {
+    if (!object(memory[name], `${path}.${name}`)) continue;
+    const entries = Object.entries(memory[name]);
+    if (entries.length > max) fail(`${path}.${name}`, `at most ${max} entries are supported`);
+    if (!entries.every(([key, value]) => nonempty(key, 300) && valid(value))) fail(`${path}.${name}`, 'holds an invalid entry');
+  }
+}
+function officialReleases(releases, checks) {
+  const { fail, keys, strings, object } = checks;
+  if (!object(releases, 'officialReleases')) return;
+  keys(releases, ['status', 'checked', 'gaps', 'notes', 'items', 'memory'], 'officialReleases');
+  const lists = [strings(releases.checked, 'officialReleases.checked', 0, 10), strings(releases.gaps, 'officialReleases.gaps', 0, 10), strings(releases.notes, 'officialReleases.notes', 0, 10)];
+  if (!lists.every(Boolean)) return;
+  if (!Array.isArray(releases.items) || releases.items.length > 50) { fail('officialReleases.items', 'must be an array of at most 50 releases'); return; }
+  releases.items.forEach((item, i) => releaseItem(item, `officialReleases.items[${i}]`, checks));
+  // The outcome follows from the list, from who was read, and from whether anything is left open. A gap is no quiet day,
+  // and a line under the list names it. When nobody could be read, one line says it of all (W89).
+  const { status, items, notes, checked, gaps } = releases, any = items.length > 0, lines = notes.length, read = checked.length > 0;
+  const possible = { delivered: any && (read || gaps.length > 0), quiet: !any && read && !gaps.length && lines === 1, partial: !any && lines > 1 && (read || gaps.length > 0), failed: !any && !read && lines > 0 };
+  if (possible[status] !== true) fail('officialReleases.status', 'must agree with the releases, the notes and who was read');
+  if (checked.some(name => gaps.includes(name))) fail('officialReleases.gaps', 'names a publisher that was settled');
+  if (status !== 'failed' && !gaps.every(name => notes.some(note => note.includes(name)))) fail('officialReleases.gaps', 'must be named under the list');
+  if (releases.memory !== null) releaseMemory(releases.memory, checks);
+  else if (status !== 'failed') fail('officialReleases.memory', 'is needed by the next brief');
 }
 
 export function validateDashboardData(data, { edition, now = Date.now() } = {}) {
@@ -156,6 +199,8 @@ export function validateDashboardData(data, { edition, now = Date.now() } = {}) 
     if (delivered !== (Array.isArray(data.news) && data.news.length > 0)) fail('newsCoverage', 'must be delivered exactly when headlines are published');
     if (delivered !== (Array.isArray(data.sources) && data.sources.includes(source))) fail('sources', 'must credit the news source exactly when it delivered headlines');
   }
+  // Since W77 a brief lists selected official releases instead of headlines.
+  if (data.officialReleases !== undefined) officialReleases(data.officialReleases, { fail, keys, strings, object, text });
 
   const hasVerification = object(data.verification, 'verification');
   if (hasVerification) {

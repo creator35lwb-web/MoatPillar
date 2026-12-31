@@ -1,4 +1,4 @@
-import {additionalEvidence, calendarPresentation, citationEvidence, directionOf, headlineKey, newsPresentation, plainWatchlist, plainZero, presentationState,
+import {additionalEvidence, calendarPresentation, citationEvidence, directionOf, newsPresentation, plainWatchlist, plainZero, presentationState,
   verificationPresentation} from './dashboard-state.mjs';
 
 (function () {
@@ -329,9 +329,8 @@ import {additionalEvidence, calendarPresentation, citationEvidence, directionOf,
     var h = data.health || {};
     var suspect = Array.isArray(h.suspect) ? h.suspect : [];
     var undated = undatedNotice(suspect);
-    // The news feed has its own notice: the status above counts readings only (W76).
-    var news = newsPresentation(data);
-    var missedNews = news?.status === 'failed' ? news.message : '';
+    // The news has its own notice: the status above counts readings only (W76).
+    var missedNews = newsPresentation(data).alert;
     var after = [undated, missedNews].filter(Boolean).map(function (notice) { return ' ' + notice; }).join('');
     suspect = suspect.filter(function (s) { return s.check !== 'session'; });
     if (h.status === 'OUTAGE') set('Data outage.', 'Most live sources failed to load this run. Values below may be missing.' + after);
@@ -348,7 +347,30 @@ import {additionalEvidence, calendarPresentation, citationEvidence, directionOf,
       if (cross.length) parts.push('the two valuation measures disagree (' + cross.join(' vs ') + ')');
       set('Data check.', parts.join('; ') + '. Treat these readings with care until confirmed.' + after);
     } else if (undated) set('Data check.', after.trim());
-    else if (missedNews) set('News unavailable.', missedNews);
+    else if (missedNews) set(data.officialReleases ? 'Releases unavailable.' : 'News unavailable.', missedNews);
+  }
+
+  // The official releases, or the headlines of an earlier brief, as newsPresentation gives them.
+  function renderNews(section, card) {
+    section.querySelector('.news-title').textContent = card.title;
+    section.querySelector('.hint').textContent = card.hint;
+    var list = section.querySelector('.news-list');
+    list.hidden = card.items.length === 0;
+    card.items.forEach(function (item) {
+      var li = el('li', 'news-item');
+      if (item.key) { li.dataset.factkey = item.key; li.value = Number(item.key.slice(9)); }
+      if (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) {
+        var a = el('a', null, item.text);
+        a.href = item.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        li.appendChild(a);
+      } else {
+        li.textContent = item.text;
+        li.appendChild(el('span', 'source-link-unavailable', ' — source link unavailable'));
+      }
+      if (item.from) li.appendChild(el('span', 'news-source', ' — ' + item.from));
+      list.appendChild(li);
+    });
+    card.notes.forEach(function (note) { section.appendChild(el('p', 'news-source', note)); });
   }
 
   function calendarFlag(item) {
@@ -514,27 +536,7 @@ import {additionalEvidence, calendarPresentation, citationEvidence, directionOf,
 
     renderCalendar(node, data, calendar);
 
-    var news = data.news || [];
-    if (news.length) {
-      var list = node.querySelector('.news-list');
-      news.forEach(function (n, index) {
-        var li = el('li', 'news-item');
-        var key = headlineKey(n, index, state.legacy);
-        if (key) { li.dataset.factkey = key; li.value = Number(key.slice(9)); }
-        if (typeof n.url === 'string' && /^https?:\/\//i.test(n.url)) {
-          var a = el('a', null, n.title);
-          a.href = n.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-          li.appendChild(a);
-        } else {
-          li.textContent = n.title;
-          li.appendChild(el('span', 'source-link-unavailable', ' — source link unavailable'));
-        }
-        list.appendChild(li);
-      });
-    } else {
-      node.querySelector('.news-section .hint').textContent = newsPresentation(data).message;
-      node.querySelector('.news-list').hidden = true;
-    }
+    renderNews(node.querySelector('.news-section'), newsPresentation(data));
 
     // Cited facts with no visible row elsewhere (for example watchlist changes).
     var visibleKeys = [];

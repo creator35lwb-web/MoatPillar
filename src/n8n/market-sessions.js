@@ -111,6 +111,14 @@ const MP_SESSIONS = (() => {
     const closedToday = isSession(exchange, nowLocal.date) && nowLocal.minutes >= closeMinutes(exchange, nowLocal.date) + SETTLE_MINUTES;
     return closedToday ? nowLocal.date : previousSession(exchange, nowLocal.date);
   }
+  // When the session of a quote was due to close, in epoch milliseconds; a quote from before the bell counts with its
+  // own time. Closing prints come a little later (15:00:24 in Shanghai, 16:26 in New York), and what was published in
+  // between came after the close (W77). Without a dated quote the brief shows no close, and nothing came after it.
+  function scheduledClose(exchange, marketTime) {
+    if (!usableTime(marketTime)) return Infinity;
+    const at = local(marketTime * 1000, EXCHANGES[exchange].zone);
+    return (Math.floor(marketTime / 60) - Math.max(0, at.minutes - closeMinutes(exchange, at.date))) * 60000;
+  }
   // Why a quote stamped `at` cannot be the final close of the exchange's latest session at `now`, or ''.
   function timingProblem(exchange, at, now) {
     if (!covered(exchange, at.date)) return 'no holiday table for ' + at.date.slice(0, 4);
@@ -215,5 +223,5 @@ const MP_SESSIONS = (() => {
     prevClose: result.ok ? result.prevClose : null, status: result.ok ? 'ok' : 'unavailable', reason: result.reason, source});
   const flag = (field, result) => ({field, check: 'session', value: 'N/A', bound: 0, reason: String(result.reason || 'not confirmed').slice(0, 160)});
 
-  return {HOLIDAYS, EARLY, EXCHANGES, isSession, previousSession, latestSettledSession, yahooBars, csiBars, pair, closes, evidence, flag};
+  return {HOLIDAYS, EARLY, EXCHANGES, isSession, previousSession, latestSettledSession, scheduledClose, yahooBars, csiBars, pair, closes, evidence, flag};
 })();

@@ -92,12 +92,10 @@ test('the dashboard lists the next items in Malaysia time and marks what was rel
   assert.deepEqual(calendarPresentation({events: 'nope', sources: 3}, brief), {items: [], sourceNames: []});
 });
 
-test('the page carries the card, and the headline list says what it is', () => {
+test('the page carries the card', () => {
   const html = readFileSync('docs/index.html', 'utf8');
   assert.match(html, /<section class="card calendar-section" aria-labelledby="calendar-title" hidden>/);
   assert.match(html, /<symbol id="i-calendar"/);
-  assert.match(html, /Headlines fetched for this brief<\/h2>/);
-  assert.match(html, /which has not read the articles/);
   const app = readFileSync('docs/app.js', 'utf8');
   assert.match(app, /renderCalendar\(node, data, calendar\)/);
   assert.match(app, /fetch\('data\/calendar\.json', \{cache: 'no-store'\}\)/);

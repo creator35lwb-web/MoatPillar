@@ -1,4 +1,4 @@
-// Shared source-health and RSS parsing for both market editions.
+// Shared source-health and quote handling for both market editions.
 function createMarketHealth() {
   const health = { status: 'OK', failed: [], missing: [] };
   function fail(source, error) {
@@ -64,10 +64,10 @@ async function publishDatedCloses(quote, { results, health, request, now }) {
   console.error('🟠 [MarketPulse][SESSION] ' + quote.nameChange + ' unavailable: ' + dated.reason);
 }
 
-// Year-over-year change of a monthly FRED series, from the newest month whose same month a year
-// earlier has a value. FRED marks a month that was never published with "." (CPIAUCSL has no
-// October 2025: the BLS published no index for it during the 2025 shutdown), and the old fixed
-// pair (newest against the 13th) then printed "NaN%". The month shown is the month computed.
+// Year-over-year change of a monthly FRED series, to one decimal as the BLS states it, from the newest
+// month whose same month a year earlier has a value. FRED marks a month that was never published with
+// "." (CPIAUCNS has no October 2025: the BLS published no index for it during the 2025 shutdown), and the
+// old fixed pair (newest against the 13th) then printed "NaN%". The month shown is the month computed.
 // Returns null when no pair exists, so the field stays 'N/A' and the health audit reports it.
 function fredYearOverYear(observations) {
   const byDate = new Map();
@@ -79,7 +79,7 @@ function fredYearOverYear(observations) {
   for (const date of [...byDate.keys()].sort((a, b) => b.localeCompare(a))) {
     const prior = (Number(date.slice(0, 4)) - 1) + date.slice(4);
     if (byDate.has(prior) && byDate.get(prior) !== 0) {
-      return { value: ((byDate.get(date) - byDate.get(prior)) / byDate.get(prior) * 100).toFixed(2) + '%', date };
+      return { value: ((byDate.get(date) - byDate.get(prior)) / byDate.get(prior) * 100).toFixed(1) + '%', date };
     }
   }
   return null;
@@ -112,52 +112,4 @@ function shillerCapeFromE10(doc, price, now) {
   const cape = price / e10;
   if (cape < 5 || cape > 80) return null;
   return { cape, value: cape.toFixed(1), month };
-}
-
-// The entries of a news feed, each with its raw title and link.
-function feedEntries(rssResponse) {
-  const tag = (block, name) => new RegExp(String.raw`<${name}>([\s\S]*?)</${name}>`).exec(block)?.[1] || '';
-  const blocks = rssResponse.match(/<item>[\s\S]*?<\/item>/g);
-  if (blocks) return blocks.map(block => ({ title: tag(block, 'title'), link: tag(block, 'link') }));
-  // No usable item blocks: keep the bare titles, without links. The first is the feed's own, and so is the one
-  // on its logo: on a quiet day "Google News" itself was printed as a headline (W76).
-  const titles = rssResponse.replace(/<image>[\s\S]*?<\/image>/, '').match(/<title>[^<]+<\/title>/g) || [];
-  return titles.slice(1).map(title => ({ title, link: '' }));
-}
-
-// Reads the headlines, and keeps the outcome so that a brief without news can say why (W76): delivered, empty
-// (the feed listed nothing) or filtered (it listed entries, none with a usable title). An answer that is not a
-// feed is an error, which the caller records like a refused request.
-function populateMarketHeadlines(results, rssResponse, stripAttribution = false) {
-  if (typeof rssResponse !== 'string' || !/<(?:rss|feed|rdf:RDF)[\s>]/i.test(rssResponse)) throw new Error('the answer is not a news feed');
-  const cleanTitle = title => {
-    const cleaned = String(title || '')
-      .replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1')
-      .replace(/<\/?title>/g, '').trim()
-      .replace(/&#x201c;/g, '"').replace(/&#x201d;/g, '"')
-      .replace(/&#x2019;/g, "'").replace(/&#x2018;/g, "'")
-      .replace(/&#x2014;/g, ' - ').replace(/&#x2013;/g, '-')
-      .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#xa0;/g, ' ');
-    return stripAttribution ? cleaned.replace(/ - .*$/, '') : cleaned;
-  };
-  const cleaned = [];
-  const links = [];
-  const entries = feedEntries(rssResponse);
-  for (const entry of entries) {
-    if (cleaned.length >= 8) break;
-    const title = cleanTitle(entry.title);
-    if (title.length > 10) {
-      cleaned.push(title);
-      const href = entry.link.replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1').trim();
-      links.push(/^https?:\/\//.test(href) ? href : null);
-    }
-  }
-  results.newsFeedStatus = entries.length ? 'filtered' : 'empty';
-  if (cleaned.length > 0) {
-    results.newsFeedStatus = 'delivered';
-    results.headlinesList = cleaned;
-    results.headlinesLinks = links;
-    results.headlinesCount = cleaned.length;
-    results.headlines = cleaned.map((title, index) => (index + 1) + '. ' + title).join('\n');
-  }
 }

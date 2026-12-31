@@ -1,0 +1,613 @@
+// What official publishers released since the last brief (W77): selected statistics and Federal Reserve decisions, in
+// place of a news feed. The list is for readers. No AI model sees it, and no reading, grade or ledger entry uses it.
+// The US publishers write in English, so the brief quotes their own sentence. China's statistics bureau writes in
+// Chinese, so a fixed English sentence carries its figure.
+// A release is listed once, in the first brief that finds it. Each published brief carries the record of what earlier
+// ones listed, so a release that came late, or whose publisher could not be read that day, still follows under its own
+// date. A remark about its time is made only when it is proven, and what could not be read or dated is named.
+const MP_RELEASES = (function () {
+  const HOUR = 3600000, DAY = 24 * HOUR;
+  // How long a listed release stays on record, and the oldest period that can still be news. Among 156 releases read on
+  // 30 December 2026 the longest wait after a period was 84 days, for a third estimate of GDP.
+  const REMEMBER = 150 * DAY;
+  const RERUN = 6 * HOUR;      // a second run this soon after the first lists the same releases again
+  const EARLY = 11 * DAY;      // a period is over by its release; the PMI comes out on its last day, or before a holiday
+  const NEW_YORK = 'America/New_York', SHANGHAI = 'Asia/Shanghai';
+  const BUREAU = 'National Bureau of Statistics', THROUGH = {BLS: 'BLS (through FRED)'};
+  // The last published brief: as committed, and the copy the dashboard's website serves.
+  const PUBLISHED = ['https://raw.githubusercontent.com/creator35lwb-web/MoatPillar/main/docs/data/', 'https://creator35lwb-web.github.io/MoatPillar/data/'];
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const MONTH = /^[A-Z][a-z]{2} \d{4}$/;   // a month as the brief writes it, "Nov 2026"
+  const twoFigures = number => String(number).padStart(2, '0');
+  const known = value => value !== undefined && value !== null && value !== '' && value !== 'N/A';
+  const iso = time => new Date(time).toISOString();
+  const lastDay = (year, month) => Date.UTC(year, month, 0);   // of a month counted from 1
+
+  // Tags are removed in one scan, so a hostile page cannot slow the run.
+  function plain(html) {
+    let out = '', inTag = false;
+    for (const ch of String(html ?? '')) {
+      if (ch === '<') { inTag = true; out += ' '; }
+      else if (ch === '>') inTag = false;
+      else if (!inTag) out += ch;
+    }
+    return out.replaceAll(/&#(\d{1,6});/g, (_, code) => String.fromCodePoint(Number(code)))
+      .replaceAll('&nbsp;', ' ').replaceAll('&quot;', '"').replaceAll('&amp;', '&').replaceAll(/\s+/g, ' ').trim();
+  }
+
+  // ---- When a release came out ----
+  // `from` and `until` bound the moment: equal when the publisher gives the time, a day apart when it gives only the
+  // day, open when nothing can be read. `day` is the publisher's own. Midnight in New York is at 04:00 or 05:00 UTC, so
+  // a day there is bounded by the earlier one before it and the later one after it.
+  const timed = (time, zone) => ({day: new Date(time).toLocaleDateString('sv-SE', {timeZone: zone}), from: time, until: time});
+  const MIDNIGHT = {[NEW_YORK]: ['-04:00', '-05:00'], [SHANGHAI]: ['+08:00', '+08:00']};
+  function dated(day, zone) {
+    const [from, until] = MIDNIGHT[zone].map(offset => Date.parse(day + 'T00:00:00' + offset));
+    return {day, from, until: until + DAY};
+  }
+  // The moment at which a clock in New York shows this time on this day.
+  const inNewYork = (day, clock) => MIDNIGHT[NEW_YORK].map(offset => Date.parse(day + 'T' + clock + ':00' + offset))
+    .find(time => new Date(time).toLocaleString('sv-SE', {timeZone: NEW_YORK}) === day + ' ' + clock + ':00');
+  const UNDATED = {day: null, from: -Infinity, until: Infinity, undated: true};
+  const shortDay = day => MONTHS[Number(day.slice(5, 7)) - 1].slice(0, 3) + ' ' + Number(day.slice(8));
+
+  // A feed's time counts only with its own zone: "08:30" alone could be New York's or London's. Without one it still
+  // tells an old release from a new one, whatever the zone.
+  function feedTime(stamp) {
+    const [, clock, zone] = /^(?:\w{3}, )?(\d{1,2} \w{3} \d{4} \d{2}:\d{2}(?::\d{2})?)(?: (GMT|E[SD]T|[+-]\d{4}))?$/.exec(stamp) ?? [];
+    const time = clock ? Date.parse(clock + ' ' + (zone ?? 'GMT')) : Number.NaN;
+    if (Number.isNaN(time)) return UNDATED;
+    return zone ? timed(time, NEW_YORK) : {day: iso(time).slice(0, 10), from: time - 14 * HOUR, until: time + 12 * HOUR, undated: true};
+  }
+
+  // FRED writes "2026-12-10 08:03:12-06". Anything else is refused: JavaScript reads a date into almost any text.
+  function fredTime(stamp) {
+    if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}[+-]\d{2}$/.test(stamp)) throw new Error('its release cannot be dated');
+    return timed(Date.parse(stamp.replace(' ', 'T') + ':00'), NEW_YORK);
+  }
+
+  // ---- What identifies a release, and proves it ----
+  // Only a page on the publisher's own website is evidence (W83).
+  const SITES = {'Federal Reserve': 'federalreserve.gov', BEA: 'bea.gov', 'Census Bureau': 'census.gov', BLS: 'bls.gov', [BUREAU]: 'stats.gov.cn'};
+  function officialLink(link, publisher) {
+    const [, host, path] = /^(?:https?:\/\/)?([a-z0-9.-]+)(\/[^\s<>"'\\]*)?$/i.exec(link) ?? [];
+    return host && ('.' + host.toLowerCase()).endsWith('.' + SITES[publisher]) ? 'https://' + host + (path ?? '/') : null;
+  }
+
+  // The Federal Reserve and the bureau name a page after the day it was made: "monetary20261209a", "t20261215_1966082".
+  function pageOf(link) {
+    const [id, ...day] = /(?:monetary|t)(\d{4})(\d\d)(\d\d)\w*(?=\.html?$)/.exec(link) ?? [];
+    return {id, day: id && day.join('-')};
+  }
+
+  // One release: its series, the period it is about and the day that ended it, when it came out, and its page. What
+  // identifies it is that period, with the stage of a GDP estimate. A Federal Reserve event has none and goes by its own
+  // page, and so does a release of the bureau whose period cannot be told. The date is no part of it: the same release
+  // under a new date is not a new one (W83). `placed`: it can be listed, for it has its date and something identifies it.
+  // A period that is not over when its release comes out was misread or misprinted: it is left out, with the text.
+  function release(series, {period = null, ended}, when, {url, text, ...rest}) {
+    const link = officialLink(url, series.publisher ?? BUREAU), page = pageOf(link);
+    const early = ended - when.until > EARLY, about = early ? null : period;
+    const id = about ?? page.id ?? (series.publisher === 'Federal Reserve' ? when.day : null);
+    return {series, ...when, period: about, ended: ended ?? Date.parse(page.day), url: link, text: early ? null : text,
+      key: series.name + '|' + id, placed: !when.undated && !!id, ...rest};
+  }
+
+  // ---- The US publishers ----
+  const FEEDS = {
+    'Federal Reserve': 'https://www.federalreserve.gov/feeds/press_monetary.xml',
+    'Census Bureau': 'https://www.census.gov/economic-indicators/indicator.xml',
+  };
+  // Which releases count, by the publisher's own title. The list keeps this order. says: how the publisher begins its
+  // words on it. part: what a statistic is called where the brief could settle one of a publisher's and not the other.
+  // plan: its entries in our calendar.
+  const US_SERIES = [
+    {name: 'Fed policy decision', publisher: 'Federal Reserve', title: /^Federal Reserve issues FOMC statement/, statement: decision},
+    {name: 'Consumer prices (CPI)', part: 'consumer prices', publisher: 'BLS', fact: 'cpiValue', month: 'cpiYear', fred: 'CPIAUCNS', url: 'https://www.bls.gov/news.release/cpi.nr0.htm'},
+    {name: 'Unemployment', part: 'unemployment', publisher: 'BLS', fact: 'unemploymentValue', month: 'unemploymentYear', fred: 'UNRATE', url: 'https://www.bls.gov/news.release/empsit.nr0.htm'},
+    {name: 'GDP', part: 'GDP', publisher: 'BEA', page: 'https://www.bea.gov/data/gdp/gross-domestic-product', plan: 'us-gdp-', title: /^(?:GDP|Gross Domestic Product)\b.* Estimate\)/,
+      says: /^Real (?:gross domestic product|GDP)(?: \(GDP\))? (in|de)creased at an annual rate of (less than )?([\d.]+) percent in the (\w+) quarter(?: of (\d{4}))?$/},
+    {name: 'Personal income and spending', part: 'personal income', publisher: 'BEA', page: 'https://www.bea.gov/data/income-saving/personal-income', title: /^Personal Income and Outlays/,
+      says: /^Personal income (in|de)creased (?:(?:less than )?\$[\d.,]+ \w+ \()?(less than )?([\d.]+) percent(?: at a monthly rate\))? in (\w+)(?: (\d{4}))?$/,
+      also: /personal consumption expenditures \(PCE\) (?:in|de)creased (?:less than )?\$[\d.,]+ [a-z]+ \([^)]*\)/},
+    {name: 'Retail sales', publisher: 'Census Bureau', title: /^Advance Monthly Sales for Retail/, says: /^(?:Advance estimates of )?U\.S\. retail and food services sales for /},
+    {name: 'Trade in goods and services', publisher: 'Census Bureau', title: /^U\.S\. International Trade in Goods and Services/, says: /^The nation['’]s international trade (?:deficit|surplus) in goods and services /},
+    {name: 'Durable goods orders', publisher: 'Census Bureau', title: /^Advance Monthly Manufacturers/, says: /^New orders for manufactured durable goods in /},
+    {name: 'Housing starts', publisher: 'Census Bureau', title: /^New Residential Construction/, says: /^Privately-owned housing starts in /},
+    {name: 'New home sales', publisher: 'Census Bureau', title: /^New Home Sales/, says: /^Sales of new single-family houses in /},
+    {name: 'Trade in goods, advance figure', publisher: 'Census Bureau', title: /^Advance U\.S\. International Trade in Goods/, says: /^The advance international trade (?:deficit|surplus) in goods /},
+    {name: 'Fed meeting minutes', publisher: 'Federal Reserve', title: /^Minutes of the Federal Open Market Committee/},
+  ];
+
+  function feedItems(xml) {
+    const tag = (block, name) => (block.split('<' + name + '>')[1] ?? '').split('</' + name + '>')[0].replace('<![CDATA[', '').replace(']]>', '').trim();
+    return String(xml ?? '').split(/<item[\s>]/).slice(1).map(block => ({title: plain(tag(block, 'title')), link: tag(block, 'link'),
+      description: tag(block, 'description'), published: tag(block, 'pubDate')}));
+  }
+
+  // "3rd Quarter 2026, third estimate" from a title of the BEA; the Census Bureau's table starts with its month.
+  const US_PERIOD = new RegExp(String.raw`(?:([1-4])\w\w Quarter(?: and Year)?|(${MONTHS.join('|')})) (\d{4})`);
+  function feedPeriod(publisher, {title, description}) {
+    if (publisher === 'Federal Reserve') return {};
+    const [span, quarter, month, year] = US_PERIOD.exec(publisher === 'BEA' ? title : /<br>([^:<]+):/.exec(description)?.[1]) ?? [];
+    if (!span) return {};
+    const [, estimate] = /\((\w+ Estimate)\)/.exec(title) ?? [];
+    return {period: [span, estimate?.toLowerCase()].filter(Boolean).join(', '), ended: lastDay(Number(year), quarter ? quarter * 3 : MONTHS.indexOf(month) + 1)};
+  }
+
+  // The words of a feed's entry, or null. A right title proves nothing about the words below it, so they count only where
+  // they begin as the publisher begins them on this statistic, for the whole country, and name its month and year before
+  // any other (W90). The Census Bureau's summary ends where its table begins.
+  const A_MONTH = new RegExp(String.raw`\b(${MONTHS.join('|')})\b(?: (\d{4}))?`);
+  function feedWords({title, description}, {publisher, says}, {period}) {
+    if (publisher === 'Federal Reserve') return title + '.';
+    const words = plain(description.replace(/^<p>/, '').split(/<p>|<\/p>/)[0]).replaceAll(/[*°]/g, '');
+    const [month, year] = period?.split(' ') ?? [], [, named, of = year] = A_MONTH.exec(words) ?? [];
+    return named && named === month && of === year && says.test(words) ? words : null;
+  }
+
+  // The statement's own words, from the page of that day (W90). Until they are read, the release goes by its title.
+  function decision(html, event) {
+    const page = plain(html), [, day] = /([A-Z][a-z]{2,8} \d{1,2}, \d{4}) Federal Reserve issues FOMC statement/.exec(page) ?? [];
+    if (dayIn(day) !== event.day) throw new Error('its page is not the statement of that day');
+    const [, words] = /decided to ((?:maintain|raise|lower) the target range for the federal funds rate [^.]{5,120} percent)/.exec(page) ?? [];
+    if (!words) throw new Error('the decision was not found in the statement');
+    event.text = 'The Federal Open Market Committee decided to ' + words + '.';
+  }
+
+  function feedEvents(publisher, xml) {
+    const events = [];
+    for (const item of feedItems(xml)) {
+      const series = US_SERIES.find(row => row.publisher === publisher && row.title?.test(item.title));
+      if (!series) continue;
+      const about = feedPeriod(publisher, item);
+      events.push(release(series, about, feedTime(item.published), {text: feedWords(item, series, about), url: item.link}));
+    }
+    return datable(events);
+  }
+
+  // ---- The Bureau of Economic Analysis ----
+  // Its feed lies on a server that closes it to programs, and keeps only a part of its releases. Its page for each
+  // statistic is open: it shows the newest release with its day, and the day of the next one. The two pages are read,
+  // judged and named one by one, because one of them proves nothing about the other (W89).
+  function dayIn(words) {
+    const [, month, day, year] = /([A-Z][a-z]+) (\d{1,2}), (\d{4})$/.exec(words) ?? [];
+    return MONTHS.includes(month) ? [year, twoFigures(MONTHS.indexOf(month) + 1), twoFigures(day)].join('-') : null;
+  }
+  // What a page shows: title, link and first paragraph of the release, its day, and the day of the next. `tile` is the
+  // figure beside it, such as "Q3 2026 (3rd)" and "+4.3%".
+  function beaPage(html) {
+    const card = String(html).split('card-news-release">')[1] ?? '', part = (from, to) => (card.split(from)[1] ?? '').split(to)[0];
+    const dayOf = label => dayIn(new RegExp('<strong>' + label + String.raw` [Rr]elease:</strong>(?:&nbsp;|\s)*([A-Z][a-z]+ \d{1,2}, \d{4})`).exec(card)?.[1]);
+    const day = dayOf('Current'), [, path = ''] = /href="(\/news\/[^"\s]+)"/.exec(card) ?? [];
+    if (!day) throw new Error('the page does not show its newest release');
+    return {title: plain(part('<h2 class="panel-title">', '</h2>')), link: path && 'https://www.bea.gov' + path, text: part('<p>', '</p>'), day, next: dayOf('Next'),
+      tile: [...part('<tr class="item-fact-row">', '</tr>').matchAll(/field--item">([^<]+)</g)].map(([, words]) => plain(words))};
+  }
+  // The words under a title, or null: the release is then listed without them. The BEA opens its releases on states and
+  // counties much alike, so only the sentence counts that it writes on this statistic for the whole country, about the
+  // period and the estimate of the title, and with the rate on the page beside it where one can be read (W90). It is kept
+  // without a quarter's list of months and its closing "according to … released today by the U.S. Bureau …". A second
+  // figure is taken from the sentence after it, unless that one names a period of its own.
+  const QUARTERS = ['first', 'second', 'third', 'fourth'], A_PERIOD = new RegExp(String.raw`\b(?:${MONTHS.join('|')}|quarter|\d{4})\b`);
+  function beaWords({says, also}, {title, text, tile}) {
+    const [first, second = ''] = plain(text).replaceAll(/(?<=\() | (?=\))/g, '').split(/(?<!U\.S)\. /);
+    const [opening, closing] = first.replace(/\.$/, '').replace(/ \(\w+, \w+, and \w+\)/, '').split(/,? according to /);
+    const [, way, less, rate, span, year] = says.exec(opening) ?? [], [, quarter, month, of] = US_PERIOD.exec(title) ?? [];
+    const estimate = /\((\w+) Estimate\)/.exec(title)?.[1].toLowerCase(), stage = /^the (\w+) estimate\b/.exec(closing)?.[1];
+    if (!span || span !== (QUARTERS[quarter - 1] ?? month) || (year ?? of) !== of || (stage ?? estimate) !== estimate) return null;
+    const beside = Number.parseFloat(tile[1]), sign = way === 'de' ? -1 : 1, said = less ? 0 : sign * Number(rate);
+    if (!Number.isNaN(beside) && beside !== said) return null;
+    const more = A_PERIOD.test(second) ? null : also?.exec(second)?.[0];
+    return opening + (stage ? ' (' + stage + ' estimate)' : '') + (more ? '; ' + more : '') + '.';
+  }
+  // A release's own page repeats its title and names its hour: "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EST, Wednesday,
+  // December 23, 2026". Null: it is the page of another release, or of another day. Two pages may set a comma differently.
+  const wordsOnly = text => text.replaceAll(/\W+/g, ' ');
+  function hourOf(html, {title, day}) {
+    const words = plain(html), [, hour, minute, half, on] = /RELEASE AT (\d{1,2}):(\d\d) ([ap])\.m\. E[SD]T, \w+, (\w+ \d{1,2}, \d{4})/.exec(words) ?? [];
+    if (!hour) throw new Error('its page names no hour');
+    const clock = twoFigures((Number(hour) % 12) + (half === 'p' ? 12 : 0)) + ':' + minute;
+    return wordsOnly(words).includes(wordsOnly(title)) && dayIn(on) === day ? inNewYork(day, clock) : null;
+  }
+  // The days on which our calendar plans a release of this kind.
+  const plansOf = ({plan}, calendar) => (plan && Array.isArray(calendar?.events) ? calendar.events : []).filter(event => String(event?.id).startsWith(plan))
+    .map(({utc}) => Date.parse(utc)).filter(time => !Number.isNaN(time)).map(time => ({day: timed(time, NEW_YORK).day, time}));
+  // The first day on which a newer release than the one shown was due, by the page's own word or by our calendar. The
+  // page names no hour. Nearly every release comes out at 8:30. A plan never proves a release. It can prove a gap.
+  function dueSince({day, next}, plans, now) {
+    const own = next && !plans.some(plan => plan.day === next) ? [{day: next, time: inNewYork(next, '08:30')}] : [];
+    return [...plans, ...own].filter(plan => plan.day > day && plan.time <= now).map(plan => plan.day).sort((a, b) => a.localeCompare(b))[0];
+  }
+  // What keeps the release shown from being the newest there is: one that was due since, or no word on when the next is.
+  function behind(card, plans, now) {
+    const due = dueSince(card, plans, now);
+    if (due) return {kind: 'due', due};
+    return card.next > card.day || plans.some(({day}) => day > card.day) ? null : {kind: 'open'};
+  }
+  // From when on a release counts as out: from the hour on its own page, else from the one our calendar plans for that
+  // day, else from the end of the day in New York. Null: its page is about another release, or another day. The brief
+  // states an hour only if the publisher does: a plan says when a release was due, not when it came out (W90).
+  async function outSince(event, card, plans, {text, hasTime, fail}) {
+    try {
+      if (event.url && hasTime()) {
+        const hour = hourOf(await askTwice(() => text(event.url), hasTime), card);
+        if (hour) Object.assign(event, timed(hour, NEW_YORK));
+        return hour;
+      }
+    } catch (e) { fail('BEA ' + event.series.name + ' release', e); }
+    return plans.find(({day}) => day === card.day)?.time ?? event.until;
+  }
+  // One page's newest release, and what is left open. Until its hour has passed for certain a release is held, on no
+  // record, and tried again in the next brief.
+  async function beaRelease(series, run) {
+    const {text, calendar, record, now} = run, card = beaPage(await text(series.page)), plans = plansOf(series, calendar), held = {events: [], issue: {kind: 'held'}};
+    const event = release(series, feedPeriod('BEA', card), dated(card.day, NEW_YORK), {url: card.link, text: beaWords(series, card)});
+    if (!series.title.test(card.title) || !event.period) throw new Error('the page does not show a release of this statistic');
+    if (event.from > now) return held;
+    if (isNew(event, {...record, now})) {
+      const out = await outSince(event, card, plans, run);
+      if (out === null || out > now) return held;
+    }
+    return {events: [event], issue: behind(card, plans, now)};
+  }
+
+  // Each feed reaches back for weeks: an answer that names none of the releases, or dates none of them, is no list that
+  // was read, and proves no quiet day.
+  function datable(events) {
+    if (events.every(event => event.undated)) throw new Error('the answer names none of the releases, or dates none');
+    return events;
+  }
+
+  // The labour department refuses automated readers. Its two main figures reach the brief's economy line through FRED,
+  // so a later month than the last one settled is a new release, and FRED's own update dates it. A month is settled
+  // once it could be dated: until then the release is named as undated, and tried again in the next brief. The line
+  // repeats no figure: the economy line above it carries the one the department published.
+  const monthEnd = month => lastDay(Number(month.slice(-4)), MONTHS.findIndex(name => name.startsWith(month.slice(0, 3))) + 1);
+  async function laborEvents(series, {brief, record, updated, fail, now}) {
+    const month = brief[series.month], key = series.name + '|' + month, settled = record.months[series.name];
+    if (!known(brief[series.fact]) || !MONTH.test(month)) throw new Error('its figure is missing');
+    const listedJustNow = now - Date.parse(record.shown[key]) < RERUN;
+    if (settled && monthEnd(month) <= monthEnd(settled) && !listedJustNow) return [];
+    let when = UNDATED;
+    try { when = fredTime(await updated(series.fred)); } catch (e) { fail('BLS ' + series.name, e); }
+    return [release(series, {period: month, ended: monthEnd(month)}, when, {month, url: series.url, text: series.name + ': the ' + month + ' figure is out, shown under Economy.'})];
+  }
+
+  // Each feed, each page of the BEA and each figure of the labour department by itself: one that is missing today hides
+  // nothing of the others. `coverage` says for each what is left open, or null.
+  async function readUs(run) {
+    const {text, published, fail} = run, events = [], coverage = [], calendar = await published('calendar.json', 'Release calendar');
+    async function collect(publisher, read, {name, part} = {}) {
+      let issue = {kind: 'unread'};
+      try {
+        const found = await read();
+        events.push(...found.events);
+        issue = found.issue ?? null;
+      } catch (e) { fail([publisher, name].filter(Boolean).join(' '), e); }
+      coverage.push({publisher, part, issue});
+    }
+    const feed = publisher => collect(publisher, async () => ({events: feedEvents(publisher, await text(FEEDS[publisher]))}));
+    const each = async (publisher, read) => {
+      for (const series of US_SERIES.filter(row => row.publisher === publisher)) await collect(publisher, () => read(series), series);
+    };
+    await feed('Federal Reserve');
+    await each('BEA', series => beaRelease(series, {...run, calendar}));
+    await feed('Census Bureau');
+    await each('BLS', async series => ({events: await laborEvents(series, run)}));
+    return {events, coverage};
+  }
+
+  // ---- China's statistics bureau ----
+  // Its titles name the period, the statistic and mostly the change ("2026年1—11月份全国规模以上工业企业利润增长14.8%").
+  // Prices and the PMI are the brief's own figures, for the month the title names. For the series with a `subject`, the
+  // words the release's text uses for it, the change is read there.
+  const CN_SERIES = [
+    // The bureau's quarterly report on the economy; an index of the economy's new drivers has a similar title.
+    {name: 'GDP', title: /^(?:国民)?经济(?!.*指数)/, quarterly: true, subject: '国内生产总值'},
+    {name: 'Consumer prices (CPI)', plural: true, title: /^居民消费价格/, monthly: brief => [brief.cpiValue, brief.cpiYear]},
+    {name: 'Factory-gate prices (PPI)', plural: true, title: /^工业生产者出厂价格/, monthly: brief => [brief.ppiValue, brief.ppiMonth]},
+    {name: 'Manufacturing PMI', title: /^中国采购经理指数/, monthly: brief => [brief.pmiValue, brief.pmiMonth],
+      sentence: (value, period, brief) => 'The manufacturing PMI was ' + value + ' in ' + period
+        + (known(brief.pmiNonMfg) ? ', the non-manufacturing index ' + brief.pmiNonMfg : '') + '. Above 50 means growth on the month before.'},
+    {name: 'Industrial output', title: /^规模以上工业增加值/, subject: '规模以上工业增加值'},
+    {name: 'Retail sales', plural: true, title: /^社会消费品零售总额/, subject: '社会消费品零售总额'},
+    {name: 'Fixed-asset investment', title: /^全国固定资产投资/, subject: '全国固定资产投资（不含农户）'},
+    {name: 'Profits at larger industrial firms', plural: true, title: /^全国规模以上工业企业利润/, subject: '全国规模以上工业企业实现利润总额'},
+    {name: 'Property development investment', title: /^全国房地产市场基本情况/, subject: '全国房地产开发投资'},
+    {name: 'Industrial capacity use', title: /^全国规模以上工业产能利用率/, share: true},
+    {name: 'Home prices in 70 cities', title: /^\d+个大中城市商品住宅销售价格/},
+  ];
+  // The spans the bureau names in words: their last month, and their name here.
+  const SPANS = {一季度: [3, 'the first quarter'], 二季度: [6, 'the second quarter'], 三季度: [9, 'the third quarter'], 四季度: [12, 'the fourth quarter'],
+    上半年: [6, 'the first half'], 前三季度: [9, 'the first three quarters']};
+  // What a title names before its statistic: such a span, a month or several, or nothing, which is a whole year. `words`
+  // finds the same span in the release's text: "11月份" is not a part of "1—11月份". `single` is one month as the brief
+  // writes it, "Nov".
+  function chinaSpan(rest) {
+    const span = Object.keys(SPANS).find(name => rest.startsWith(name));
+    if (span) return {length: span.length, month: SPANS[span][0], name: SPANS[span][1] + ' of ', words: '(?<!前)' + span, quarterly: true};
+    const [months, first, last] = /^(?:(1[0-2]|[1-9])[—－–-])?(1[0-2]|[1-9])月份?/.exec(rest) ?? [];
+    if (!months) return {length: 0, month: 12, name: '', words: null, quarterly: true};
+    const name = month => MONTHS[Number(month) - 1];
+    return {length: months.length, month: Number(last), name: (first ? name(first) + '–' : '') + name(last) + ' ',
+      single: first ? null : name(last).slice(0, 3), words: String.raw`(?<![\d—－–-])` + (first ? first + '[—－–-]' : '') + last + '月份?', quarterly: false};
+  }
+  // A title such as "前三季度经济…" gives no year. It is the one whose span ended shortly before the release was made: the
+  // "12月份" of 15 January is December of the year before (W83). The bureau's longest wait in the past year was 28 days.
+  function yearOf(month, made) {
+    const day = Date.parse(made), year = new Date(day).getUTCFullYear();
+    return [year, year - 1].find(one => day >= lastDay(one, month) - EARLY && day <= lastDay(one, month) + 100 * DAY);
+  }
+  // "2026年1—11月份…" is January–November 2026, and `rest` is what follows. Without a year and a span there is no period.
+  function chinaPeriod(title, made) {
+    const [, stated, rest] = /^(?:(\d{4})年)?(.*)$/.exec(title), span = chinaSpan(rest);
+    const year = Number(stated) || (span.words && yearOf(span.month, made)) || null;
+    return {rest: rest.slice(span.length), span, year, quarterly: span.quarterly && !!(stated || span.words),
+      ...(year ? {period: span.name + year, ended: lastDay(year, span.month)} : {})};
+  }
+
+  // A change counts only where the bureau states it against a year earlier (同比, 比上年), for this subject and this period.
+  // One on the month before (环比) is another figure. Most titles leave the basis out ("利润增长14.8%"), so the release's
+  // own text decides. There the period, the subject, its amount and the change stand in one run of words (W83):
+  // "1—11月份，全国规模以上工业企业实现利润总额74548.5亿元，同比增长14.8%". Another subject ("其中，餐饮收入同比…") or
+  // another period breaks the run. The change on the month before may stand inside it.
+  const MOVE = String.raw`(增长|上涨|下降)(\d+(?:\.\d+)?)%`, TITLE_MOVE = new RegExp('^(同比)?' + MOVE + '$');
+  function signed(direction, value) {
+    if (!direction) return null;
+    return direction === '下降' ? -Number(value) : Number(value);
+  }
+  function statements(text, {span, series}) {
+    const period = span.words ? String.raw`(?:(\d{4})年)?` + span.words + '，?' : String.raw`(?:(\d{4})年，?|全年)`;
+    const amount = String.raw`(?:[\d.]+(?:万亿|亿)元)?，?(?:按不变价格计算，)?`, monthly = '(?:(?:环比|比上月)' + MOVE + '，)?';
+    const run = new RegExp(period + series.subject + amount + monthly + '(?:同比(?:实际)?|比上年(?:同期)?)' + MOVE, 'g');
+    return [...text.matchAll(run)].map(([, year, ...moves]) => ({year: Number(year) || null, monthly: signed(moves[0], moves[1]), yearly: signed(moves[2], moves[3])}));
+  }
+  // What the text settles. A title without a basis can mean either change, and the text says which. Where the two do not
+  // agree, or the text names another year, the figure is left out.
+  function settle(event, text) {
+    const found = statements(text, event), [{yearly, monthly} = {}] = found;
+    if (!found.length && event.text !== null) return;   // the title itself names the basis
+    event.text = null;
+    if (!found.length) throw new Error('no change on a year earlier was found in the release');
+    if (found.some(({year}) => year && year !== event.year)) {
+      event.period = null;
+      throw new Error('its text names another year');
+    }
+    const [, basis, ...move] = TITLE_MOVE.exec(event.words) ?? [], own = signed(...move), meant = basis ? [yearly] : [null, yearly, monthly];
+    if (found.some(one => one.yearly !== yearly) || !meant.includes(own)) throw new Error('its title and its text do not agree');
+    event.text = changeSentence(event.series, yearly, event.period);
+  }
+  function changeSentence({name, plural}, change, period) {
+    const direction = change > 0 ? ' rose ' : ' fell ';
+    const flat = plural ? ' were unchanged' : ' was unchanged';
+    return name + (change === 0 ? flat : direction + Math.abs(change).toFixed(1) + '%') + ' from a year earlier in ' + period + '.';
+  }
+
+  // The sentence as far as the brief's own figures and the title allow, or null.
+  function chinaText(series, words, {period, span, year}, brief) {
+    if (!period) return null;
+    const [value, month] = series.monthly?.(brief) ?? [];
+    if (known(value) && month === span.single + ' ' + year) {
+      return series.sentence ? series.sentence(value, period, brief) : changeSentence(series, Number.parseFloat(value), period);
+    }
+    if (series.share) {
+      const [, share] = /^为(\d+(?:\.\d+)?)%$/.exec(words) ?? [];
+      return share ? 'Industrial firms used ' + share + '% of their capacity in ' + period + '.' : null;
+    }
+    const [, basis, ...move] = TITLE_MOVE.exec(words) ?? [];
+    return basis ? changeSentence(series, signed(...move), period) : null;
+  }
+
+  // The release's page gives its time to the minute in its head, and its change in its text.
+  function chinaPage(html, event) {
+    const [, year, month, day, clock] = /name="PubDate"\s+content="(\d{4})\/(\d{2})\/(\d{2}) ((?:[01]\d|2[0-3]):[0-5]\d)"/.exec(html) ?? [];
+    if ([year, month, day].join('-') === event.day) Object.assign(event, timed(Date.parse(event.day + 'T' + clock + ':00+08:00'), SHANGHAI));
+    if (event.series.subject && event.period) settle(event, plain(html).replaceAll(' ', ''));
+  }
+
+  function chinaEvents(listing, brief) {
+    const events = [];
+    for (const {url, title, date} of listing) {
+      const about = chinaPeriod(title, pageOf(officialLink(url, BUREAU)).day ?? date), {rest, quarterly, span, year} = about;
+      const series = CN_SERIES.find(row => row.title.test(rest) && (!row.quarterly || quarterly));
+      if (!series) continue;
+      const words = rest.replace(series.title, '');
+      events.push(release(series, about, date ? dated(date, SHANGHAI) : UNDATED, {url, words, span, year, text: chinaText(series, words, about, brief)}));
+    }
+    return datable(events);
+  }
+  // The China fetch has read the bureau's list already.
+  function readChina({listing, brief, fail}) {
+    try { return {events: chinaEvents(listing, brief), coverage: [{publisher: BUREAU, issue: null}]}; } catch (e) {
+      fail(BUREAU, e);
+      return {events: [], coverage: [{publisher: BUREAU, issue: {kind: 'unread'}}]};
+    }
+  }
+
+  // page: reads a release's own page. gap: the time since the brief before.
+  const EDITIONS = {
+    US: {file: 'latest-us.json', order: US_SERIES, read: readUs, gap: () => DAY},
+    // Monday's brief follows Friday's.
+    CN: {file: 'latest-cn.json', order: CN_SERIES, read: readChina, page: chinaPage, gap: now => (new Date(now).getUTCDay() === 1 ? 3 * DAY : DAY)},
+  };
+
+  // ---- The record of earlier briefs ----
+  // since: when the list began. shown: each release, and the time of the brief that first listed it, or null for one
+  // that came out before the list began: no brief has listed it, and none will. months: the last month settled for
+  // each labour figure. The first list starts from the brief before it, which had none.
+  // doubt: what came out before this time may have been listed without the record saying so, because a brief in between
+  // left no file, or because a part of the record is damaged. Only without a doubt is a release called missed (W83).
+  const isMap = value => typeof value === 'object' && value !== null && !Array.isArray(value);
+  // An entry whose time cannot be read still says that a brief listed the release. It stays, as listed before the last
+  // brief. Written in good form again, it troubles no later run.
+  function readEntries({shown, months}, time, now) {
+    const entries = {shown: {}, months: {}};
+    let damaged = !isMap(months);
+    for (const [key, listed] of Object.entries(shown)) {
+      const readable = listed === null || Date.parse(listed) <= now;
+      entries.shown[key] = readable ? listed : iso(time - RERUN);
+      damaged ||= !readable;
+    }
+    for (const [name, month] of Object.entries(isMap(months) ? months : {})) {
+      if (MONTH.test(month)) entries.months[name] = month; else damaged = true;
+    }
+    return {...entries, damaged};
+  }
+  async function readRecord({file, order}, {published, now, gap}) {
+    const last = await published(file, 'Last published brief');
+    const written = Date.parse(last?.generatedAt), usable = written <= now, time = usable ? written : now - gap;
+    const kept = last?.officialReleases?.memory, since = Date.parse(kept?.since);
+    if (usable && since <= time && isMap(kept.shown)) {
+      const entries = readEntries(kept, time, now), skipped = now - time > gap + DAY / 2;
+      return {...entries, last: time, since, doubt: Math.max(skipped ? now - gap : -Infinity, entries.damaged ? time : -Infinity)};
+    }
+    const first = usable && !last.officialReleases, rows = first && Array.isArray(last.economic) ? last.economic : [];
+    const months = order.filter(row => row.fact).map(({name, fact}) => [name, rows.find(row => row?.factKey === fact)?.period]);
+    return {last: time, lost: !first, since: time, doubt: -Infinity, shown: {}, months: Object.fromEntries(months.filter(([, month]) => MONTH.test(month)))};
+  }
+
+  // ---- What is new ----
+  // A period that ended this long before its release is no news either: an old release was given a new date (W83).
+  function isNew({key, from, until, ended}, {since, shown, now}) {
+    if (from > now || until < Math.max(since, now - REMEMBER) || from - ended > REMEMBER) return false;
+    if (shown[key] === null) return false;
+    const listed = Date.parse(shown[key]);
+    return Number.isNaN(listed) || now - listed < RERUN;
+  }
+
+  // An entry leaves the record once its release is too old to come back.
+  const remembered = ({shown, since}, now) =>
+    Object.fromEntries(Object.entries(shown).filter(([, time]) => now - (time === null ? since : Date.parse(time)) < REMEMBER));
+  // What came out before the list began goes on record as well. It is not this list's, whatever date it is given later.
+  function settleOlder(events, {since, shown, now}) {
+    for (const {key, placed, until, ended} of events) {
+      const old = now - ended > REMEMBER;
+      if (placed && until < since && !old) shown[key] ??= null;
+    }
+  }
+
+  // What a reader would otherwise misread: a release after the close this brief reports cannot have moved those prices,
+  // and an older one should have been in an earlier brief.
+  function remarks({key, from, until}, {last, doubt, shown, close}) {
+    const out = [], listed = known(shown[key]);
+    if (from >= close) out.push('after the close shown');
+    else if (until >= close) out.push('may have come after the close shown');
+    if (!listed && from < doubt) out.push('may repeat an earlier post');
+    else if (!listed && until <= last) out.push('missed by the last brief');
+    return out.length ? ' (' + out.join('; ') + ')' : '';
+  }
+
+  // What the brief publishes of a release. Without a page of the publisher's there is no evidence, so its figures are left
+  // out, and the brief says why (W83). So is a text far longer than any publisher's summary.
+  const LONGEST = 1000;
+  function sentence({series, period, text, url}) {
+    const named = [series.name, period].filter(Boolean).join(', ') + ': released';
+    if (!url) return named + '. It came without a link to the publisher\'s own page, so its figures are left out.';
+    return text && text.length <= LONGEST ? text : named + '; see the publisher\'s page for the figures.';
+  }
+  function itemOf(event, clock) {
+    const {series, period, day, from, until, url} = event, publisher = series.publisher ?? BUREAU;
+    return {name: series.name, period, publisher,
+      from: publisher + (event.month ? ', updated on FRED ' : ', ') + shortDay(day) + remarks(event, clock),
+      published: from === until ? iso(from) : day, text: sentence(event), url};
+  }
+
+  // The publishers of whom `chosen` holds, each with the statistics that are meant where it does not hold of all.
+  function namesOf(coverage, chosen) {
+    return [...new Set(coverage.map(({publisher}) => publisher))].flatMap(publisher => {
+      const all = coverage.filter(one => one.publisher === publisher), some = all.filter(({issue}) => chosen(issue));
+      if (some.length === all.length) return [THROUGH[publisher] ?? publisher];
+      return some.length ? [publisher + ' (' + some.map(({part}) => part).join(', ') + ')'] : [];
+    });
+  }
+  // One line for each kind of gap. What was not settled is named, with the reason, whoever else was read.
+  function gapNotes(coverage) {
+    const line = (words, chosen) => {
+      const names = namesOf(coverage, chosen);
+      return names.length ? [words + ': ' + names.join(', ') + '.'] : [];
+    };
+    const days = [...new Set(coverage.map(({issue}) => issue?.due).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    return [...line('Not read', issue => issue?.kind === 'unread'),
+      ...line('Held until the hour of release has passed for certain', issue => issue?.kind === 'held'),
+      ...days.flatMap(day => line('Due on ' + shortDay(day) + ', and not on the publisher\'s page yet', issue => issue?.due === day)),
+      ...line('A newer release may be missing, because the page does not say when it is due', issue => issue?.kind === 'open')];
+  }
+
+  // The outcome, and the lines under the list, the same in the post and on the page. quiet: every publisher was read and
+  // settled, and none had a release. partial: none was found, and something is left open. failed: nobody could be read.
+  function statusOf({items, coverage, notes}) {
+    if (items.length) return 'delivered';
+    if (coverage.every(({issue}) => issue?.kind === 'unread')) return 'failed';
+    return notes.length ? 'partial' : 'quiet';
+  }
+  // checked: who was read and settled. gaps: who was not. The two name every publisher between them.
+  function outcome({items, leftOut, coverage, record}) {
+    const checked = namesOf(coverage, issue => !issue), gaps = namesOf(coverage, Boolean), names = leftOut.map(({series}) => series.name), notes = gapNotes(coverage);
+    if (names.length) notes.push('Left out, without a readable date or period: ' + [...new Set(names)].join('; ') + '.');
+    if (record.lost || record.damaged) notes.push((record.lost ? 'The' : 'A part of the') + ' record of earlier briefs could not be read, so a release may be missing or repeated.');
+    const status = statusOf({items, coverage, notes}), who = checked.length ? '. Checked: ' + checked.join(', ') + '.' : ' in what could be read.';
+    if (status === 'failed') return {status, checked, gaps, notes: ['None listed: no publisher could be read.'], items};
+    const moving = ['BLS', 'Census Bureau'].filter(name => items.some(({publisher, url}) => url && publisher === name));
+    if (moving.length) notes.push(moving.join(' and ') + ' links open the newest release.');
+    const opening = {quiet: 'None' + who, partial: 'None found' + who}[status];
+    return {status, checked, gaps, notes: opening ? [opening, ...notes] : notes, items};
+  }
+
+  // The bureau's server is slow at times and quick a moment later: of 76 pages read on 30 December 2026, nine took more
+  // than the 20 seconds a request may last. So a page that fails is asked once more while there is time.
+  async function askTwice(ask, hasTime) {
+    try { return await ask(); } catch (e) {
+      if (!hasTime()) throw e;
+      return ask();
+    }
+  }
+  async function assemble({events, coverage}, {order, page, record, text, fail, hasTime, now, gap, close}) {
+    const shown = remembered(record, now), clock = {...record, shown, now, gap, close};
+    // A publisher's list runs from the newest down, so of two entries for one release the first that is placed stands.
+    const recent = events.filter(event => isNew(event, clock)).sort((a, b) => Number(b.placed) - Number(a.placed));
+    const found = recent.filter((event, i) => recent.findIndex(({key}) => key === event.key) === i);
+    for (const event of found) {
+      const readPage = event.series.statement ?? page;
+      if (!readPage || !event.placed || !event.url || !hasTime()) continue;
+      try { readPage(await askTwice(() => text(event.url), hasTime), event); } catch (e) { fail(event.series.name + ' release', e); }
+    }
+    // Only now: with its exact time read, a release can prove older than the list.
+    settleOlder(events, clock);
+    const fresh = found.filter(event => isNew(event, clock)).sort((a, b) => order.indexOf(a.series) - order.indexOf(b.series));
+    // What cannot be placed is named: day by day without a date, and once if only its period is missing.
+    const listed = fresh.filter(({placed}) => placed), leftOut = fresh.filter(({placed, until}) => !placed && until >= record.last);
+    const items = listed.map(event => itemOf(event, clock));
+
+    for (const {key} of listed) shown[key] ??= iso(now);
+    const settled = events.filter(({month, placed}) => month && placed).map(({series, month}) => [series.name, month]);
+    return {...outcome({items, leftOut, coverage, record}),
+      memory: {since: iso(record.since), shown, months: {...record.months, ...Object.fromEntries(settled)}}};
+  }
+
+  // `request` reads an address, `updated` the time FRED last updated a series, `fail` records a source that could not
+  // be read, `hasTime` guards the run's budget. `listing` holds the bureau's newest releases, `close` the time of the
+  // close this brief reports. If anything breaks, the record of earlier briefs is still carried on.
+  async function gather(edition, {request, updated, fail, hasTime, now, close, brief, listing = []}) {
+    const {file, order, read, page, gap: gapAt} = EDITIONS[edition], gap = gapAt(now);
+    // Without `encoding`, n8n parses an answer that is JSON, such as the last published brief.
+    const text = url => request({method: 'GET', url, timeout: 20000, encoding: 'text'});
+    // A file of ours as last published, from the first place that has it.
+    const published = async (name, label) => {
+      for (const place of PUBLISHED) {
+        try { return JSON.parse(await text(place + name)); } catch (e) { fail(label, e); }
+      }
+      return null;
+    };
+    const record = await readRecord({file, order}, {published, now, gap});
+    try {
+      return await assemble(await read({text, published, updated, fail, hasTime, now, brief, listing, record}), {order, page, record, text, fail, hasTime, now, gap, close});
+    } catch (e) {
+      fail('Official releases', e);
+      return {status: 'failed', checked: [], gaps: [], notes: ['None listed: this step did not finish.'], items: [],
+        memory: {since: iso(record.since), shown: record.shown, months: record.months}};
+    }
+  }
+
+  return {gather};
+})();

@@ -56,7 +56,22 @@ Approved commentary then passes two editorial rules. `analysis-policy.js` remove
 
 Headline references retain their original `headline_N` identity when earlier items are missing. A reference must resolve to an actual bounded title. A source URL may be null; supplied links must use HTTP(S), and the dashboard labels unavailable links. Title existence does not validate the underlying story or the model's interpretation.
 
-A brief without headlines says why. The fetch records whether the news source delivered headlines, answered with an empty list, answered with entries that had no usable title, or failed (refused, timed out, or returned something that is not a feed). The post and the dashboard show that outcome apart from the notice about missing readings. `source-credits.js` then credits a source only when something in the brief came from it, so a source that failed, or answered with nothing usable, is not listed. When no source supplied anything, the post's source line reads "No usable data for this brief".
+No brief since W77 has headlines: the place for them in the prompts reads "None" every day, and a claim that cites one is refused.
+
+`source-credits.js` credits a source only when something in the brief came from it, so a source that failed, or answered with nothing usable, is not listed. When no source supplied anything, the post's source line reads "No usable data for this brief".
+
+## Selected official releases
+
+Since W77 each brief lists what the Federal Reserve, BLS (through FRED), BEA and the Census Bureau, or China's National Bureau of Statistics, published since the brief before. The list covers main statistics, and the decisions and meeting minutes of the Federal Reserve. It covers no company news and no other policy news. It is for readers only: no prompt contains it, and no reading, grade or ledger entry uses it.
+
+- **Wording.** US releases are quoted from the publisher's feed, those of the BEA from its page for the statistic, and a policy decision from the Federal Reserve's statement of that day. The words count only where they begin as the publisher begins them on that statistic, for the whole country, and where they name the period of the release before any other. Where the BEA's name an estimate, or its page shows a rate beside them, those have to agree as well. For China a fixed English sentence carries the figure. One that only the release's own page gives, such as the PMI, counts only where the month of the title stands with it. A change is called one from a year earlier only where the bureau says so, of that statistic and that period, in the title or in the release itself. If the two disagree there is no figure. Without usable words the release is named, with its period, day and link.
+- **Evidence.** A figure is quoted only with a link to the publisher's own website. A release that came without one is named, and the line says why its figures are left out.
+- **Dates.** Each line carries its publisher and its day. A release after the close that the brief reports says so, and one that should have been in an earlier brief is marked as missed. A Chinese title without a year is about the period that had just ended, so "December" in January is the year before's. A period that is not over is never taken over. A release without a readable date or period is named below the list.
+- **BEA.** Its feed lies in a folder that its server closes to programs, and holds only a part of its releases. So its two open pages, for GDP and for personal income, are read and judged one by one. A release counts when the page names the statistic, its period and its day, and once its hour has passed for certain: by the release's own page, which has to repeat title and day, by our calendar's entry for that day, or when the day is over in New York. Until then it is held, and tried again in the next brief. Only its own page gives an hour that the list may state: by a plan alone, the release stands under its day. A page is behind when a newer release was due since, by the day it names itself or by our calendar. A planned hour never proves a release; it only shows a gap.
+- **Outcome.** `delivered` lists something. `quiet` means every publisher was read and settled, and had nothing new. `partial` means nothing was found, and something is left open. `failed` means nobody could be read, and stands apart from the notice about missing readings.
+- **Gaps.** `checked` names who was read and settled, `gaps` who was not, down to the statistic for the BEA and the BLS. The lines under the list give the reason: not read, held, due and not on the page yet, or a page that does not say when the next release is due. They stand there also when other releases are listed.
+- **Record.** Each published brief carries what the last 150 days of briefs listed, by statistic and period, and the next brief reads it from the repository, or from the website. So each release is listed once, also when its publisher gives it a new date, and one that was missed still follows. A publisher's later correction under the same period is not announced. When the record is out of reach or damaged the brief says that a release may be missing or repeated. A release that such a gap may hide says that it may repeat an earlier post.
+- **Limits.** Each page of the BEA shows only its newest release. Of two estimates that come out between two briefs, the earlier one is not listed. The lists of the Federal Reserve, the Census Bureau and China's bureau do not say what is due, so a brief cannot tell that one of them has fallen behind. What was missing follows once the list is up to date.
 
 ## Dashboard contract
 
@@ -68,8 +83,9 @@ Each new edition file uses `schemaVersion: 2` and is stored at `docs/data/latest
 | `health` | Typed source-health status, missing sources, and quality flags |
 | `facts` | Usable source values keyed by stable fact identifiers |
 | `dashboard`, `screener`, `economic` | Displayed values agree with their published facts |
-| `news` | Explicit stable headline keys, actual titles, and nullable source links |
-| `newsCoverage` | Optional: the news source and its outcome (`delivered`, `empty`, `filtered`, `failed`, `unknown`); must agree with `news` and `sources` |
+| `officialReleases` | Since W77: the outcome (`delivered`, `quiet`, `partial`, `failed`), who was read and settled (`checked`) and who was not (`gaps`), the lines under the list, each release with its period, publisher, day, text and link, and the record the next brief reads |
+| `news` | Explicit stable headline keys, actual titles, and nullable source links; empty since W77 |
+| `newsCoverage` | Before W77: the news source and its outcome (`delivered`, `empty`, `filtered`, `failed`, `unknown`); must agree with `news` and `sources` |
 | `sources` | Names of the sources that supplied something in this brief |
 | `analysis` | Approved qualitative content or the exact empty withheld sentinel |
 | `verification` | Version, approval status, checked claim count, and reason codes |
