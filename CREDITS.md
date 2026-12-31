@@ -29,7 +29,7 @@ None of these publishers endorses MoatPillar.
 
 **The calendar of scheduled releases** is built from the publishers' own schedules: [US Bureau of Labor Statistics](https://www.bls.gov/schedule/), [US Bureau of Economic Analysis](https://www.bea.gov/news/schedule), [Federal Reserve](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) and [National Bureau of Statistics of China](https://www.stats.gov.cn/english/PressRelease/ReleaseCalendar/). FRED is asked to confirm the dates of the Bureau of Labor Statistics, and nothing it answers is kept or shown. This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.
 
-Briefs published before this list also used Yahoo Finance, FRED, multpl, Robert Shiller's data, CNN Fear & Greed, China Securities Index and ChinaBond.
+Briefs published before this list also used Yahoo Finance, FRED, multpl, Robert Shiller's data, CNN Fear & Greed, MarketWatch, Google News, China Securities Index, ChinaBond and China's National Interbank Funding Center.
 
 ---
 
