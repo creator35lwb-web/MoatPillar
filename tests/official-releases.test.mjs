@@ -142,6 +142,8 @@ test('US: the Census Bureau\'s words stand under the statistic and the month tha
   // The words of every other statistic, and its own words on another month.
   for (let shift = 1; shift < summaries.length; shift++) assert.deepEqual(await listed(i => summaries[(i + shift) % summaries.length][2]), with_(bare), 'shift ' + shift);
   assert.deepEqual(await listed(i => summaries[i][2].replace('November', 'September')), with_(bare));
+  // Nor is a text far longer than any of theirs quoted, also when it is about the release.
+  assert.deepEqual(await listed(i => summaries[i][2] + ' And more.'.repeat(90)), with_(bare));
 });
 
 // L's W89: one of the BEA's two pages proves nothing about the other.
