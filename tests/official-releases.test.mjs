@@ -141,10 +141,13 @@ test('US: the Census Bureau\'s words stand under the statistic and the month tha
     previous: withRecord(DEC23), now: DEC24})).items.map(({name, text}) => [name, text]));
   const with_ = change => Object.fromEntries(summaries.map(([name], i) => [name, change(i)])), bare = i => summaries[i][0] + ', November 2026: released; see the publisher\'s page for the figures.';
   assert.deepEqual(await listed(i => summaries[i][2]), with_(i => summaries[i][2]));
-  assert.deepEqual(await listed(i => summaries[i][2].replace('deficit', 'surplus')), with_(i => summaries[i][2].replace('deficit', 'surplus')));
-  // The words of every other statistic, and its own words on another month.
+  for (const change of [words => words.replace('deficit', 'surplus'), words => words.replace("nation's", 'nation’s').replace('U.S. retail', 'Advance estimates of U.S. retail')]) {
+    assert.deepEqual(await listed(i => change(summaries[i][2])), with_(i => change(summaries[i][2])), change.toString());
+  }
+  // The words of every other statistic, its own words on another month, or on that one first, and the same for a territory.
   for (let shift = 1; shift < summaries.length; shift++) assert.deepEqual(await listed(i => summaries[(i + shift) % summaries.length][2]), with_(bare), 'shift ' + shift);
-  for (const change of [words => words.replace('November', 'September'), words => words.replace(/November(?: 2026)?/, 'November 2025'), words => 'After a weak October, ' + words]) {
+  for (const change of [words => words.replace('November', 'September'), words => words.replace(/November(?: 2026)?/, 'November 2025'),
+    words => words.replace('November', 'October').replace(/\.$/, ', against November 2026.'), words => 'Puerto Rico: ' + words]) {
     assert.deepEqual(await listed(i => change(summaries[i][2])), with_(bare), change.toString());
   }
   assert.deepEqual(await listed(i => summaries[i][2].replace(/November(?: 2026)?/, 'November 2026')), with_(i => summaries[i][2].replace(/November(?: 2026)?/, 'November 2026')));
