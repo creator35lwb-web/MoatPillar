@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {newsPresentation, verificationPresentation} from '../docs/dashboard-state.mjs';
 import {validateDashboardData} from '../.github/scripts/validate-dashboard-data.mjs';
-import {briefWith, china, follow, listing, refused, releasePage, us} from './helpers/releases.mjs';
+import {briefWith, china, follow, item, listing, refused, releasePage, us} from './helpers/releases.mjs';
 import {groundTruth, pipeline, runNode, validAnalysis} from './helpers/n8n.mjs';
 
 // W76 and W77. On 2026-12-28 Google News refused the China edition's request: the brief had no headlines, did not say
@@ -246,16 +246,16 @@ test('US: the backup source of CAPE is credited in place of multpl.com', () => {
 });
 
 test('a release sentence is text, never markup, and without a page of the publisher\'s neither the post nor the page has its figures', async () => {
-  const text = INCOME.text.replace('Personal income increased', 'Output &amp; income &#8211; up "a lot"'), from = path => fetchUs({income: {...INCOME, text, path}});
-  const {message, payload} = briefWith('US', (await from(INCOME.path)).data);
-  assert.ok(message.includes('• Output &amp; income – up "a lot" $1.0 billion (0.1 percent at a monthly rate) in August. <a href="https://www.bea.gov/news/2026/income">BEA, Sep 9</a>\n\n'));
-  assert.deepEqual([payload.officialReleases.items[0].text, contractErrors('US', payload)], ['Output & income – up "a lot" $1.0 billion (0.1 percent at a monthly rate) in August.', []]);
+  const homes = item({title: 'New Home Sales', at: 'Wed, 09 Sep 2026 10:00:00 EDT', link: 'https://www.census.gov/homes', text: 'Sales of new single-family houses in August 2026 &amp; prices &#8211; up "a lot".<p><br>August 2026: 1.0% Change<br></p>'});
+  const {message, payload} = briefWith('US', (await fetchUs({feeds: {'Census Bureau': [homes]}})).data);
+  assert.ok(message.includes('• Sales of new single-family houses in August 2026 &amp; prices – up "a lot". <a href="https://www.census.gov/homes">Census Bureau, Sep 9</a>\n'));
+  assert.deepEqual([payload.officialReleases.items[0].text, contractErrors('US', payload)], ['Sales of new single-family houses in August 2026 & prices – up "a lot".', []]);
   const named = 'Personal income and spending, August 2026: released. It came without a link to the publisher\'s own page, so its figures are left out.';
   for (const path of ['javascript:alert(1)', 'https://example.org/news/income', '']) {
-    const unproven = briefWith('US', (await from(path)).data), [shown] = newsPresentation(unproven.payload).items;
+    const unproven = briefWith('US', (await fetchUs({income: {...INCOME, path}})).data), [shown] = newsPresentation(unproven.payload).items;
     assert.ok(unproven.message.includes('• ' + named + ' BEA, Sep 9\n\n'));
     assert.deepEqual([shown.text, shown.url, contractErrors('US', unproven.payload)], [named, null, []]);
-    assert.doesNotMatch(unproven.message + JSON.stringify(unproven.payload), /a lot|example\.org|javascript/);
+    assert.doesNotMatch(unproven.message + JSON.stringify(unproven.payload), /\$1\.0 billion|example\.org|javascript/);
     assert.match(newsPresentation(unproven.payload).hint, /with a link where the publisher gives one/, 'no link is promised');
   }
 });

@@ -98,21 +98,24 @@ const MP_RELEASES = (function () {
     'Federal Reserve': 'https://www.federalreserve.gov/feeds/press_monetary.xml',
     'Census Bureau': 'https://www.census.gov/economic-indicators/indicator.xml',
   };
-  // Which releases count, by the publisher's own title. The list keeps this order. part: what a statistic is called where
-  // the brief could settle one of a publisher's and not the other. plan: its entries in our calendar.
+  // Which releases count, by the publisher's own title. The list keeps this order. says: how its own words begin or name
+  // their subject. part: what a statistic is called where the brief could settle one of a publisher's and not the other.
+  // plan: its entries in our calendar.
   const US_SERIES = [
     {name: 'Fed policy decision', publisher: 'Federal Reserve', title: /^Federal Reserve issues FOMC statement/, statement: decision},
     {name: 'Consumer prices (CPI)', part: 'consumer prices', publisher: 'BLS', fact: 'cpiValue', month: 'cpiYear', fred: 'CPIAUCNS', url: 'https://www.bls.gov/news.release/cpi.nr0.htm'},
     {name: 'Unemployment', part: 'unemployment', publisher: 'BLS', fact: 'unemploymentValue', month: 'unemploymentYear', fred: 'UNRATE', url: 'https://www.bls.gov/news.release/empsit.nr0.htm'},
-    {name: 'GDP', part: 'GDP', publisher: 'BEA', page: 'https://www.bea.gov/data/gdp/gross-domestic-product', plan: 'us-gdp-', title: /^(?:GDP|Gross Domestic Product)\b.* Estimate\)/},
+    {name: 'GDP', part: 'GDP', publisher: 'BEA', page: 'https://www.bea.gov/data/gdp/gross-domestic-product', plan: 'us-gdp-', title: /^(?:GDP|Gross Domestic Product)\b.* Estimate\)/,
+      says: /^Real (?:gross domestic product|GDP)(?: \(GDP\))? (in|de)creased at an annual rate of (less than )?([\d.]+) percent in the (\w+) quarter(?: of (\d{4}))?$/},
     {name: 'Personal income and spending', part: 'personal income', publisher: 'BEA', page: 'https://www.bea.gov/data/income-saving/personal-income', title: /^Personal Income and Outlays/,
+      says: /^Personal income (in|de)creased (?:(?:less than )?\$[\d.,]+ \w+ \()?(less than )?([\d.]+) percent(?: at a monthly rate\))? in (\w+)(?: (\d{4}))?$/,
       also: /personal consumption expenditures \(PCE\) (?:in|de)creased (?:less than )?\$[\d.,]+ [a-z]+ \([^)]*\)/},
-    {name: 'Retail sales', publisher: 'Census Bureau', title: /^Advance Monthly Sales for Retail/},
-    {name: 'Trade in goods and services', publisher: 'Census Bureau', title: /^U\.S\. International Trade in Goods and Services/},
-    {name: 'Durable goods orders', publisher: 'Census Bureau', title: /^Advance Monthly Manufacturers/},
-    {name: 'Housing starts', publisher: 'Census Bureau', title: /^New Residential Construction/},
-    {name: 'New home sales', publisher: 'Census Bureau', title: /^New Home Sales/},
-    {name: 'Trade in goods, advance figure', publisher: 'Census Bureau', title: /^Advance U\.S\. International Trade in Goods/},
+    {name: 'Retail sales', publisher: 'Census Bureau', title: /^Advance Monthly Sales for Retail/, says: /retail and food services sales/},
+    {name: 'Trade in goods and services', publisher: 'Census Bureau', title: /^U\.S\. International Trade in Goods and Services/, says: /trade (?:deficit|surplus) in goods and services/},
+    {name: 'Durable goods orders', publisher: 'Census Bureau', title: /^Advance Monthly Manufacturers/, says: /orders for manufactured durable goods/},
+    {name: 'Housing starts', publisher: 'Census Bureau', title: /^New Residential Construction/, says: /housing starts/},
+    {name: 'New home sales', publisher: 'Census Bureau', title: /^New Home Sales/, says: /new single-family houses/},
+    {name: 'Trade in goods, advance figure', publisher: 'Census Bureau', title: /^Advance U\.S\. International Trade in Goods/, says: /advance international trade (?:deficit|surplus) in goods/},
     {name: 'Fed meeting minutes', publisher: 'Federal Reserve', title: /^Minutes of the Federal Open Market Committee/},
   ];
 
@@ -120,18 +123,6 @@ const MP_RELEASES = (function () {
     const tag = (block, name) => (block.split('<' + name + '>')[1] ?? '').split('</' + name + '>')[0].replace('<![CDATA[', '').replace(']]>', '').trim();
     return String(xml ?? '').split(/<item[\s>]/).slice(1).map(block => ({title: plain(tag(block, 'title')), link: tag(block, 'link'),
       description: tag(block, 'description'), published: tag(block, 'pubDate')}));
-  }
-
-  // The publisher's words, or null. The Census Bureau's summary ends where its table begins. The BEA's first sentence is
-  // kept without a quarter's list of months and its closing "according to … released today by …"; "U.S." does not end it.
-  function quote(item, series) {
-    if (series.publisher === 'Federal Reserve') return item.title + '.';
-    const summary = plain(item.description.replace(/^<p>/, '').split(/<p>|<\/p>/)[0]).replaceAll(/[*°]/g, '');
-    if (series.publisher === 'Census Bureau' || !summary) return summary || null;
-    const sentence = summary.split(/(?<!U\.S)\. /)[0].replace(/\.$/, '').replace(/ \(\w+, \w+, and \w+\)/, '')
-      .replace(/,? according to (?:the (\w+ estimate)|\w+) released today by .*$/, (_, estimate) => (estimate ? ' (' + estimate + ')' : ''));
-    const more = series.also?.exec(plain(item.description))?.[0];
-    return sentence + (more ? '; ' + more : '') + '.';
   }
 
   // "3rd Quarter 2026, third estimate" from a title of the BEA; the Census Bureau's table starts with its month.
@@ -142,6 +133,14 @@ const MP_RELEASES = (function () {
     if (!span) return {};
     const [, estimate] = /\((\w+ Estimate)\)/.exec(title) ?? [];
     return {period: [span, estimate?.toLowerCase()].filter(Boolean).join(', '), ended: lastDay(Number(year), quarter ? quarter * 3 : MONTHS.indexOf(month) + 1)};
+  }
+
+  // The words of a feed's entry, or null. A right title proves nothing about the words below it, so they count only where
+  // they name the statistic and the month (W90). The Census Bureau's summary ends where its table begins.
+  function feedWords({title, description}, {publisher, says}, {period}) {
+    if (publisher === 'Federal Reserve') return title + '.';
+    const words = plain(description.replace(/^<p>/, '').split(/<p>|<\/p>/)[0]).replaceAll(/[*°]/g, '');
+    return period && says.test(words) && words.includes(period.split(' ')[0]) ? words : null;
   }
 
   // The statement's own words. Until its page is read, the release goes by its title.
@@ -155,8 +154,9 @@ const MP_RELEASES = (function () {
     const events = [];
     for (const item of feedItems(xml)) {
       const series = US_SERIES.find(row => row.publisher === publisher && row.title?.test(item.title));
-      if (series) events.push(release(series, feedPeriod(publisher, item), feedTime(item.published),
-        {text: quote(item, series), url: item.link}));
+      if (!series) continue;
+      const about = feedPeriod(publisher, item);
+      events.push(release(series, about, feedTime(item.published), {text: feedWords(item, series, about), url: item.link}));
     }
     return datable(events);
   }
@@ -179,13 +179,22 @@ const MP_RELEASES = (function () {
     return {title: plain(part('<h2 class="panel-title">', '</h2>')), link: path && 'https://www.bea.gov' + path, text: part('<p>', '</p>'), day, next: dayOf('Next'),
       tile: [...part('<tr class="item-fact-row">', '</tr>').matchAll(/field--item">([^<]+)</g)].map(([, words]) => plain(words))};
   }
-  // The words under a title must be about the same period and the same estimate, where they name one.
-  const QUARTERS = ['first', 'second', 'third', 'fourth'];
-  function sameSubject(title, words) {
-    const [, quarter, month, year] = US_PERIOD.exec(title) ?? [], [, estimate] = /\((\w+) Estimate\)/.exec(title) ?? [];
-    const [, spoken, of] = /\b(first|second|third|fourth) quarter of (\d{4})/.exec(words) ?? [], [, within] = new RegExp(String.raw`\bin (${MONTHS.join('|')})\b`).exec(words) ?? [];
-    const [, stage] = /\bthe (\w+) estimate released\b/.exec(words) ?? [];
-    return (!spoken || (spoken === QUARTERS[quarter - 1] && of === year)) && (!within || !month || within === month) && (!stage || stage === estimate?.toLowerCase());
+  // The words under a title, or null: the release is then listed without them. The BEA opens its releases on states and
+  // counties much alike, so only the sentence counts that it writes on this statistic for the whole country, about the
+  // period and the estimate of the title, and with the rate on the page beside it where one can be read (W90). It is kept
+  // without a quarter's list of months and its closing "according to … released today by the U.S. Bureau …". A second
+  // figure is taken from the sentence after it, unless that one names a period of its own.
+  const QUARTERS = ['first', 'second', 'third', 'fourth'], A_PERIOD = new RegExp(String.raw`\b(?:${MONTHS.join('|')}|quarter|\d{4})\b`);
+  function beaWords({says, also}, {title, text, tile}) {
+    const [first, second = ''] = plain(text).replaceAll(/(?<=\() | (?=\))/g, '').split(/(?<!U\.S)\. /);
+    const [opening, closing] = first.replace(/\.$/, '').replace(/ \(\w+, \w+, and \w+\)/, '').split(/,? according to /);
+    const [, way, less, rate, span, year] = says.exec(opening) ?? [], [, quarter, month, of] = US_PERIOD.exec(title) ?? [];
+    const estimate = /\((\w+) Estimate\)/.exec(title)?.[1].toLowerCase(), stage = /^the (\w+) estimate /.exec(closing)?.[1];
+    if (!span || span !== (QUARTERS[quarter - 1] ?? month) || (year ?? of) !== of || (stage ?? estimate) !== estimate) return null;
+    const beside = Number.parseFloat(tile[1]), said = less ? 0 : Number((way === 'de' ? '-' : '') + rate);
+    if (!Number.isNaN(beside) && beside !== said) return null;
+    const more = A_PERIOD.test(second) ? null : also?.exec(second)?.[0];
+    return opening + (stage ? ' (' + stage + ' estimate)' : '') + (more ? '; ' + more : '') + '.';
   }
   // A release's own page repeats its title and names its hour: "EMBARGOED UNTIL RELEASE AT 8:30 a.m. EST, Wednesday,
   // December 23, 2026". Null: it is the page of another release, or of another day. Two pages may set a comma differently.
@@ -222,8 +231,8 @@ const MP_RELEASES = (function () {
   // an hour, when the day is over in New York. Until then it is held, on no record, and tried again in the next brief.
   async function beaRelease(series, run) {
     const {text, calendar, record, now} = run, card = beaPage(await text(series.page)), plans = plansOf(series, calendar), held = {events: [], issue: {kind: 'held'}};
-    const event = release(series, feedPeriod('BEA', card), dated(card.day, NEW_YORK), {url: card.link, text: quote({description: card.text}, series)});
-    if (!series.title.test(card.title) || !event.period || !sameSubject(card.title, plain(card.text))) throw new Error('the page does not show a release of this statistic');
+    const event = release(series, feedPeriod('BEA', card), dated(card.day, NEW_YORK), {url: card.link, text: beaWords(series, card)});
+    if (!series.title.test(card.title) || !event.period) throw new Error('the page does not show a release of this statistic');
     if (event.from > now) return held;
     if (isNew(event, {...record, now})) {
       const hour = await hourFound(event, card, plans, run);

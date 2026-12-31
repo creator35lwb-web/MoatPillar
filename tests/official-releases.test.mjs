@@ -18,7 +18,7 @@ const before = (generatedAt, cpi = 'Oct 2026', jobs = 'Oct 2026') =>
 // 23 December 2026 in the publishers' own form, and the briefs around it. The BEA's figures are made up.
 const RELEASED = 'Wed, 23 Dec 2026 08:30:00 EST';
 const DEC23 = '2026-12-23T13:02:00.000Z', DEC24 = '2026-12-24T13:01:00.000Z', DEC25 = '2026-12-25T13:01:00.000Z', DEC26 = '2026-12-26T13:01:00.000Z';
-const INCOME = {title: 'Personal Income and Outlays, November 2026', released: 'December 23, 2026', path: '/news/2026/personal-income-and-outlays-november-2026',
+const INCOME = {title: 'Personal Income and Outlays, November 2026', released: 'December 23, 2026', path: '/news/2026/personal-income-and-outlays-november-2026', tiles: [['November 2026', '+0.4%'], ['October 2026', '+0.8%']],
   text: 'Personal income increased $90.0 billion (0.4 percent at a monthly rate) in November, according to estimates released today by the U.S. Bureau of Economic Analysis (BEA). '
     + 'Disposable personal income (DPI)—personal income less personal current taxes—increased $80.0 billion (0.4 percent), and personal consumption expenditures (PCE) increased $70.5 billion (0.3 percent).'};
 const GDP = {title: 'GDP (Third Estimate), Industries, Corporate Profits, State GDP, and State Personal Income, 3rd Quarter 2026', released: 'December 23, 2026',
@@ -89,8 +89,57 @@ test('US: the national GDP release is found under every title it has had, and an
   }
   const year = await us({gdp: {...GDP, title: 'GDP (Advance Estimate), 4th Quarter and Year 2025', released: 'February 20, 2026', text}, previous: withRecord('2026-02-20T13:01:00Z', {since: '2026-01-01T13:00:00.000Z'}), now: '2026-02-21T13:01:00Z'});
   assert.deepEqual(news(year).items.map(({period}) => period), ['4th Quarter and Year 2025, advance estimate']);
-  const words = 'Real GDP in the U.S. economy increased 2.1 percent, according to the advance estimate released today by the U.S. Bureau of Economic Analysis. More follows.';
-  assert.deepEqual(sentences(await us({gdp: {...GDP, title: titles[0][0], text: words}, previous: withRecord(DEC23), now: DEC24})), ['Real GDP in the U.S. economy increased 2.1 percent (advance estimate).']);
+});
+
+// L's W90: a right title proves nothing about the words below it.
+test('US: words that are not about the release are left out, and it is listed without them', async () => {
+  const bare = about => about + ': released; see the publisher\'s page for the figures.', given = {gdp: GDP, income: INCOME};
+  const said = async (page, text, more) => sentences(await us({...given, [page]: {...given[page], text, ...more}, previous: withRecord(DEC23), now: DEC24}))[page === 'gdp' ? 0 : 1];
+  // The other statistic, other places, another period or estimate, another rate than the one beside it, and no rate.
+  const foreign = {
+    gdp: [INCOME.text, 'Real gross domestic product (GDP) increased in 2,131 counties, decreased in 947 counties, and was unchanged in 37 counties in 2025.', 'Real gross domestic product (GDP) for Guam increased 5.1 percent in 2022.',
+      'Guam: ' + GDP.text, GDP.text.replace('third quarter', 'second quarter'), GDP.text.replace('third quarter of 2026', 'second quarter'), GDP.text.replace('of 2026', 'of 2025'), GDP.text.replace('third estimate', 'second estimate'),
+      GDP.text.replace('3.1 percent', '2.6 percent'), GDP.text.replace('increased at', 'decreased at'), 'Real GDP increased.', ''],
+    income: [GDP.text, 'Personal income increased 6.0 percent in the metropolitan portion of the United States and 4.7 percent in the nonmetropolitan portion.', 'Personal income, in current dollars, increased in 49 states in November.',
+      'Personal income increased 0.4 percent in 2026.', 'Personal income increased 0.4 percent in November in Texas.', INCOME.text.replace('in November', 'in October'), INCOME.text.replace('in November', 'in November 2025'), INCOME.text.replace('0.4 percent at', '0.2 percent at'), INCOME.text.replace('increased $90.0', 'decreased $90.0')],
+  };
+  const about = {gdp: 'GDP, 3rd Quarter 2026, third estimate', income: 'Personal income and spending, November 2026'};
+  for (const [page, texts] of Object.entries(foreign)) for (const text of texts) assert.equal(await said(page, text), bare(about[page]), text);
+  // The publisher's own forms, word for word.
+  const PCE = '; personal consumption expenditures (PCE) increased $70.5 billion (0.3 percent).', DROP = 'Personal income decreased less than $0.1 billion (less than 0.1 percent at a monthly rate) in November';
+  for (const [page, text, words, tile] of [
+    ['gdp', 'Real gross domestic product increased at an annual rate of 3.1 percent in the third quarter.', 'Real gross domestic product increased at an annual rate of 3.1 percent in the third quarter.'],
+    ['gdp', GDP.text.replace('(GDP)', '(<b>GDP</b>)').replace('increased at', 'decreased at'), 'Real gross domestic product (GDP) decreased at an annual rate of 3.1 percent in the third quarter of 2026 (third estimate).', '-3.1%'],
+    ['gdp', GDP.text.replace('3.1 percent', '2.6 percent'), 'Real gross domestic product (GDP) increased at an annual rate of 2.6 percent in the third quarter of 2026 (third estimate).', 'n/a'],
+    ['income', 'Personal income increased 0.4 percent in November.', 'Personal income increased 0.4 percent in November.'],
+    ['income', INCOME.text.replace('in November', 'in November 2026'), 'Personal income increased $90.0 billion (0.4 percent at a monthly rate) in November 2026' + PCE],
+    ['income', DROP + '.', DROP + '.', '-0.0%'], ['income', DROP + '.', bare(about.income), '+0.4%'],
+    // The second figure is for the same month, or for one that the words name.
+    ['income', INCOME.text.replace('Disposable', 'In October, disposable'), 'Personal income increased $90.0 billion (0.4 percent at a monthly rate) in November.'],
+  ]) assert.equal(await said(page, text, tile && {tiles: [['Newest', tile]]}), words, text);
+  // Each quarter goes by its own name.
+  for (const [ordinal, name, released, now] of [['1st', 'first', 'April 29, 2026', '2026-04-30'], ['2nd', 'second', 'July 30, 2026', '2026-07-31'], ['3rd', 'third', 'October 29, 2026', '2026-10-30'], ['4th', 'fourth', 'January 28, 2027', '2027-01-29']]) {
+    const year = ordinal === '4th' ? ' and Year 2026' : ' 2026', text = 'Real GDP increased at an annual rate of 3.1 percent in the ' + name + ' quarter of 2026.';
+    const run = await us({gdp: {...GDP, title: 'GDP (Advance Estimate), ' + ordinal + ' Quarter' + year, released, text}, previous: withRecord(released + ' 12:00 UTC', {since: '2026-01-01T13:00:00.000Z'}), now: now + 'T13:01:00Z'});
+    assert.equal(news(run).items.find(release => release.name === 'GDP').text, text);
+  }
+});
+
+test('US: the Census Bureau\'s words stand under the statistic and the month that they name', async () => {
+  const summaries = [['Retail sales', 'Advance Monthly Sales for Retail and Food Services', 'U.S. retail and food services sales for November 2026 were $700.0 billion, virtually unchanged (+/-0.4 percent) from the previous month.'],
+    ['Trade in goods and services', 'U.S. International Trade in Goods and Services', 'The nation\'s international trade deficit in goods and services increased to $90.0 billion in November from $80.0 billion in October (revised), as imports increased more than exports.'],
+    ['Durable goods orders', 'Advance Monthly Manufacturers\' Shipments, Inventories, and Orders', 'New orders for manufactured durable goods in November decreased $5.0 billion or 1.6 percent to $300.0 billion.'],
+    ['Housing starts', 'New Residential Construction', 'Privately-owned housing starts in November 2026 were at a seasonally adjusted annual rate of 1,200,000.'],
+    ['New home sales', 'New Home Sales', 'Sales of new single-family houses in November 2026 were at a seasonally adjusted annual rate of 600,000.'],
+    ['Trade in goods, advance figure', 'Advance U.S. International Trade in Goods', 'The advance international trade deficit in goods increased to $100.0 billion in November from $90.0 billion in October as exports decreased and imports increased.']];
+  const listed = async wordsOf => Object.fromEntries(news(await us({feeds: {'Census Bureau': summaries.map(([name, title], i) => item({title, at: RELEASED, text: wordsOf(i) + '<p><br>November 2026: 1.0% Change<br></p>'}))},
+    previous: withRecord(DEC23), now: DEC24})).items.map(({name, text}) => [name, text]));
+  const with_ = change => Object.fromEntries(summaries.map(([name], i) => [name, change(i)])), bare = i => summaries[i][0] + ', November 2026: released; see the publisher\'s page for the figures.';
+  assert.deepEqual(await listed(i => summaries[i][2]), with_(i => summaries[i][2]));
+  assert.deepEqual(await listed(i => summaries[i][2].replace('deficit', 'surplus')), with_(i => summaries[i][2].replace('deficit', 'surplus')));
+  // The words of every other statistic, and its own words on another month.
+  for (let shift = 1; shift < summaries.length; shift++) assert.deepEqual(await listed(i => summaries[(i + shift) % summaries.length][2]), with_(bare), 'shift ' + shift);
+  assert.deepEqual(await listed(i => summaries[i][2].replace('November', 'September')), with_(bare));
 });
 
 // L's W89: one of the BEA's two pages proves nothing about the other.
@@ -98,12 +147,10 @@ test('US: the BEA\'s two pages are read, judged and named one by one', async () 
   const given = {gdp: GDP, income: INCOME}, on = (change, more) => us({...given, ...change, previous: withRecord(DEC23), now: DEC24, ...more});
   const names = {gdp: 'GDP', income: 'Personal income and spending'}, parts = {gdp: 'GDP', income: 'personal income'};
   for (const [page, other] of [['gdp', 'income'], ['income', 'gdp']]) {
-    // Refused, no page, nothing at all, no day, another form of the day, no period, a period that is not over, words about
-    // another period or estimate, and the page of the other statistic.
+    // Refused, no page, nothing at all, no day, another form of the day, no period, a period that is not over, and the page
+    // of the other statistic.
     const answers = [refused, '<!doctype html><title>Before you continue</title>', '', ...['soon', '23 December 2026', 'Smarch 23, 2026'].map(released => ({...given[page], released, next: 'January 28, 2027'})),
-      {...given[page], title: given[page].title.replace(/(?:November|3rd Quarter) 2026/, 'data tables')}, {...given[page], title: given[page].title.replace('2026', '2027'), text: ''},
-      {...given[page], text: given[page].text.replace('in November', 'in October').replace('third quarter of 2026', 'second quarter of 2026')}, given[other]];
-    if (page === 'gdp') answers.push({...GDP, text: GDP.text.replace('third estimate', 'second estimate')}, {...GDP, text: GDP.text.replace('quarter of 2026', 'quarter of 2025')});
+      {...given[page], title: given[page].title.replace(/(?:November|3rd Quarter) 2026/, 'data tables')}, {...given[page], title: given[page].title.replace('2026', '2027')}, given[other]];
     for (const answer of answers) {
       const run = await on({[page]: answer}), report = news(run), what = page + ': ' + JSON.stringify(answer).slice(0, 90);
       assert.deepEqual([report.items.map(({name}) => name), report.status, report.checked, report.gaps, report.notes],
