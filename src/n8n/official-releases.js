@@ -189,7 +189,7 @@ const MP_RELEASES = (function () {
     const dayOf = label => dayIn(new RegExp('<strong>' + label + String.raw` [Rr]elease:</strong>(?:&nbsp;|\s)*([A-Z][a-z]+ \d{1,2}, \d{4})`).exec(card)?.[1]);
     const day = dayOf('Current'), [, path = ''] = /href="(\/news\/[^"\s]+)"/.exec(card) ?? [], title = plain(part('<h2 class="panel-title">', '</h2>'));
     if (!day) throw new Error('the page does not show its newest release');
-    return {title, period: feedPeriod('BEA', {title}).period, link: path && 'https://www.bea.gov' + path, text: part('<p>', '</p>'), day, next: dayOf('Next'),
+    return {title, period: feedPeriod('BEA', {title}).period, link: path && 'https://www.bea.gov' + path, text: plain(part('<p>', '</p>')), day, next: dayOf('Next'),
       tile: [...part('<tr class="item-fact-row">', '</tr>').matchAll(/field--item">([^<]+)</g)].map(([, words]) => plain(words))};
   }
   // The words under a title, or null: the release is then listed without them. The BEA opens its releases on states and
@@ -199,7 +199,7 @@ const MP_RELEASES = (function () {
   // figure is taken from the sentence after it, unless that one names a period of its own.
   const QUARTERS = ['first', 'second', 'third', 'fourth'], A_PERIOD = new RegExp(String.raw`\b(?:${MONTHS.join('|')}|quarter|\d{4})\b`);
   function beaWords({says, also}, {title, text, tile}) {
-    const [first, second = ''] = plain(text).replaceAll(/(?<=\() | (?=\))/g, '').split(/(?<!U\.S)\. /);
+    const [first, second = ''] = text.replaceAll(/(?<=\() | (?=\))/g, '').split(/(?<!U\.S)\. /);
     const [opening, closing] = first.replace(/\.$/, '').replace(/ \(\w+, \w+, and \w+\)/, '').split(/,? according to /);
     const [, way, less, rate, span, year] = says.exec(opening) ?? [], [, quarter, month, of] = US_PERIOD.exec(title) ?? [];
     const estimate = /\((\w+) Estimate\)/.exec(title)?.[1].toLowerCase(), stage = /^the (\w+) estimate\b/.exec(closing)?.[1];

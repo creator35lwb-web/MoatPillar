@@ -66,13 +66,13 @@ function stressIndex(csv, now) {
 const GDP_LABELS = { adv: 'advance', ini: 'initial', '2nd': 'second', upd: 'updated', '3rd': 'third' };
 function growthOf({ period, tile: [name, value] = [], text, link }) {
   const [, quarter, year, label] = /^Q([1-4]) (\d{4})\b(?: \((\w{3}))?/.exec(name) ?? [], change = usable(String(value).replace(/[−–]/, '-').replace('%', ''), -50, 50);
-  const [, stated] = / at an annual rate of (\d+(?:\.\d+)?) percent/.exec(text) ?? [];
+  const [, way, stated] = / (in|de)creased at an annual rate of (\d+(?:\.\d+)?) percent/.exec(text) ?? [];
   const [, titled, of, estimate] = /^([1-4])\w\w Quarter(?: and Year)? (\d{4})(?:, (\w+) estimate)?$/.exec(period) ?? [];
   const labelled = GDP_LABELS[label?.toLowerCase()], [, told = estimate] = / according to the (\w+) estimate\b/.exec(text) ?? [];
   if (!quarter) throw new Error('its quarter could not be read');
   if (titled !== quarter || of !== year) throw new Error('its page is about two different quarters');
   if (labelled ? labelled !== estimate : !stated || told !== estimate) throw new Error('its page does not show the figure of this estimate');
-  if (stated && Number(stated) !== Math.abs(change)) throw new Error('its page gives two different figures');
+  if (stated && Number(stated) * (way === 'de' ? -1 : 1) !== change) throw new Error('its page gives two different figures');
   return { at: year + '-Q' + quarter, value: change, ...(estimate ? { estimate } : {}), ...(link ? { page: link } : {}) };
 }
 

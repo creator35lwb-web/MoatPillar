@@ -130,6 +130,10 @@ test('GDP: the page gives it twice, and only a figure that both agree on is used
   }
   // Without a link on the card the figure stands, and has no page of its own.
   assert.deepEqual(await figure('US', 'gdp', {gdp: beaCard({...card, path: '', tiles: [['Q3 2026 (3rd)', '+3.1%']], text: ''})}), {at: '2026-Q3', value: 3.1, estimate: 'third'});
+  // A rate without its minus sign, or with one too many, is not the one that the words give, however these are set.
+  for (const [rate, verb] of [['+3.1%', 'decreased'], ['3.1%', 'decreased'], ['-3.1%', 'increased']]) for (const set of [text => text, text => text.replace('annual rate', 'annual\n   rate'), text => text.replace('3.1 percent', '<b>3.1</b>&nbsp;percent')]) {
+    await missing('US', 'GDP', gdp(['Q3 2026 (3rd)', rate], set(words(verb, '3.1'))), /^its page gives two different figures$/);
+  }
   for (const [changes, reason] of [[gdp(['Q3 2026 (3rd)', '+3.1%'], words('increased', '3.4')), /^its page gives two different figures$/], [gdp(['2026', '+3.1%'], words('increased', '3.1')), /^its quarter could not be read$/],
     [gdp(['Q2 2026 (3rd)', '+3.1%'], words('increased', '3.1')), /^its page is about two different quarters$/], [gdp(['Q3 2025 (3rd)', '+3.1%'], ''), /^its page is about two different quarters$/],
     [gdp(['Q3 2026 (3rd)', '+3.1%'], '', 'GDP (Third Estimate), data tables'), /^its page is about two different quarters$/],
