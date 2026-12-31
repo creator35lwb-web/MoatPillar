@@ -18,7 +18,8 @@ const MP_RELEASES = (function () {
   const BUREAU = 'National Bureau of Statistics';
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const MONTH = /^[A-Z][a-z]{2} \d{4}$/;   // a month on record, "Nov 2026"
-  const monthOf = at => MONTHS[Number(at.slice(5)) - 1].slice(0, 3) + ' ' + at.slice(0, 4);   // from "2026-11"
+  const spelledOut = at => MONTHS[Number(at.slice(5)) - 1] + ' ' + at.slice(0, 4);   // "November 2026" from "2026-11"
+  const monthOf = at => spelledOut(at).replace(/(?<=^...)\w+/, '');
   const twoFigures = number => String(number).padStart(2, '0');
   const known = value => value !== undefined && value !== null && value !== '' && value !== 'N/A';
   const iso = time => new Date(time).toISOString();
@@ -218,8 +219,8 @@ const MP_RELEASES = (function () {
     return wordsOnly(words).includes(wordsOnly(title)) && dayIn(on) === day ? inNewYork(day, clock) : null;
   }
   // The releases of this kind that our calendar plans. `at` is what an entry's name adds: a day, or the month it is about.
-  const plansOf = ({plan}, calendar) => (plan && Array.isArray(calendar?.events) ? calendar.events : []).filter(event => String(event?.id).startsWith(plan))
-    .map(({id, utc}) => ({at: id.slice(plan.length), time: Date.parse(utc)})).filter(({time}) => !Number.isNaN(time)).map(one => ({...one, day: timed(one.time, NEW_YORK).day}));
+  const plansOf = ({plan, publisher}, calendar) => (plan && Array.isArray(calendar?.events) ? calendar.events : []).filter(event => String(event?.id).startsWith(plan))
+    .map(({id, utc}) => ({at: id.slice(plan.length), time: Date.parse(utc)})).filter(({at, time}) => endOf(at) > 0 && time > 0).map(one => ({...one, day: timed(one.time, publisher ? NEW_YORK : SHANGHAI).day}));
   const firstDay = plans => plans.map(({day}) => day).sort((a, b) => a.localeCompare(b))[0];
   // The first day on which a newer release than the one shown was due, by the page's own word or by our calendar. The
   // page names no hour. Nearly every release comes out at 8:30. A plan never proves a release. It can prove a gap.
@@ -273,15 +274,16 @@ const MP_RELEASES = (function () {
   // department's schedule, which our calendar keeps, says only when it was due. So the list names the planned day as one,
   // and claims no other (W90). The line repeats no figure: it stands under Economy.
   const monthEnd = month => lastDay(Number(month.slice(-4)), MONTHS.findIndex(name => name.startsWith(month.slice(0, 3))) + 1);
-  // What the department has planned for one of its figures, from the last month settled on: by our calendar, and by the
+  // What the publisher has planned for one of its figures, from the last month settled on: by our calendar, and by the
   // record where the calendar cannot tell. It can be out of reach, and it drops a plan a week after its day. A plan that
   // it should still have, and has not, was taken back.
   function plansFor(series, {calendar, record, now}) {
     const listed = plansOf(series, calendar), silent = !Array.isArray(calendar?.events) || !calendar.events.length, settled = record.months[series.name];
-    const kept = plansOf({plan: series.name + '|'}, {events: Object.entries(record.plans).map(([id, utc]) => ({id, utc}))})
+    const kept = plansOf({...series, plan: series.name + '|'}, {events: Object.entries(record.plans).map(([id, utc]) => ({id, utc}))})
       .filter(({at, time}) => (silent || now - time > 7 * DAY) && !listed.some(plan => plan.at === at));
     return [...listed, ...kept].filter(({at}) => !settled || endOf(at) >= monthEnd(settled));
   }
+  const onRecord = (series, plans) => plans.map(({at, time}) => [series.name + '|' + at, iso(time)]);
   // The release of a month, out by now. Until its plan is known each brief names it as one without a day, and tries
   // again: it is settled once it is listed (W90). Where no month is on record, a new release cannot be told from an old
   // one: then it is named once, or goes by its plan. where: whether the brief shows its figure.
@@ -327,20 +329,20 @@ const MP_RELEASES = (function () {
     await each('BEA', beaRelease);
     await feed('Census Bureau');
     await each('BLS', laborRelease);
-    const plans = US_SERIES.filter(({publisher}) => publisher === 'BLS').flatMap(series => plansFor(series, {...run, calendar}).map(({at, time}) => [series.name + '|' + at, iso(time)]));
+    const plans = US_SERIES.filter(({publisher}) => publisher === 'BLS').flatMap(series => onRecord(series, plansFor(series, {...run, calendar})));
     return {events, coverage, plans: Object.fromEntries(plans)};
   }
 
   // ---- China's statistics bureau ----
   // Its titles name the period, the statistic and mostly the change ("2026年1—11月份全国规模以上工业企业利润增长14.8%").
-  // Prices and the PMI are the brief's own figures, for the month the title names. For the series with a `subject`, the
-  // words the release's text uses for it, the change is read there.
+  // Prices and the PMI are the brief's own figures, for the month the title names, and our calendar has their days. For the
+  // series with a `subject`, the words the release's text uses for it, the change is read there.
   const CN_SERIES = [
     // The bureau's quarterly report on the economy; an index of the economy's new drivers has a similar title.
     {name: 'GDP', title: /^(?:国民)?经济(?!.*指数)/, quarterly: true, subject: '国内生产总值'},
-    {name: 'Consumer prices (CPI)', plural: true, title: /^居民消费价格/, figure: 'cpi'},
-    {name: 'Factory-gate prices (PPI)', plural: true, title: /^工业生产者出厂价格/, figure: 'ppi'},
-    {name: 'Manufacturing PMI', title: /^中国采购经理指数/, figure: 'pmi',
+    {name: 'Consumer prices (CPI)', plural: true, title: /^居民消费价格/, part: 'consumer prices', figure: 'cpi', plan: 'cn-cpi-ppi-'},
+    {name: 'Factory-gate prices (PPI)', plural: true, title: /^工业生产者出厂价格/, part: 'producer prices', figure: 'ppi', plan: 'cn-cpi-ppi-'},
+    {name: 'Manufacturing PMI', title: /^中国采购经理指数/, part: 'manufacturing PMI', figure: 'pmi', plan: 'cn-pmi-',
       sentence: ({value, nonMfg}, period) => 'The manufacturing PMI was ' + value.toFixed(1) + ' in ' + period
         + (nonMfg ? ', the non-manufacturing index ' + nonMfg.toFixed(1) : '') + '.'},
     {name: 'Industrial output', title: /^规模以上工业增加值/, subject: '规模以上工业增加值'},
@@ -449,14 +451,29 @@ const MP_RELEASES = (function () {
     }
     return datable(events);
   }
+  // The months of one of the brief's figures that the bureau has planned and that neither its list nor the record has.
+  function ahead(series, events, run) {
+    const {record: {shown}, now} = run, found = events.filter(event => event.series === series && event.from <= now);
+    const isOut = ({at, day}) => found.some(event => (event.period ? event.ended >= endOf(at) : event.day >= day)) || shown[series.name + '|' + spelledOut(at)] !== undefined;
+    return plansFor(series, run).filter(plan => !isOut(plan));
+  }
   // The China fetch has read the bureau's list already. One that is older than what an earlier brief had proves no quiet
-  // day either.
-  function readChina({listing, figures, record, fail}) {
-    const older = CN_SERIES.some(({figure}) => wentBack(figure, figures, record));
-    try { return {events: chinaEvents(listing, figures), coverage: [{publisher: BUREAU, issue: older ? {kind: 'older'} : null}]}; } catch (e) {
+  // day. Neither does one without a release that was due by now: it is late, or the list has fallen behind (W90). Our
+  // calendar has the days of the brief's figures. The bureau kept them for all 29 releases of 2026 that were checked.
+  async function readChina(run) {
+    const {listing, figures, record, published, fail, now} = run, calendar = await published('calendar.json', 'Release calendar');
+    let events = [], issue = CN_SERIES.some(({figure}) => wentBack(figure, figures, record)) ? {kind: 'older'} : null;
+    try { events = chinaEvents(listing, figures); } catch (e) {
       fail(BUREAU, e);
-      return {events: [], coverage: [{publisher: BUREAU, issue: {kind: 'unread'}}]};
+      issue = {kind: 'unread'};
     }
+    const own = CN_SERIES.filter(({plan}) => plan).map(series => ({series, plans: ahead(series, events, {...run, calendar})}));
+    const each = own.map(({series: {part, figure}, plans}) => {
+      const due = firstDay(plans.filter(({time}) => time <= now));
+      return {publisher: BUREAU, part, figure, issue: due ? {kind: 'due', due} : null};
+    });
+    return {events, coverage: issue ? [{publisher: BUREAU, issue}] : [...each, {publisher: BUREAU, part: 'other statistics', issue: null}],
+      plans: Object.fromEntries(own.flatMap(({series, plans}) => onRecord(series, plans)))};
   }
 
   // page: reads a release's own page. gap: the time since the brief before.
@@ -470,9 +487,9 @@ const MP_RELEASES = (function () {
   // since: when the list began. shown: each release, and the time of the brief that first listed it, or null for one
   // that came out before the list began: no brief has listed it, and none will. months: the last month settled for
   // each labour figure. The first list starts from the brief before it, which had none.
-  // days: what each brief of the last days could not settle or place, for the Weekly. plans: when the labour department
-  // had planned its releases. newest: the newest period that a brief has shown of each figure. The brief that is written
-  // from this run adds its own.
+  // days: what each brief of the last days could not settle or place, for the Weekly. plans: when the labour department,
+  // or China's bureau, had planned its releases. newest: the newest period that a brief has shown of each figure. The
+  // brief that is written from this run adds its own.
   // doubt: what came out before this time may have been listed without the record saying so, because a brief in between
   // left no file, or because a part of the record is damaged. Only without a doubt is a release called missed (W83).
   const WEEKLY = 10 * DAY;

@@ -146,6 +146,10 @@ test('the score goes with the calls of the week: from its first day to its last,
       assert.deepEqual([part(text, title).slice(1), part(text, other).slice(1)], [expected, []], date + ' ' + edition);
     }
   }
+  // A Weekly that runs late does not count what was judged after its week.
+  const judged = async day => part((await weekly({state: recordOf([old, call('2027-01-02', 'Bearish', 'hit', day)])})).text, 'US').slice(1);
+  assert.deepEqual(await judged('2027-01-03'), ['The AI\'s calls: Sat Jan 2 Bearish (not judged)', PAST[0], 'Cumulative score from Dec 23 to Dec 24: 0 of 1 calls right.']);
+  assert.deepEqual(await judged(undefined), ['The AI\'s calls: Sat Jan 2 Bearish ✅', PAST[0], 'Cumulative score: 1 of 2 calls right.'], 'a grade that lost its day is still one');
 });
 
 test('the calendar: an empty week, an old file and an unread one are told apart, and no market is named', async () => {

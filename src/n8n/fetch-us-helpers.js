@@ -59,14 +59,15 @@ function stressIndex(csv, now) {
 
 // GDP from its page at the Bureau of Economic Analysis: the change on the quarter before, as a yearly rate. The page has
 // it twice, on a tile ("Q3 2026 (3rd)", "+4.3%") and in the release's words. If the two differ, neither is used. The
-// release's title names the quarter as well, and which estimate it is ("3rd Quarter 2026, third estimate"). `page` is the
-// release's own address, which stays when a newer one takes its place.
+// release's title names the quarter as well, and which estimate it is ("3rd Quarter 2026, third estimate"): a tile that
+// names another one is still the old one. `page` is the release's own address, which stays when a newer one takes its place.
 function growthOf({ period, tile: [name, value] = [], text, link }) {
-  const [, quarter, year] = /^Q([1-4]) (\d{4})\b/.exec(name) ?? [], change = usable(String(value).replace(/[−–]/, '-').replace('%', ''), -50, 50);
+  const [, quarter, year, stage] = /^Q([1-4]) (\d{4})\b(?: \((2nd|3rd)\))?/.exec(name) ?? [], change = usable(String(value).replace(/[−–]/, '-').replace('%', ''), -50, 50);
   const [, stated] = / at an annual rate of (\d+(?:\.\d+)?) percent/.exec(text) ?? [];
   const [, titled, of, estimate] = /^([1-4])\w\w Quarter(?: and Year)? (\d{4})(?:, (\w+) estimate)?$/.exec(period) ?? [];
   if (!quarter) throw new Error('its quarter could not be read');
   if (titled !== quarter || of !== year) throw new Error('its page is about two different quarters');
+  if (stage && { '2nd': 'second', '3rd': 'third' }[stage] !== estimate) throw new Error('its page is about two different estimates');
   if (stated && Number(stated) !== Math.abs(change)) throw new Error('its page gives two different figures');
   return { at: year + '-Q' + quarter, value: change, ...(estimate ? { estimate } : {}), ...(link ? { page: link } : {}) };
 }

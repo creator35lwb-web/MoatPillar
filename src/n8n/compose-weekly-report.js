@@ -54,11 +54,12 @@ function releases(edition, brief) {
     [without.length, 'No brief on record for ' + namesOf(without) + '.'])];
 }
 
-// The calls of the week, what became of those that were due, and the score so far. The market's own change is not shown.
-// A week without a call says nothing of calls: the page keeps the record.
+// The calls of the week, what became of those that were due, and the score up to its last day: what was judged after it
+// belongs to the next one (W90). The market's own change is not shown. A week without a call says nothing of calls: the
+// page keeps the record.
 const MARK = { hit: '✅', miss: '❌', flat: '⚪ too flat to judge' };
-function called({ calls, grades }) {
-  const resultOf = new Map(grades.map(({ priorDate, result }) => [priorDate, result]));
+function called({ calls, grades: all }) {
+  const grades = all.filter(({ scoredDate }) => !(scoredDate > end)), resultOf = new Map(grades.map(({ priorDate, result }) => [priorDate, result]));
   const lines = calls.filter(({ date }) => thisWeek(date)).map(({ date, sentiment }) => weekday(date) + ' ' + esc(sentiment || 'no verdict') + ' ' + (MARK[resultOf.get(date)] ?? '(not judged)'));
   const score = grades.length ? ['🎯 ' + esc(MP_BRIEF.record({ calls: MP_BRIEF.summary(grades), now }).text)] : [];
   return lines.length ? ['The AI\'s calls: ' + lines.join(' · '), ...score] : [];

@@ -46,7 +46,7 @@ export function heading(data, { edition, now }, { fail, text }) {
 // Selected official releases (W77): the outcome, who was read and settled, who was not, the lines under the list, the
 // releases, and the record of what earlier briefs listed, which the next brief reads. In a brief of official figures (W80)
 // also why some of its own figures wait for their release, what the briefs of the last days left open, what the labour
-// department had planned, and the newest period of each figure so far.
+// department or China's bureau had planned, and the newest period of each figure so far.
 function releaseItem(item, path, { fail, keys, object, text }, ofFigures) {
   if (!object(item, path)) return;
   keys(item, ['name', 'period', 'publisher', 'from', 'published', 'text', 'url'], path);

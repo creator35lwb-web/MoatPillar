@@ -3,14 +3,14 @@
   "contractVersion": 2,
   "exportDate": "2026-09-10",
   "nodeCount": 46,
-  "workflowSha256": "df3e1b35058bc6c3d28bc4cc1e695e1ac5906eec55c658ad4c1dc70eb717a423",
+  "workflowSha256": "97c487e767c880dd9157cc36bbc74f7cea1c67f7ac0bb942e2c7079fef108c56",
   "sources": {
     "scripts/analysis-contract.txt": "e33ff2b7d09ac10dee12de79c3431daa6b9ae56c6c628748faa1bcfe9fc044ef",
     "scripts/analysis-contract-backup.txt": "cbd9ce3919c5cd72ffa355a4138005ca559bdde804486e25a5a7691ad0b8465d",
     "fetch-http.js": "03f639e1f4411bd6fe5e52261f807eb53743941573ed23ac97d8efdfb7446d15",
     "fetch-market-helpers.js": "e2f33049c1c1124add8698e3f141f3d5dde2d78263a03fe39395af02473393cd",
-    "fetch-us-helpers.js": "dad153e8405d1d2ca09f7747957921d1dbfb8d83a34b5fa9a2bb0f7fb7041108",
-    "official-releases.js": "9764b11270ad7491e81603967668028e27838cfa3160e16e38e0d847ea75d4fb",
+    "fetch-us-helpers.js": "9c70602430f9852659b8f10342835b7c8f359677b3d62f0b6734323bdef96f21",
+    "official-releases.js": "e76522a612e0732ff4e671b47afa1e5495d40cc456af270358316f8ec47ddb58",
     "fetch-all-market-data.js": "2e8c5a6596793736c3e500bb34e24391c7462157cacb9d8ebc475c35e9239afc",
     "fetch-stock-prices.js": "edbbd596f464703b22cc424d5bfe3395061511afb26fc1a942177cbe569030be",
     "long-term-reading.js": "9ef6f2debca3762ad13ca74d9ff3af393d4a5bc4a72121550791b61c465d4d45",
@@ -38,6 +38,6 @@
     "prepare-dashboard-runtime.js": "3ad9e35a71f1b4da926f7d98dc040993a8f0dac9bfa8a3f35ea0e0db48ed2f0c",
     "prepare-dashboard-data.js": "1092398e0509ca452b9565c03f3ce48af25af689309c719fff01bc1a4456a4ee",
     "prepare-dashboard-data1.js": "3b4c068ea96184bf32932154828243a2dd6d7c42e1c6a951c596fe47fcf45c9f",
-    "compose-weekly-report.js": "ceeeb40e575f41a7b8df7fe4809b8e0b1d0c364ce9319110953e7cb7fa3f54a8"
+    "compose-weekly-report.js": "3acab36befbdff6d97d5c0bb6eafb0e0d7a562db8239dc321df7d5c2c18f407a"
   }
 }

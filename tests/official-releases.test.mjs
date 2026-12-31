@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runFetch} from './helpers/fetch-node.mjs';
 import {lastBrief, publishers} from './helpers/publishers.mjs';
-import {beaOwnPage, china, feed, follow, item, laborSeries, listing, planned, refused, releasePage, us} from './helpers/releases.mjs';
+import {beaOwnPage, briefOf, china, feed, follow, item, laborSeries, listing, planned, refused, releasePage, us} from './helpers/releases.mjs';
 
 // W77. Official releases since the last brief, from the publishers to the field that the post, the page and the next
 // brief read. Every run below is the real fetch code; a brief after another reads what that one published.
@@ -577,6 +577,9 @@ test('US: the record keeps what the labour department had planned, as far as our
   assert.deepEqual([news(taken).status, news(taken).memory.plans], ['quiet', {}]);
   const moved = await us({calendar: planned('2026-11', '2026-12-16T13:30:00Z'), previous, now: DEC13});
   assert.deepEqual([news(moved).status, news(moved).memory.plans['Unemployment|2026-11']], ['quiet', '2026-12-16T13:30:00.000Z']);
+  // The day is the department's own, also for an hour at which it is over in Shanghai: by the calendar, and by the record.
+  const evening = {calendar: planned('2026-11', '2026-12-10T18:00:00Z')}, noon = await us({...evening, previous: withRecord('2026-12-09T13:01:00.000Z'), now: DEC10});
+  for (const answer of [evening, {calendar: refused}]) assert.deepEqual(news(await us({...answer, previous: follow(noon, DEC10), now: DEC11})).notes.at(-1), 'Due on Dec 10, but not found at the publisher yet: BLS.');
   // So it is once the first day is long past.
   const later = news(await us({calendar: planned('2026-11', '2026-12-16T13:30:00Z'), previous: {...previous, generatedAt: '2026-12-18T13:01:00.000Z'}, now: '2026-12-19T13:01:00.000Z'}));
   assert.deepEqual([later.pending, later.notes.at(-1), later.memory.plans['Unemployment|2026-11']], [late, 'Due on Dec 16, but not found at the publisher yet: BLS.', '2026-12-16T13:30:00.000Z']);
@@ -885,6 +888,77 @@ test('China: a list that could not be read on the first day loses nothing', asyn
   const undated = listing(PROFITS, ['2026-05-18', '2026年1—4月份社会消费品零售总额增长1.9%']).replace('2026-12-27', '');
   const gap = await china({pages: [undated], previous: withRecord(FRIDAY), now: MONDAY});
   assert.deepEqual([news(gap).status, news(gap).notes[1]], ['partial', 'Left out, without a readable date or period: Profits at larger industrial firms.']);
+});
+
+// Our calendar has the days of the bureau's prices and of its PMI, so a list without one that was due is no quiet day.
+const PRICES_DAY = '2026-12-09T08:31:00.000Z', DAY_BEFORE = '2026-12-08T08:31:00.000Z', DAY_AFTER = '2026-12-10T08:31:00.000Z';
+const planOf = (id, utc) => ({id, utc}), PMI_PLAN = planOf('cn-pmi-2026-11', '2026-11-30T01:30:00Z'), PRICES_PLAN = planOf('cn-cpi-ppi-2026-11', '2026-12-09T01:30:00Z'), NEXT_PLAN = planOf('cn-cpi-ppi-2026-12', '2027-01-09T01:30:00Z');
+const OCTOBER_LIST = [['2026-11-30', '2026年11月中国采购经理指数运行情况', 'pmi'], ['2026-11-09', '2026年10月份居民消费价格同比上涨0.5%', 'cpi10'], ['2026-11-09', '2026年10月份工业生产者出厂价格同比上涨5.7%环比上涨0.2%', 'ppi10']];
+const NOVEMBER_LIST = [['2026-12-09', '2026年11月份居民消费价格同比上涨0.6%', 'cpi11'], ['2026-12-09', '2026年11月份工业生产者出厂价格同比上涨5.3%环比下降0.3%', 'ppi11'], ...OCTOBER_LIST];
+const BUREAU = 'National Bureau of Statistics', PRICES_GAP = BUREAU + ' (consumer prices, producer prices)', PRICES_DUE = 'Due on Dec 9, but not found at the publisher yet: ' + PRICES_GAP + '.';
+// The last brief, which had October's prices, and November's survey.
+const PRICES_HAD = {'Consumer prices (CPI)|October 2026': '2026-11-09T08:31:00.000Z', 'Factory-gate prices (PPI)|October 2026': '2026-11-09T08:31:00.000Z'}, SURVEY_HAD = {'Manufacturing PMI|November 2026': '2026-11-30T08:31:00.000Z'};
+const recordOf = ({at = DAY_BEFORE, shown, ...more} = {}) => withRecord(at, {shown: {...PRICES_HAD, ...SURVEY_HAD, ...shown}, ...more});
+const chinaList = (rows, {plans = [PMI_PLAN, PRICES_PLAN, NEXT_PLAN], previous = recordOf(), now = PRICES_DAY, ...more} = {}) => china({rows, calendar: {events: plans}, previous, now, ...more});
+const openOf = run => [news(run).gaps, news(run).pending];
+
+test('China: a release that was due and is not in the bureau\'s list is named, and no older figure stands in for it', async () => {
+  const run = await chinaList(OCTOBER_LIST), waiting = {cpi: 'due', ppi: 'due'};
+  assert.deepEqual([news(run).status, ...openOf(run)], ['partial', [PRICES_GAP], waiting]);
+  assert.deepEqual(news(run).notes, ['None found. Checked: ' + BUREAU + ' (manufacturing PMI, other statistics).', PRICES_DUE]);
+  assert.deepEqual([run.data.figures.cpi.at, run.asked.filter(url => url.endsWith('/calendar.json')).length], ['2026-10', 1], 'the fetch found October\'s, and our calendar is read once');
+  const {message, payload} = briefOf('CN', run, {now: PRICES_DAY});
+  assert.deepEqual([payload.figures.cpi, payload.figures.ppi, payload.health.missing.filter(name => name.endsWith('prices'))], [undefined, undefined, ['consumer prices', 'producer prices']]);
+  assert.ok(message.includes(PRICES_DUE));
+  // Once they are there, they are listed and nothing is open. What the bureau has planned next stays on record.
+  const NEXT = {'Consumer prices (CPI)|2026-12': '2027-01-09T01:30:00.000Z', 'Factory-gate prices (PPI)|2026-12': '2027-01-09T01:30:00.000Z'};
+  const DUE = {'Consumer prices (CPI)|2026-11': '2026-12-09T01:30:00.000Z', 'Factory-gate prices (PPI)|2026-11': '2026-12-09T01:30:00.000Z'};
+  assert.deepEqual(news(run).memory.plans, {...DUE, ...NEXT});
+  const after = await chinaList(NOVEMBER_LIST, {previous: follow(run, PRICES_DAY), now: DAY_AFTER});
+  assert.deepEqual([names(after), ...openOf(after), news(after).memory.plans], [['Consumer prices (CPI)', 'Factory-gate prices (PPI)'], [], {}, NEXT]);
+  // On time, or before the hour, nothing is missing. A minute later it is.
+  assert.deepEqual(openOf(await chinaList(NOVEMBER_LIST)), [[], {}]);
+  for (const [now, open] of [['2026-12-09T01:29:59Z', [[], {}]], ['2026-12-09T01:30:00Z', [[PRICES_GAP], waiting]]]) assert.deepEqual(openOf(await chinaList(OCTOBER_LIST, {now})), open, now);
+  // One of the two, the survey alone, and all three.
+  const [cpi, ppi] = NOVEMBER_LIST, [, ...prices] = OCTOBER_LIST, previous = withRecord(DAY_BEFORE, {shown: PRICES_HAD}), open = async rows => news(await chinaList(rows, {previous})).gaps;
+  assert.deepEqual(await open([cpi, ...OCTOBER_LIST]), [BUREAU + ' (producer prices)']);
+  assert.deepEqual(await open([ppi, ...OCTOBER_LIST]), [BUREAU + ' (consumer prices)']);
+  assert.deepEqual(await open([cpi, ppi, ...prices]), [BUREAU + ' (manufacturing PMI)']);
+  const all = await chinaList(prices, {previous});
+  assert.deepEqual([news(all).gaps, news(all).notes.slice(1)], [[BUREAU + ' (consumer prices, producer prices, manufacturing PMI)'],
+    ['Due on Nov 30, but not found at the publisher yet: ' + BUREAU + ' (manufacturing PMI).', PRICES_DUE]]);
+});
+
+test('China: what counts as due, and what does not', async () => {
+  const open = async (rows, options) => news(await chinaList(rows, options)).gaps, kept = {plans: {'Consumer prices (CPI)|2026-11': '2026-12-09T01:30:00.000Z'}};
+  // Without the calendar the record tells. The calendar drops a plan a week after its day, and the release is still due.
+  for (const answer of [refused, 'not a calendar', {}, {events: []}, {events: 7}]) {
+    assert.deepEqual(await open(OCTOBER_LIST, {calendar: answer, previous: recordOf(kept)}), [BUREAU + ' (consumer prices)'], JSON.stringify(answer));
+    assert.deepEqual(await open(OCTOBER_LIST, {calendar: answer}), [], 'without a plan nothing is due');
+  }
+  assert.deepEqual(await open(OCTOBER_LIST, {plans: [NEXT_PLAN], previous: recordOf({at: '2026-12-16T08:31:00.000Z', ...kept}), now: '2026-12-17T08:31:00Z'}), [BUREAU + ' (consumer prices)']);
+  // One that the calendar should still have was taken back.
+  assert.deepEqual(await open(OCTOBER_LIST, {plans: [NEXT_PLAN], previous: recordOf(kept)}), []);
+  // A moved day counts by the calendar's new one.
+  assert.deepEqual(await open(OCTOBER_LIST, {plans: [planOf('cn-cpi-ppi-2026-11', '2026-12-11T01:30:00Z')], previous: recordOf(kept)}), []);
+  // An earlier brief has listed it, so it is out, whatever the list shows. So is one whose title gives no month, and one before a newer month.
+  const shown = {'Consumer prices (CPI)|November 2026': DAY_BEFORE, 'Factory-gate prices (PPI)|November 2026': null};
+  assert.deepEqual(await open(OCTOBER_LIST, {previous: recordOf({shown})}), []);
+  const nameless = await chinaList([['2026-12-09', '居民消费价格同比上涨0.6%', 't20261209_7'], NOVEMBER_LIST[1], ...OCTOBER_LIST]);
+  assert.deepEqual([news(nameless).gaps, sentences(nameless)[0]], [[], 'Consumer prices (CPI): released; see the publisher\'s page for the figures.']);
+  assert.deepEqual(await open([NOVEMBER_LIST[1], ['2026-12-08', '居民消费价格同比上涨0.6%', 't20261208_7'], ...OCTOBER_LIST]), [BUREAU + ' (consumer prices)'], 'one from before that day');
+  assert.deepEqual(await open([['2027-01-09', '2026年12月份居民消费价格同比上涨0.7%', 'cpi12'], NOVEMBER_LIST[1], ...OCTOBER_LIST], {previous: recordOf({at: '2027-01-11T08:31:00.000Z', ...kept}), now: '2027-01-12T08:31:00Z', plans: []}), []);
+  // One dated after today is not out yet.
+  assert.deepEqual(await open(NOVEMBER_LIST.map(([day, ...rest]) => [day === '2026-12-09' ? '2026-12-10' : day, ...rest])), [PRICES_GAP]);
+  // A list that was not read, or is older than what an earlier brief had, is named as that. The plans stay on record.
+  const unread = await chinaList([], {pages: [refused]}), older = await chinaList(OCTOBER_LIST, {previous: recordOf({newest: {cpi: '2026-11'}})});
+  assert.deepEqual([news(unread).status, news(unread).gaps, Object.keys(news(unread).memory.plans).length], ['failed', [BUREAU], 4]);
+  assert.deepEqual([news(older).gaps, news(older).pending, news(older).notes[1]], [[BUREAU], {cpi: 'older'}, HELD_BACK + BUREAU + '.']);
+  // A damaged entry of the calendar is none.
+  for (const damaged of [null, {}, planOf('cn-cpi-ppi-2026-11', 'soon'), planOf('cn-cpi-ppi-', PRICES_PLAN.utc), planOf('cn-cpi-ppi-someday', PRICES_PLAN.utc), planOf(7, PRICES_PLAN.utc)]) {
+    const run = await chinaList(OCTOBER_LIST, {plans: [NEXT_PLAN, damaged]});
+    assert.deepEqual([news(run).gaps, Object.keys(news(run).memory.plans).length], [[], 2], JSON.stringify(damaged));
+  }
 });
 
 test('China: a full day is listed whole, and a run short of time still names each release', async () => {

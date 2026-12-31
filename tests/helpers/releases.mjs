@@ -38,10 +38,10 @@ export function us({fed = [], census = [], gdp, income, pages = {}, statement = 
 
 // The China fetch on a list with the given new releases, or on whole list `pages`. A release's page answers with what
 // `releases` holds for its id, or with one of a list at each request, and is refused otherwise.
-export function china({rows = [], pages = [listing(...rows, LISTED_BEFORE)], releases = {}, previous = {}, served = previous, now, edit}) {
+export function china({rows = [], pages = [listing(...rows, LISTED_BEFORE)], releases = {}, calendar = {events: []}, previous = {}, served = previous, now, edit}) {
   const turns = Object.fromEntries(Object.entries(releases).map(([id, page]) => [id, [page].flat()]));
   const answers = Object.fromEntries(Object.keys(turns).map(id => [id, () => (turns[id].length > 1 ? turns[id].shift() : turns[id][0])]));
-  return runFetch('CN', publishers('CN', Date.parse(now), {list: pages, pages: answers, lastCn: twice(previous, served)}), Date.parse(now), edit);
+  return runFetch('CN', publishers('CN', Date.parse(now), {list: pages, pages: answers, calendar, lastCn: twice(previous, served)}), Date.parse(now), edit);
 }
 
 // The brief that a run writes.
