@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runFetch} from './helpers/fetch-node.mjs';
-import {lastBrief, publishers} from './helpers/publishers.mjs';
+import {fedChanges, lastBrief, publishers} from './helpers/publishers.mjs';
 import {beaOwnPage, briefOf, china, feed, follow, item, laborSeries, listing, planned, refused, releasePage, us} from './helpers/releases.mjs';
 import {validateBrief} from '../.github/scripts/validate-brief.mjs';
 
@@ -213,6 +213,55 @@ test('US: a page of the BEA that is behind the plan proves no quiet day', async 
   // Once the page has it, it is listed under its own day.
   const late = await on({}), then = await us({gdp: GDP, income: INCOME, previous: follow(late, DEC24), now: DEC25});
   assert.deepEqual([sources(then), news(then).pending], [['BEA, Dec 23 (missed by the last brief)', 'BEA, Dec 23 (missed by the last brief)'], {}]);
+});
+
+test('US: a page of the BEA that goes back to an earlier release is an old one, and its figure waits', async () => {
+  // Neither the page nor our calendar speaks of a release that was due: only the record can tell.
+  const calendar = {events: [{id: 'us-gdp-2027-01-28', utc: '2027-01-28T13:30:00Z'}]}, KNOWN = {'Personal income and spending|November 2026': DEC24};
+  const page = (estimate, quarter) => ({...GDP, title: 'GDP (' + estimate + ' Estimate), ' + quarter, next: null, path: '/news/2026/gdp-' + estimate.toLowerCase(), text: 'Real GDP increased.', tiles: [['Q' + quarter[0] + quarter.slice(-5), '+2.8%']]});
+  const on = (shown, change) => us({gdp: page('Third', '3rd Quarter 2026'), income: INCOME, calendar, previous: withRecord('2027-01-04T13:01:00.000Z', {shown}), now: '2027-01-05T13:01:00.000Z', ...change});
+  const Q3 = '3rd Quarter 2026', Q2 = '2nd Quarter 2026';
+  for (const [had, estimate, quarter, older] of [[Q3 + ', third estimate', 'Second', Q3, true], [Q3 + ', third estimate', 'Advance', Q3, true], [Q3 + ', second estimate', 'Advance', Q3, true], [Q3 + ', updated estimate', 'Initial', Q3, true],
+    [Q3 + ', advance estimate', 'Third', Q2, true], [Q3 + ', third estimate', 'Third', Q3, false], [Q3 + ', second estimate', 'Third', Q3, false], [Q3 + ', initial estimate', 'Updated', Q3, false], [Q2 + ', third estimate', 'Advance', Q3, false],
+    // An estimate whose place in the order nobody knows is not judged, and neither is what stands on record without a period.
+    [Q3 + ', third estimate', 'Fourth', Q3, false], [Q3 + ', fourth estimate', 'Third', Q3, false], ['soon', 'Second', Q3, false], ['', 'Second', Q3, false]]) {
+    // When a brief had it does not matter, and neither does it whether one has listed it at all (null).
+    for (const listed of [DEC24, null, 'before ' + DEC24]) {
+      const shown = {...KNOWN, ['GDP|' + had]: listed}, {status, gaps, pending, notes, memory} = news(await on(shown, {gdp: page(estimate, quarter)})), what = had + ', then ' + estimate + ' ' + quarter + ', ' + listed;
+      if (older) assert.deepEqual([status, gaps, pending, notes.slice(1), memory.shown], ['partial', ['BEA (GDP)'], {gdp: 'older'}, [HELD_BACK + 'BEA (GDP).'], shown], what);
+      else assert.deepEqual([gaps, pending], [[], {}], what);
+    }
+  }
+  // One statistic says nothing of the other.
+  assert.deepEqual(news(await on({'GDP|3rd Quarter 2026, third estimate': DEC24, 'Personal income and spending|December 2026': DEC24}, {income: {...INCOME, next: null}, gdp: page('Third', Q3)})).pending, {});
+  // Personal income: this is no release that is late, although the old page still names the day of the next one.
+  const back = news(await on({...KNOWN, ['GDP|' + Q3 + ', third estimate']: DEC24}, {income: {...INCOME, title: INCOME.title.replace('November', 'October'), released: 'November 25, 2026', next: 'December 23, 2026'}}));
+  assert.deepEqual([back.items, back.gaps, back.pending, back.notes.slice(1)], [[], ['BEA (personal income)'], {}, [HELD_BACK + 'BEA (personal income).']]);
+});
+
+test('US: a decision that moves the target range makes the range from before it an old one', async () => {
+  const link = 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm', fed = [item({title: 'Federal Reserve issues FOMC statement', link, at: 'Wed, 09 Dec 2026 19:00:00 GMT'})];
+  const statement = words => '<p>December 09, 2026</p><h3>Federal Reserve issues FOMC statement</h3><p>The Committee decided to ' + words + ' percent.</p>', SEPTEMBER = ['September 17', 25, 0, '3.75-4.00'];
+  const RAISE = 'raise the target range for the federal funds rate by 1/4 percentage point to 4 to 4-1/4', LOWER = 'lower the target range for the federal funds rate by 1/4 percentage point to 3-1/2 to 3-3/4', HOLD = 'maintain the target range for the federal funds rate at 3-3/4 to 4';
+  const second = {...GDP, title: 'GDP (Second Estimate), 3rd Quarter 2026', released: 'November 25, 2026', next: 'December 23, 2026', text: 'Real GDP increased.', tiles: [['Q3 2026 (2nd)', '+2.8%']]}, shown = {'GDP|3rd Quarter 2026, second estimate': '2026-11-26T13:01:00.000Z'};
+  const old = fedChanges([[2026, [SEPTEMBER]]]), current = fedChanges([[2026, [['December 10', 25, 0, '4.00-4.25'], SEPTEMBER]]]);
+  const on = (words, fedRange, more) => us({fed, gdp: second, statement: words && statement(words), fedRange, previous: withRecord('2026-12-09T13:01:00.000Z', {shown}), now: '2026-12-10T13:01:00.000Z', ...more});
+  for (const [words, fedRange, pending, newest] of [[RAISE, old, {fedRange: 'older'}, {fedRange: '2026-12-09'}], [LOWER, old, {fedRange: 'older'}, {fedRange: '2026-12-09'}], [RAISE, current, {}, {fedRange: '2026-12-09'}], [HOLD, old, {}, {}], [HOLD, current, {}, {}], [undefined, old, {}, {}]]) {
+    const run = await on(words, fedRange), report = news(run), what = String(words).slice(0, 8);
+    assert.deepEqual([report.items.length, report.gaps, report.pending, report.memory.newest], [1, [], pending, newest], what);
+    // The post names it as missing under the new decision, and the file passes its gate.
+    const {message, payload} = briefOf('US', run, {now: '2026-12-10T13:01:00.000Z'}), waits = Object.keys(pending).length > 0;
+    assert.deepEqual([message.includes('Fed target range <code>'), Object.hasOwn(payload.figures, 'fedRange'), payload.health.missing, /not available for this brief: Fed target range\./.test(message)], [!waits, !waits, waits ? ['Fed target range'] : [], waits], what);
+    assert.deepEqual(validateBrief(payload, {edition: 'US', now: Date.parse('2026-12-10T13:01:00.000Z')}).errors, [], what);
+    assert.equal(payload.officialReleases.memory.newest.fedRange, waits ? '2026-12-09' : run.data.figures.fedRange.at, what);
+  }
+  // The next brief no longer lists the decision, and still knows of it, until the page has the new range.
+  const first = await on(RAISE, old), later = {previous: follow(first, '2026-12-10T13:01:00.000Z'), now: '2026-12-11T13:01:00.000Z'};
+  assert.deepEqual([news(await on(RAISE, old, later)).items, news(await on(RAISE, old, later)).pending], [[], {fedRange: 'older'}]);
+  assert.deepEqual(news(await on(RAISE, current, later)).pending, {});
+  // The range of a later day on record stays, and one of an earlier day gives way.
+  const recorded = async at => news(await on(RAISE, current, {previous: withRecord('2026-12-09T13:01:00.000Z', {shown, newest: {fedRange: at}})})).memory.newest;
+  assert.deepEqual([await recorded('2026-12-10'), await recorded('2026-09-17')], [{fedRange: '2026-12-10'}, {fedRange: '2026-12-09'}]);
 });
 
 test('US: a release of the BEA counts once its hour has passed for certain, and is tried again until then', async () => {

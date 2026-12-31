@@ -160,6 +160,7 @@ const MP_RELEASES = (function () {
     const [, words] = /decided to ((?:maintain|raise|lower) the target range for the federal funds rate [^.]{5,120} percent)/.exec(page) ?? [];
     if (!words) throw new Error('the decision was not found in the statement');
     event.text = 'The Federal Open Market Committee decided to ' + words + '.';
+    event.moves = !words.startsWith('maintain');
   }
 
   function feedEvents(publisher, xml) {
@@ -246,12 +247,23 @@ const MP_RELEASES = (function () {
     } catch (e) { fail('BEA ' + event.series.name + ' release', e); }
     return plans.find(({day}) => day === card.day)?.time ?? event.until;
   }
+  // The estimates of a quarter in their order. After the shutdown of 2025 the BEA had an initial and an updated one.
+  const ESTIMATES = ['advance', 'initial', 'second', 'updated', 'third'];
+  const estimateOf = period => ESTIMATES.indexOf(/, (\w+) estimate$/.exec(period)?.[1]);
+  // Whether an earlier brief had a later release of this kind: of a later period, or a later estimate of the same one. An
+  // estimate of another name has no place in that order and is not judged.
+  function superseded({series, period, ended}, {shown}) {
+    const own = estimateOf(period), had = Object.keys(shown).map(key => key.split('|')).filter(([name]) => name === series.name)
+      .map(([, about = '']) => ({ended: feedPeriod('BEA', {title: about}).ended, estimate: estimateOf(about)}));
+    return had.some(one => one.ended > ended || (one.ended === ended && own >= 0 && one.estimate > own));
+  }
   // One page's newest release, and what is left open. Until its hour has passed for certain a release is held, on no
-  // record, and tried again in the next brief.
+  // record, and tried again in the next brief. A page that shows an earlier release than a brief has had is an old copy.
   async function beaRelease(series, run) {
     const {text, calendar, record, now} = run, card = beaPage(await text(series.page)), plans = plansOf(series, calendar), held = {events: [], issue: {kind: 'held'}};
     const event = release(series, feedPeriod('BEA', card), dated(card.day, NEW_YORK), {url: card.link, text: beaWords(series, card)});
     if (!series.title.test(card.title) || !event.period) throw new Error('the page does not show a release of this statistic');
+    if (superseded(event, record)) return {events: [], issue: {kind: 'older'}};
     if (event.from > now) return held;
     if (isNew(event, {...record, now})) {
       const out = await outSince(event, card, plans, run);
@@ -489,8 +501,8 @@ const MP_RELEASES = (function () {
   // that came out before the list began: no brief has listed it, and none will. months: the last month settled for
   // each labour figure. The first list starts from the brief before it, which had none.
   // days: what each brief of the last days could not settle or place, for the Weekly. plans: when the labour department,
-  // or China's bureau, had planned its releases. newest: the newest period that a brief has shown of each figure. The
-  // brief that is written from this run adds its own.
+  // or China's bureau, had planned its releases. newest: the newest period that a brief has shown of each figure, and for
+  // the target range the day of a decision to move it. The brief that is written from this run adds its own.
   // doubt: what came out before this time may have been listed without the record saying so, because a brief in between
   // left no file, or because a part of the record is damaged. Only without a doubt is a release called missed (W83).
   const WEEKLY = 10 * DAY;
@@ -635,6 +647,8 @@ const MP_RELEASES = (function () {
       if (!readPage || !event.placed || !event.url || !hasTime()) continue;
       try { readPage(await askTwice(() => text(event.url), hasTime), event); } catch (e) { fail(event.series.name + ' release', e); }
     }
+    // A decision that moves the target range makes a range from before that day an old one (W90).
+    for (const {moves, day} of found) if (moves && (record.newest.fedRange ?? '') < day) record.newest.fedRange = day;
     // Only now: with its exact time read, a release can prove older than the list.
     settleOlder(events, clock);
     const fresh = found.filter(event => isNew(event, clock)).sort((a, b) => order.indexOf(a.series) - order.indexOf(b.series));

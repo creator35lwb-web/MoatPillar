@@ -25,13 +25,14 @@ const twice = (previous, served) => url => (url.startsWith(SERVED) ? served : pr
 // The US fetch. `fed` and `census` name the new entries of a feed, or its whole answer; `gdp` and `income` are the cards
 // of the BEA's pages, or their whole answers. A release's own page answers too, unless `pages` has another answer for its
 // address. `cpi` and `jobs` name the newest month of the labour department's figures; `cpi` can be its whole answer.
-export function us({fed = [], census = [], gdp, income, pages = {}, statement = refused, cpi = '2026-10', jobs = '2026-10', calendar = {events: []}, previous = {}, served = previous, now, edit}) {
+// `fedRange` is the Federal Reserve's page on its target range.
+export function us({fed = [], census = [], gdp, income, pages = {}, statement = refused, fedRange, cpi = '2026-10', jobs = '2026-10', calendar = {events: []}, previous = {}, served = previous, now, edit}) {
   const listed = (news, older) => (Array.isArray(news) ? feed(...news, older) : news), card = page => (page?.title ? beaCard(page) : page);
   const older = name => ({...OLDER[name], next: inWords(Date.parse(now) + 10 * 86400000)}), cards = {gdp: gdp ?? older('gdp'), income: income ?? older('income')};
   const own = url => (Object.hasOwn(pages, url) ? pages[url] : ownPageAmong(Object.values(cards))(url));
   const yearBefore = month => (Number(month.slice(0, 4)) - 1) + month.slice(4);
   const consumer = month => (month?.length > 7 ? month : month && laborSeries('CUUR0000SA0', {[month]: 110, [yearBefore(month)]: 100})) || refused;
-  return runFetch('US', publishers('US', Date.parse(now), {fed: listed(fed, OLDER.fed), census: listed(census, OLDER.census), gdp: card(cards.gdp), income: card(cards.income), own, statement, calendar,
+  return runFetch('US', publishers('US', Date.parse(now), {fed: listed(fed, OLDER.fed), census: listed(census, OLDER.census), gdp: card(cards.gdp), income: card(cards.income), own, statement, calendar, ...(fedRange ? {fedRange} : {}),
     cpi: consumer(cpi), unemployment: jobs ? laborSeries('LNS14000000', {[jobs]: 4}) : refused,
     lastUs: twice(previous, served)}), Date.parse(now), edit);
 }
