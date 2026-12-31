@@ -7,11 +7,11 @@
     "reasonCodes": []
   },
   "edition": "US",
-  "generatedAt": "2026-12-30T13:01:33.485Z",
-  "dateLabel": "Wednesday, December 30, 2026",
+  "generatedAt": "2026-12-31T13:01:47.321Z",
+  "dateLabel": "Thursday, December 31, 2026",
   "asOf": {
-    "label": "Prices as of the Tue, Dec 29 close",
-    "session": "2026-12-29",
+    "label": "Prices as of the Wed, Dec 30 close",
+    "session": "2026-12-30",
     "closed": false,
     "intraday": false
   },
@@ -31,13 +31,13 @@
     "measures": {
       "shillerPE": {
         "label": "Shiller CAPE",
-        "value": "38.3",
+        "value": "37.9",
         "level": 5,
         "levelLabel": "Very expensive"
       },
       "buffettIndicator": {
         "label": "Buffett Indicator",
-        "value": "234%",
+        "value": "232%",
         "level": 5,
         "levelLabel": "Very expensive"
       }
@@ -49,17 +49,17 @@
       "label": "Thin"
     },
     "mood": {
-      "score": 51,
+      "score": 45,
       "label": "Neutral",
-      "change1d": "+2",
-      "change1w": "+0"
+      "change1d": "+0",
+      "change1w": "-8"
     },
     "trend": {
-      "value": "-0.1%",
+      "value": "-1.0%",
       "above": false
     },
     "rates": {
-      "curve": "+0.19%",
+      "curve": "+0.22%",
       "label": "Flat"
     },
     "changes": [
@@ -73,9 +73,9 @@
             "label": "Shiller CAPE",
             "threshold": 35,
             "unit": "",
-            "value": 38.3,
+            "value": 37.9,
             "direction": "down",
-            "movePct": 9,
+            "movePct": 8,
             "met": false
           },
           {
@@ -83,9 +83,9 @@
             "label": "Buffett Indicator",
             "threshold": 200,
             "unit": "%",
-            "value": 234,
+            "value": 232,
             "direction": "down",
-            "movePct": 15,
+            "movePct": 14,
             "met": false
           }
         ]
@@ -119,110 +119,110 @@
   "dashboard": {
     "buffettIndicator": {
       "title": "Buffett Indicator",
-      "value": "234%",
+      "value": "232%",
       "status": "Strongly Overvalued",
       "emoji": "🔴"
     },
     "shillerPE": {
       "title": "Shiller P/E (CAPE)",
-      "value": "38.3",
+      "value": "37.9",
       "status": "Strongly Overvalued",
       "emoji": "🔴"
     },
     "yieldCurve": {
       "title": "Yield Curve (10Y-2Y)",
-      "value": "+0.19%",
+      "value": "+0.22%",
       "status": "Flat (Caution)",
       "emoji": "🟡"
     },
     "sp500VsMa200": {
       "title": "S&P 500 vs 200D-MA",
-      "value": "-0.1%",
+      "value": "-1.0%",
       "status": "Caution (Death Cross)",
       "emoji": "🟡"
     }
   },
   "facts": {
-    "buffettIndicator": "234%",
-    "shillerPE": "38.3",
-    "yieldCurve": "+0.19%",
-    "sp500VsMa200": "-0.1%",
+    "buffettIndicator": "232%",
+    "shillerPE": "37.9",
+    "yieldCurve": "+0.22%",
+    "sp500VsMa200": "-1.0%",
     "maSignal": "Death Cross",
-    "fearGreedValue": 51,
-    "sp500": "7393.40",
-    "sp500Change": "-0.34%",
-    "dowJones": "50455.94",
-    "dowJonesChange": "-0.05%",
-    "vix": "15.55",
-    "vixChange": "+0.78%",
-    "gold": "$3564.20",
-    "goldChange": "-1.08%",
-    "oil": "$78.93",
-    "oilChange": "-1.20%",
-    "dxy": "106.81",
-    "dxyChange": "+0.39%",
-    "btc": "$48,033",
-    "btcChange": "-1.90%",
+    "fearGreedValue": 45,
+    "sp500": "7331.44",
+    "sp500Change": "-0.84%",
+    "dowJones": "49962.51",
+    "dowJonesChange": "-0.98%",
+    "vix": "16.82",
+    "vixChange": "+8.17%",
+    "gold": "$3533.60",
+    "goldChange": "-0.86%",
+    "oil": "$76.36",
+    "oilChange": "-3.26%",
+    "dxy": "107.00",
+    "dxyChange": "+0.18%",
+    "btc": "$49,938",
+    "btcChange": "+3.97%",
     "gdpValue": "+4.3% (QoQ annualized)",
     "cpiValue": "3.73%",
     "unemploymentValue": "4%",
     "fedRateValue": "4.25%",
-    "treasury10Y": "5.04%",
+    "treasury10Y": "5.07%",
     "treasury2Y": "4.85%",
-    "googlChange": "-1.59%",
-    "babaChange": "-1.90%",
-    "adbeChange": "-1.08%",
-    "sofiChange": "-2.81%",
-    "asmlChange": "-1.91%"
+    "googlChange": "-1.23%",
+    "babaChange": "-0.12%",
+    "adbeChange": "-1.57%",
+    "sofiChange": "-0.63%",
+    "asmlChange": "-0.55%"
   },
   "fearGreed": {
-    "score": 51,
-    "classification": "Neutral",
-    "change1d": "+2",
-    "change1w": "+0"
+    "score": 45,
+    "classification": "Fear",
+    "change1d": "+0",
+    "change1w": "-8"
   },
   "screener": [
     {
       "label": "S&P 500",
       "factKey": "sp500Change",
-      "value": "7393.40",
-      "change": "-0.34%"
+      "value": "7331.44",
+      "change": "-0.84%"
     },
     {
       "label": "Dow Jones",
       "factKey": "dowJonesChange",
-      "value": "50455.94",
-      "change": "-0.05%"
+      "value": "49962.51",
+      "change": "-0.98%"
     },
     {
       "label": "VIX",
       "factKey": "vixChange",
-      "value": "15.55",
-      "change": "+0.78%"
+      "value": "16.82",
+      "change": "+8.17%"
     },
     {
       "label": "Gold",
       "factKey": "goldChange",
-      "value": "$3564.20",
-      "change": "-1.08%"
+      "value": "$3533.60",
+      "change": "-0.86%"
     },
     {
       "label": "Oil (WTI)",
       "factKey": "oilChange",
-      "value": "$78.93",
-      "change": "-1.20%"
+      "value": "$76.36",
+      "change": "-3.26%"
     },
     {
       "label": "US Dollar",
       "factKey": "dxyChange",
-      "value": "106.81",
-      "change": "+0.39%"
+      "value": "107.00",
+      "change": "+0.18%"
     },
     {
       "label": "Bitcoin",
       "factKey": "btcChange",
-      "value": "$48,033",
-      "change": "-1.90%"
+      "value": "$49,938",
+      "change": "+3.97%"
     }
   ],
   "economic": [
@@ -252,7 +252,7 @@
     {
       "label": "10Y Treasury",
       "factKey": "treasury10Y",
-      "value": "5.04%"
+      "value": "5.07%"
     },
     {
       "label": "2Y Treasury",
@@ -260,11 +260,11 @@
       "value": "4.85%"
     }
   ],
-  "watchlist": "  GOOGL: $285.55 (-1.59%)\n  BABA: $81.68 (-1.90%)\n  ADBE: $205.01 (-1.08%)\n  SOFI: $12.78 (-2.81%)\n  ASML: $1375.28 (-1.91%)",
+  "watchlist": "  GOOGL: $282.05 (-1.23%)\n  BABA: $81.58 (-0.12%)\n  ADBE: $201.79 (-1.57%)\n  SOFI: $12.70 (-0.63%)\n  ASML: $1367.67 (-0.55%)",
   "trackRecord": {
-    "accuracy": "8/20 (40%) · 4 too flat to judge",
-    "last": "Neutral (2026-12-29) → market moved -0.34% → Correct",
-    "baseline": "the market fell on 8 of those 20 days",
+    "accuracy": "9/21 (43%) · 4 too flat to judge",
+    "last": "Cautiously Bearish (2026-12-30) → market moved -0.84% → Correct",
+    "baseline": "the market fell on 9 of those 21 days",
     "phase": "beta",
     "since": "2026-11-21"
   },
@@ -448,6 +448,13 @@
       "date": "2026-12-30",
       "sentiment": "Cautiously Bearish",
       "verdict": "PASS",
+      "result": "hit",
+      "actualChange": "-0.84%"
+    },
+    {
+      "date": "2026-12-31",
+      "sentiment": "Cautiously Bearish",
+      "verdict": "PASS",
       "result": null,
       "actualChange": null
     }
@@ -467,14 +474,14 @@
         "direction": "supports_bearish"
       },
       {
-        "text": "Market volatility edged higher",
+        "text": "Market volatility rose as reflected by higher VIX",
         "basedOn": [
           "vixChange"
         ],
         "direction": "supports_bearish"
       },
       {
-        "text": "The main index remains below its long‑term moving average, indicating technical weakness",
+        "text": "The long‑term moving average indicator shows a bearish crossover",
         "basedOn": [
           "sp500VsMa200",
           "maSignal"
@@ -482,56 +489,56 @@
         "direction": "supports_bearish"
       },
       {
-        "text": "Investor sentiment is balanced without a clear bias",
+        "text": "A headline suggests a buy signal despite the crossover",
         "basedOn": [
-          "fearGreedValue"
+          "headline_2"
         ],
-        "direction": "neutral"
+        "direction": "supports_bullish"
       }
     ],
-    "interpretation": "Broad equities showed modest weakness in the latest session while volatility nudged upward, keeping the market tone cautious. Technical signals point to the main index lingering below its long‑term trend, and sentiment remains balanced, suggesting limited upside momentum for value seekers.",
-    "wisdom": "A margin of safety provides protection when market prices drift away from intrinsic worth."
+    "interpretation": "Even though long‑term valuations remain stretched, the recent market movement points toward caution. Broad equities have slipped while volatility has risen, and technical signals remain negative. Value investors may find the environment demanding patience as margins tighten.",
+    "wisdom": "A margin of safety provides a buffer against estimation errors and market turbulence."
   },
   "news": [
     {
       "factKey": "headline_1",
-      "title": "6 stocks that look attractive because they are beaten down by tax-loss selling",
-      "url": "https://www.marketwatch.com/story/6-stocks-that-look-attractive-because-they-are-beaten-down-by-tax-loss-selling-4012b457?mod=mw_rss_topstories"
+      "title": "The unlikely driver of value stocks' dramatic outperformance this year",
+      "url": "https://www.marketwatch.com/story/the-secret-to-value-stocks-blowout-success-in-2026-came-from-an-unlikely-source-4b4ef36a?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_2",
-      "title": "Retirees fear their 401(k)s will run dry. So why do the rest of us treat our paychecks as infinite?",
-      "url": "https://www.marketwatch.com/story/we-fear-our-401-k-will-run-out-so-why-do-we-treat-our-paychecks-as-infinite-77c7751f?mod=mw_rss_topstories"
+      "title": "Forget the 'death cross.' The stock market just flashed a buy signal.",
+      "url": "https://www.marketwatch.com/story/forget-the-death-cross-the-stock-market-just-flashed-a-buy-signal-dc52bb7e?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_3",
-      "title": "Wall Street faces two 'death crosses.' Can Santa Claus still deliver a rally?",
-      "url": "https://www.marketwatch.com/story/wall-street-faces-two-death-crosses-can-santa-claus-still-deliver-a-rally-9c23e60d?mod=mw_rss_topstories"
+      "title": "Wall Street's 21 'favorite' stocks for 2027 include one down 47% this year. Plus, a Warren Buffett moment we'll cherish.",
+      "url": "https://www.marketwatch.com/story/wall-streets-21-favorite-stocks-for-2027-include-one-down-47-this-year-plus-a-warren-buffett-moment-well-cherish-bbbaaa14?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_4",
-      "title": "The SpaceX 'safety net' is gone. Now Tesla has to turn hype into reality.",
-      "url": "https://www.marketwatch.com/story/the-spacex-safety-net-is-gone-now-tesla-has-to-turn-hype-into-reality-e88ab099?mod=mw_rss_topstories"
+      "title": "After a brutal year-end selloff, Wall Street sees Micron's stock regaining its mojo in 2027",
+      "url": "https://www.marketwatch.com/story/after-a-brutal-year-end-selloff-wall-street-sees-microns-stock-regaining-its-mojo-in-2027-fee9dcd3?mod=mw_rss_topstories"
     },
     {
       "factKey": "headline_5",
-      "title": "The Fed may be finished hiking rates sooner than markets think. Why this strategist sees a dovish pivot coming.",
-      "url": "https://www.marketwatch.com/story/the-fed-may-be-finished-hiking-sooner-than-markets-think-why-this-strategist-sees-a-dovish-pivot-coming-ef6173a3?mod=mw_rss_topstories"
-    },
-    {
-      "factKey": "headline_6",
-      "title": "AI's top CEOs to face off with new Democratic-led Congress. Why more safety rules could benefit Big Tech.",
-      "url": "https://www.marketwatch.com/story/ais-top-ceos-to-face-off-with-new-democratic-led-congress-why-more-safety-rules-could-benefit-big-tech-4a8c995d?mod=mw_rss_topstories"
-    },
-    {
-      "factKey": "headline_7",
       "title": "My late brother left 70% of his estate to his favorite charities. How can I undo this?",
       "url": "https://www.marketwatch.com/story/my-brother-left-70-of-his-estate-to-charities-can-i-challenge-these-beneficiary-designations-3130aff3?mod=mw_rss_topstories"
     },
     {
+      "factKey": "headline_6",
+      "title": "Why Elon Musk's $1 trillion target for SpaceX revenue in 2027 isn't as 'outlandish' as it sounds",
+      "url": "https://www.marketwatch.com/story/why-elon-musks-1-trillion-target-for-spacex-revenue-in-2027-isnt-as-outlandish-as-it-sounds-5f48c2e1?mod=mw_rss_topstories"
+    },
+    {
+      "factKey": "headline_7",
+      "title": "Gucci parent CEO's remarks about 'crazy' consumers show the luxury industry is losing its way",
+      "url": "https://www.marketwatch.com/story/kering-ceos-remarks-about-crazy-consumers-show-the-luxury-industry-is-losing-its-way-2a858124?mod=mw_rss_topstories"
+    },
+    {
       "factKey": "headline_8",
-      "title": "'I found him researching a trip to Japan': My husband, 62, wants to retire. Is it selfish to ask him to wait?",
-      "url": "https://www.marketwatch.com/story/i-found-him-researching-a-trip-to-japan-my-husband-62-wants-to-retire-is-it-selfish-to-ask-him-to-wait-b707e43a?mod=mw_rss_topstories"
+      "title": "Cybersecurity stocks look poised to soar again in 2027 as recent AI-linked breaches could be the 'tip of the iceberg'",
+      "url": "https://www.marketwatch.com/story/cybersecurity-stocks-look-poised-to-soar-again-in-2027-as-recent-ai-linked-breaches-could-be-the-tip-of-the-iceberg-77e1454c?mod=mw_rss_topstories"
     }
   ],
   "sources": [
