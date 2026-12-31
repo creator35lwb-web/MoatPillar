@@ -98,8 +98,8 @@ const MP_RELEASES = (function () {
     'Federal Reserve': 'https://www.federalreserve.gov/feeds/press_monetary.xml',
     'Census Bureau': 'https://www.census.gov/economic-indicators/indicator.xml',
   };
-  // Which releases count, by the publisher's own title. The list keeps this order. says: how its own words begin or name
-  // their subject. part: what a statistic is called where the brief could settle one of a publisher's and not the other.
+  // Which releases count, by the publisher's own title. The list keeps this order. says: how the publisher begins its
+  // words on it. part: what a statistic is called where the brief could settle one of a publisher's and not the other.
   // plan: its entries in our calendar.
   const US_SERIES = [
     {name: 'Fed policy decision', publisher: 'Federal Reserve', title: /^Federal Reserve issues FOMC statement/, statement: decision},
@@ -110,12 +110,12 @@ const MP_RELEASES = (function () {
     {name: 'Personal income and spending', part: 'personal income', publisher: 'BEA', page: 'https://www.bea.gov/data/income-saving/personal-income', title: /^Personal Income and Outlays/,
       says: /^Personal income (in|de)creased (?:(?:less than )?\$[\d.,]+ \w+ \()?(less than )?([\d.]+) percent(?: at a monthly rate\))? in (\w+)(?: (\d{4}))?$/,
       also: /personal consumption expenditures \(PCE\) (?:in|de)creased (?:less than )?\$[\d.,]+ [a-z]+ \([^)]*\)/},
-    {name: 'Retail sales', publisher: 'Census Bureau', title: /^Advance Monthly Sales for Retail/, says: /retail and food services sales/},
-    {name: 'Trade in goods and services', publisher: 'Census Bureau', title: /^U\.S\. International Trade in Goods and Services/, says: /trade (?:deficit|surplus) in goods and services/},
-    {name: 'Durable goods orders', publisher: 'Census Bureau', title: /^Advance Monthly Manufacturers/, says: /orders for manufactured durable goods/},
-    {name: 'Housing starts', publisher: 'Census Bureau', title: /^New Residential Construction/, says: /housing starts/},
-    {name: 'New home sales', publisher: 'Census Bureau', title: /^New Home Sales/, says: /new single-family houses/},
-    {name: 'Trade in goods, advance figure', publisher: 'Census Bureau', title: /^Advance U\.S\. International Trade in Goods/, says: /advance international trade (?:deficit|surplus) in goods/},
+    {name: 'Retail sales', publisher: 'Census Bureau', title: /^Advance Monthly Sales for Retail/, says: /^(?:Advance estimates of )?U\.S\. retail and food services sales for /},
+    {name: 'Trade in goods and services', publisher: 'Census Bureau', title: /^U\.S\. International Trade in Goods and Services/, says: /^The nation['’]s international trade (?:deficit|surplus) in goods and services /},
+    {name: 'Durable goods orders', publisher: 'Census Bureau', title: /^Advance Monthly Manufacturers/, says: /^New orders for manufactured durable goods in /},
+    {name: 'Housing starts', publisher: 'Census Bureau', title: /^New Residential Construction/, says: /^Privately-owned housing starts in /},
+    {name: 'New home sales', publisher: 'Census Bureau', title: /^New Home Sales/, says: /^Sales of new single-family houses in /},
+    {name: 'Trade in goods, advance figure', publisher: 'Census Bureau', title: /^Advance U\.S\. International Trade in Goods/, says: /^The advance international trade (?:deficit|surplus) in goods /},
     {name: 'Fed meeting minutes', publisher: 'Federal Reserve', title: /^Minutes of the Federal Open Market Committee/},
   ];
 
@@ -136,8 +136,8 @@ const MP_RELEASES = (function () {
   }
 
   // The words of a feed's entry, or null. A right title proves nothing about the words below it, so they count only where
-  // they name the statistic, and its month and year before any other (W90). The Census Bureau's summary ends where its
-  // table begins.
+  // they begin as the publisher begins them on this statistic, for the whole country, and name its month and year before
+  // any other (W90). The Census Bureau's summary ends where its table begins.
   const A_MONTH = new RegExp(String.raw`\b(${MONTHS.join('|')})\b(?: (\d{4}))?`);
   function feedWords({title, description}, {publisher, says}, {period}) {
     if (publisher === 'Federal Reserve') return title + '.';
