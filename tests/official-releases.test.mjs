@@ -99,7 +99,7 @@ test('US: words that are not about the release are left out, and it is listed wi
   // The other statistic, other places, another period or estimate, another rate than the one beside it, and no rate.
   const foreign = {
     gdp: [INCOME.text, 'Real gross domestic product (GDP) increased in 2,131 counties, decreased in 947 counties, and was unchanged in 37 counties in 2025.', 'Real gross domestic product (GDP) for Guam increased 5.1 percent in 2022.',
-      'Guam: ' + GDP.text, GDP.text.replace('third quarter', 'second quarter'), GDP.text.replace('third quarter of 2026', 'second quarter'), GDP.text.replace('of 2026', 'of 2025'), GDP.text.replace('third estimate', 'second estimate'),
+      'Guam: ' + GDP.text, GDP.text.replace('third quarter', 'second quarter'), GDP.text.replace('third quarter of 2026', 'second quarter'), GDP.text.replace('of 2026', 'of 2025'), GDP.text.replace('third estimate', 'second estimate'), GDP.text.split('third estimate')[0] + 'second estimate.',
       GDP.text.replace('3.1 percent', '2.6 percent'), GDP.text.replace('increased at', 'decreased at'), 'Real GDP increased.', ''],
     income: [GDP.text, 'Personal income increased 6.0 percent in the metropolitan portion of the United States and 4.7 percent in the nonmetropolitan portion.', 'Personal income, in current dollars, increased in 49 states in November.',
       'Personal income increased 0.4 percent in 2026.', 'Personal income increased 0.4 percent in November in Texas.', INCOME.text.replace('in November', 'in October'), INCOME.text.replace('in November', 'in November 2025'), INCOME.text.replace('0.4 percent at', '0.2 percent at'), INCOME.text.replace('increased $90.0', 'decreased $90.0')],

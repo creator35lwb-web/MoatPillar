@@ -194,7 +194,7 @@ const MP_RELEASES = (function () {
     const [first, second = ''] = plain(text).replaceAll(/(?<=\() | (?=\))/g, '').split(/(?<!U\.S)\. /);
     const [opening, closing] = first.replace(/\.$/, '').replace(/ \(\w+, \w+, and \w+\)/, '').split(/,? according to /);
     const [, way, less, rate, span, year] = says.exec(opening) ?? [], [, quarter, month, of] = US_PERIOD.exec(title) ?? [];
-    const estimate = /\((\w+) Estimate\)/.exec(title)?.[1].toLowerCase(), stage = /^the (\w+) estimate /.exec(closing)?.[1];
+    const estimate = /\((\w+) Estimate\)/.exec(title)?.[1].toLowerCase(), stage = /^the (\w+) estimate\b/.exec(closing)?.[1];
     if (!span || span !== (QUARTERS[quarter - 1] ?? month) || (year ?? of) !== of || (stage ?? estimate) !== estimate) return null;
     const beside = Number.parseFloat(tile[1]), sign = way === 'de' ? -1 : 1, said = less ? 0 : sign * Number(rate);
     if (!Number.isNaN(beside) && beside !== said) return null;
