@@ -122,6 +122,25 @@ test('a title that tells the change in words: the figure comes from the release\
   }
 });
 
+// L's W90: a right title proves nothing about the words below it.
+test('a figure on a release\'s own page counts only for the month in its title', async () => {
+  const survey = (first, second = first) => '<h1>' + PMI.title + '</h1><p>' + first + '，制造业采购经理指数（ PMI ）为 49.4% ，比上月上升 0.1 个百分点。</p><p>' + second + '，非制造业商务活动指数为 49.7% 。</p>';
+  const ppi = {title: '2026年11月份工业生产者出厂价格同比涨幅回落', id: 't20261209_9'}, prices = month => releasePage(ppi.title, month + '，全国工业生产者出厂价格同比上涨 5.3% ，');
+  const read = async releases => { const {data} = await chinaWith([page(CPI, ppi, PMI)], {releases}); return [data.pmiValue, data.pmiNonMfg, data.pmiMonth, data.ppiValue, data.ppiMonth, data._health.missing]; };
+  const whole = ['49.4', '49.7', 'Nov 2026', '+5.3%', 'Nov 2026', []], right = {[PMI.id]: survey('11 月份'), [ppi.id]: prices('2026 年 11 月份')};
+  assert.deepEqual(await read(right), whole);
+  assert.deepEqual(await read({[PMI.id]: survey('2026 年 11 月份'), [ppi.id]: prices('11 月份')}), whole, 'with its year and without');
+  assert.deepEqual(await read({[PMI.id]: survey('11 月份，受假期影响'), [ppi.id]: prices('11 月份')}), whole, 'with other words in between');
+  // Under the right title the words of another month, or of a year before. Without a title, words without a month.
+  for (const [month, titled] of [['10 月份', true], ['1 月份', true], ['2025 年 11 月份', true], ['', false]]) {
+    const under = (html, {title}) => (titled ? html : html.replace(title, ''));
+    assert.deepEqual(await read({...right, [PMI.id]: under(survey(month), PMI)}), ['N/A', 'N/A', 'N/A', '+5.3%', 'Nov 2026', ['PMI']], month);
+    assert.deepEqual(await read({...right, [ppi.id]: under(prices(month), ppi)}), ['49.4', '49.7', 'Nov 2026', 'N/A', 'N/A', ['PPI']], month);
+  }
+  // The second index alone may be another month's.
+  assert.deepEqual(await read({...right, [PMI.id]: survey('11 月份', '10 月份')}), ['49.4', 'N/A', 'Nov 2026', '+5.3%', 'Nov 2026', []]);
+});
+
 test('a release whose figure cannot be read is named as missing, and no older month takes its place', async () => {
   const ppi = {title: '2026年12月份工业生产者出厂价格同比涨幅回落', id: 't20270109_1'};
   for (const body of ['<p>页面维护中</p>', releasePage(ppi.title, '全国工业生产者出厂价格同比上涨 53% ，')]) {

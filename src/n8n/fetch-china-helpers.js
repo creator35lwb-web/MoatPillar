@@ -98,12 +98,19 @@ function ecbYuanLabel(dated) {
   return (dated.ok ? named(dated.prevSession) + ' to ' : '') + named(dated.session) + ', calculated from European Central Bank rates';
 }
 
+// Whether the month that a release's page names last before `index` is the one in its title. A right title proves nothing
+// about the words below it (W90). The bureau puts the month right before each figure: "12 月份，制造业采购经理指数…".
+function namesMonth(words, index, { year, month }) {
+  const [, stated = year, named] = [...words.slice(0, index).matchAll(/(?:(\d{4}) ?年 ?)?(\d{1,2}) ?月/g)].at(-1) ?? [];
+  return Number(stated) === year && Number(named) === month;
+}
+
 // The year-on-year change stated after `subject` in a title or sentence of the statistics bureau, spaces removed:
 // "同比下降2.3%，降幅…" gives -2.3, "同比由上月下降0.9%转为上涨0.5%" gives 0.5 and "同比持平" gives 0.
-// Null when it is told in words only ("同比降幅收窄").
-function nbsYearOnYear(text, subject) {
+// Null when it is told in words only ("同比降幅收窄"), or on the page of `release` for another month.
+function nbsYearOnYear(text, subject, release) {
   const start = text.indexOf(subject + '同比');
-  if (start < 0) return null;
+  if (start < 0 || (release && !namesMonth(text, start, release))) return null;
   const clause = text.slice(start + subject.length + 2).split(/[，,；;。]|环比/)[0].split('转为').at(-1);
   if (clause.startsWith('持平')) return 0;
   const [, direction, value] = /^(上涨|下降)(\d+(?:\.\d+)?)%/.exec(clause) || [];
@@ -140,13 +147,15 @@ function resolveNbsLink(href) {
   return 'https://www.stats.gov.cn/sj/zxfb/' + String(href).replace(/^\.?\//, '');
 }
 
-// The PMI release page reads "制造业采购经理指数（PMI）为 50.1%" and "非制造业商务活动指数为 50.2%".
-function parseNbsPmi(html) {
+// The PMI release page reads "12 月份，制造业采购经理指数（PMI）为 50.1%" and "12 月份，非制造业商务活动指数为 50.2%".
+// Of a `release`, only what is about its month counts.
+function parseNbsPmi(html, release) {
   if (typeof html !== 'string') return null;
   // Whitespace is collapsed first, so each optional gap is at most one space and the match stays linear.
   const text = collapse(stripTags(html));
-  const manufacturing = /(?<!非)制造业采购经理指数 ?[（(] ?PMI ?[）)] ?为 ?(\d+(?:\.\d+)?) ?%/.exec(text);
-  const services = /非制造业商务活动指数为 ?(\d+(?:\.\d+)?) ?%/.exec(text);
+  const ofMonth = found => (found && release && !namesMonth(text, found.index, release) ? null : found);
+  const manufacturing = ofMonth(/(?<!非)制造业采购经理指数 ?[（(] ?PMI ?[）)] ?为 ?(\d+(?:\.\d+)?) ?%/.exec(text));
+  const services = ofMonth(/非制造业商务活动指数为 ?(\d+(?:\.\d+)?) ?%/.exec(text));
   const pmi = manufacturing ? Number(manufacturing[1]) : Number.NaN;
   if (!(pmi >= 30 && pmi <= 70)) return null;
   const nonMfg = services ? Number(services[1]) : Number.NaN;

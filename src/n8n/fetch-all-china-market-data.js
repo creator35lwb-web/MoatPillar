@@ -238,7 +238,7 @@ async function nbsFigure(kind) {
   const release = nbs[kind], label = 'NBS ' + kind.toUpperCase();
   if (!release || (release.yoy === null && msLeft() <= RETRY_RESERVE_MS)) return null;
   try {
-    const stated = release.yoy ?? nbsYearOnYear(stripTags(await readNbs(release.url)).replace(/\s+/g, ''), '全国' + NBS_SUBJECTS[kind]);
+    const stated = release.yoy ?? nbsYearOnYear(stripTags(await readNbs(release.url)).replace(/\s+/g, ''), '全国' + NBS_SUBJECTS[kind], release);
     if (stated !== null && Math.abs(stated) <= 15) return { value: signedPct(stated, 1), month: monthLabel(release.year, release.month) };
     fail(label, new Error('no usable year-on-year figure in the release'));
   } catch (e) { fail(label, e); }
@@ -249,12 +249,12 @@ if (monthlyCpi) { results.cpiValue = monthlyCpi.value; results.cpiYear = monthly
 if (monthlyPpi) { results.ppiValue = monthlyPpi.value; results.ppiMonth = monthlyPpi.month; }
 try {
   if (nbs.pmi && msLeft() > RETRY_RESERVE_MS) {
-    const pmi = parseNbsPmi(await readNbs(nbs.pmi.url));
+    const pmi = parseNbsPmi(await readNbs(nbs.pmi.url), nbs.pmi);
     if (pmi) {
       results.pmiValue = pmi.pmi.toFixed(1);
       results.pmiMonth = monthLabel(nbs.pmi.year, nbs.pmi.month);
       if (pmi.nonMfg !== null) results.pmiNonMfg = pmi.nonMfg.toFixed(1);
-    } else fail('NBS PMI', new Error('PMI sentence not found'));
+    } else fail('NBS PMI', new Error('no PMI sentence about that month'));
   }
 } catch (e) { fail('NBS PMI', e); }
 

@@ -63,15 +63,16 @@ test('US: a policy decision is read from the statement itself, and its companion
   const companion = item({title: 'Federal Reserve Board announces approval of related discount rate actions', at, link: address('a1')});
   const minutes = item({title: 'Minutes of the Federal Open Market Committee, October 27-28, 2026', at, link: address('b')});
   const request = {feeds: {'Federal Reserve': [companion, minutes, statement]}, previous: withRecord('2026-12-09T13:01:00Z'), now: '2026-12-10T13:01:00Z'};
-  const page = '<p>In support of its goals, the Committee decided to raise the target range for the federal funds rate by 1/4 percentage point to 4 to 4-1/4 percent. In considering…</p>';
-  const run = await us({...request, pages: {[link]: page}});
+  const pageOf = day => '<p class="article__time">' + day + '</p><h3 class="title">Federal Reserve issues FOMC statement</h3><p>For release at 2:00 p.m. EST</p>'
+    + '<p>In support of its goals, the Committee decided to raise the target range for the federal funds rate by 1/4 percentage point to 4 to 4-1/4 percent. In considering…</p>';
+  const run = await us({...request, pages: {[link]: pageOf('December 09, 2026')}});
   assert.deepEqual(cards(run), [
     ['Federal Reserve, Dec 9', 'The Federal Open Market Committee decided to raise the target range for the federal funds rate by 1/4 percentage point to 4 to 4-1/4 percent.'],
     ['Federal Reserve, Dec 9', 'Minutes of the Federal Open Market Committee, October 27-28, 2026.'],
   ]);
   assert.equal(run.requested.filter(({url}) => url.includes('/pressreleases/')).length, 1, 'only the new statement is read');
-  // Without the page the release is still named, and no decision is guessed.
-  for (const answer of [refused, '<p>Page not found</p>']) {
+  // Without the page of that day the release is still named, and no decision is guessed.
+  for (const answer of [refused, '<p>Page not found</p>', pageOf('October 28, 2026'), pageOf('December 09, 2025'), pageOf(''), '<p>December 09, 2026</p><h3>Federal Reserve issues FOMC statement</h3><p>In support of its goals…</p>']) {
     const unread = await us({...request, pages: {[link]: answer}});
     assert.equal(sentences(unread)[0], 'Federal Reserve issues FOMC statement.');
     assert.ok(failures(unread).includes('Fed policy decision release'));
@@ -139,7 +140,10 @@ test('US: the Census Bureau\'s words stand under the statistic and the month tha
   assert.deepEqual(await listed(i => summaries[i][2].replace('deficit', 'surplus')), with_(i => summaries[i][2].replace('deficit', 'surplus')));
   // The words of every other statistic, and its own words on another month.
   for (let shift = 1; shift < summaries.length; shift++) assert.deepEqual(await listed(i => summaries[(i + shift) % summaries.length][2]), with_(bare), 'shift ' + shift);
-  assert.deepEqual(await listed(i => summaries[i][2].replace('November', 'September')), with_(bare));
+  for (const change of [words => words.replace('November', 'September'), words => words.replace(/November(?: 2026)?/, 'November 2025'), words => 'After a weak October, ' + words]) {
+    assert.deepEqual(await listed(i => change(summaries[i][2])), with_(bare), change.toString());
+  }
+  assert.deepEqual(await listed(i => summaries[i][2].replace(/November(?: 2026)?/, 'November 2026')), with_(i => summaries[i][2].replace(/November(?: 2026)?/, 'November 2026')));
   // Nor is a text far longer than any of theirs quoted, also when it is about the release.
   assert.deepEqual(await listed(i => summaries[i][2] + ' And more.'.repeat(90)), with_(bare));
 });
@@ -707,14 +711,16 @@ test('China: a figure that stands only on the release\'s page is read there, and
 
 test('China: prices and the PMI are the brief\'s own figures, and only for the month the title names', async () => {
   const pmi = ['2026-12-09', '2026年11月中国采购经理指数运行情况', 'pmi'];
-  const releases = {pmi: releasePage('2026/12/09 09:30', '制造业采购经理指数（PMI）为49.4%，比上月上升0.1个百分点。', '非制造业商务活动指数为49.7%。')};
-  const request = {releases, previous: withRecord('2026-12-08T01:00:00Z'), now: '2026-12-09T08:31:00Z'};
+  const survey = month => releasePage('2026/12/09 09:30', month + '月份，制造业采购经理指数（PMI）为49.4%，比上月上升0.1个百分点。', month + '月份，非制造业商务活动指数为49.7%。');
+  const releases = {pmi: survey(11)}, request = {releases, previous: withRecord('2026-12-08T01:00:00Z'), now: '2026-12-09T08:31:00Z'};
   const run = await china({...request, rows: [['2026-12-09', '2026年11月份居民消费价格同比上涨0.6%', 'cpi'], ['2026-12-09', '2026年11月份工业生产者出厂价格同比上涨5.3%环比下降0.3%', 'ppi'],
     ['2026-12-08', '2026年10月份工业生产者出厂价格同比上涨5.7%环比上涨0.2%', 'old'], pmi]});
   assert.deepEqual(sentences(run), ['Consumer prices (CPI) rose 0.6% from a year earlier in November 2026.', 'Factory-gate prices (PPI) rose 5.3% from a year earlier in November 2026.',
     'Factory-gate prices (PPI), October 2026: released; see the publisher\'s page for the figures.',
     'The manufacturing PMI was 49.4 in November 2026, the non-manufacturing index 49.7. Above 50 means growth on the month before.'], 'October never carries November\'s figure');
   assert.equal(new Set(Object.keys(news(run).memory.shown)).size, 4, 'each is on record by itself');
+  // October's survey under November's title is no figure of either month, and the release is named without one (W90).
+  assert.deepEqual(sentences(await china({...request, releases: {pmi: survey(10)}, rows: [pmi]})), ['Manufacturing PMI, November 2026: released; see the publisher\'s page for the figures.']);
   // The brief's figure of January is not the one of January and February together.
   const spring = await china({rows: [['2027-03-09', '2027年1—2月份居民消费价格变动情况', 'both'], ['2027-02-09', '2027年1月份居民消费价格同比上涨0.6%', 'cpi']],
     previous: withRecord('2027-03-08T08:31:00Z'), now: '2027-03-09T08:31:00Z'});
